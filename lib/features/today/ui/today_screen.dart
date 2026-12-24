@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/utils/dates.dart';
@@ -193,15 +194,18 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     ];
     // La pagina è corta: niente lista "pigra", così il radar non viene
     // smontato (e la sua animazione ripartita) scorrendo.
-    return SingleChildScrollView(
-      // Ogni blocco ha i suoi margini ai lati (20 i titoli, 12 card e
-      // blocchi di lista); tra i blocchi solo 8: su un iPhone SE radar e
-      // Adesso devono entrare senza scorrere.
-      padding: const EdgeInsets.only(bottom: AppSpacing.page),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
-        children: sections,
+    return ContentInsets(
+      builder: (context, side) => SingleChildScrollView(
+        // Ogni blocco ha i suoi margini ai lati (20 i titoli, 12 card e
+        // blocchi di lista); tra i blocchi solo 8: su un iPhone SE radar e
+        // Adesso devono entrare senza scorrere. Su iPad in più [side], per
+        // la colonna da 840.
+        padding: EdgeInsets.fromLTRB(side, 0, side, AppSpacing.page),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: sections,
+        ),
       ),
     );
   }

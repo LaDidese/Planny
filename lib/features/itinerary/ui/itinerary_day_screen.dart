@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/utils/clock.dart';
@@ -128,6 +129,8 @@ class _ItineraryDayScreenState extends ConsumerState<ItineraryDayScreen> {
             ),
         ],
       ),
+      // Su iPad dentro la colonna da 840, in basso a destra.
+      floatingActionButtonLocation: AppLayout.fabLocation,
       floatingActionButton: FloatingActionButton.extended(
         // push: il modulo si apre sopra questa pagina e, chiuso, torna qui.
         onPressed: () =>
@@ -137,13 +140,16 @@ class _ItineraryDayScreenState extends ConsumerState<ItineraryDayScreen> {
       ),
       body: Column(
         children: [
-          _DayPager(
-            days: days,
-            current: _current,
-            onPrev: _current > 0 ? () => _goTo(_current - 1) : null,
-            onNext: _current < days.length - 1
-                ? () => _goTo(_current + 1)
-                : null,
+          // Su iPad nella stessa colonna da 840 delle voci.
+          ContentWidth(
+            child: _DayPager(
+              days: days,
+              current: _current,
+              onPrev: _current > 0 ? () => _goTo(_current - 1) : null,
+              onNext: _current < days.length - 1
+                  ? () => _goTo(_current + 1)
+                  : null,
+            ),
           ),
           Expanded(
             child: PageView.builder(
@@ -345,74 +351,78 @@ class _DayPage extends StatelessWidget {
       ],
     );
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.block,
-        4,
-        AppSpacing.block,
-        AppSpacing.fabClearance,
-      ),
-      children: [
-        if (stop != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Card(
-              color: colors.secondaryContainer,
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(
-                  Radius.circular(AppShapes.extraLarge),
+    // Il PageView resta largo quanto lo schermo (si scorre tra i giorni
+    // anche dai lati); su iPad le voci stanno nella colonna da 840.
+    return ContentInsets(
+      builder: (context, side) => ListView(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.block + side,
+          4,
+          AppSpacing.block + side,
+          AppSpacing.fabClearance,
+        ),
+        children: [
+          if (stop != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Card(
+                color: colors.secondaryContainer,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(
+                    Radius.circular(AppShapes.extraLarge),
+                  ),
                 ),
-              ),
-              child: ListTile(
-                onTap: () => onOpenStop(stop),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-                leading: Icon(
-                  Icons.place_outlined,
-                  color: colors.onSecondaryContainer,
-                ),
-                title: Text(
-                  stop.name,
-                  style: theme.textTheme.titleMedium?.copyWith(
+                child: ListTile(
+                  onTap: () => onOpenStop(stop),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                  leading: Icon(
+                    Icons.place_outlined,
+                    color: colors.onSecondaryContainer,
+                  ),
+                  title: Text(
+                    stop.name,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: colors.onSecondaryContainer,
+                    ),
+                  ),
+                  subtitle: Text(
+                    [
+                      formatTripDates(
+                        context,
+                        stop.arrivalDate,
+                        stop.departureDate,
+                      ),
+                      l10n.nightsCount(
+                        nightsBetween(stop.arrivalDate, stop.departureDate),
+                      ),
+                    ].join(' · '),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSecondaryContainer,
+                    ),
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right,
                     color: colors.onSecondaryContainer,
                   ),
                 ),
-                subtitle: Text(
-                  [
-                    formatTripDates(
-                      context,
-                      stop.arrivalDate,
-                      stop.departureDate,
-                    ),
-                    l10n.nightsCount(
-                      nightsBetween(stop.arrivalDate, stop.departureDate),
-                    ),
-                  ].join(' · '),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSecondaryContainer,
-                  ),
-                ),
-                trailing: Icon(
-                  Icons.chevron_right,
-                  color: colors.onSecondaryContainer,
-                ),
               ),
             ),
-          ),
-        if (day.timed.isNotEmpty) block(day.timed),
-        if (day.untimed.isNotEmpty) ...[
-          SectionHeader(
-            l10n.itineraryUntimed,
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              SectionHeader.blockStart,
-              8,
-              8,
-              0,
+          if (day.timed.isNotEmpty) block(day.timed),
+          if (day.untimed.isNotEmpty) ...[
+            SectionHeader(
+              l10n.itineraryUntimed,
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                SectionHeader.blockStart,
+                8,
+                8,
+                0,
+              ),
             ),
-          ),
-          block(day.untimed),
+            block(day.untimed),
+          ],
+          if (day.items.isEmpty) const _EmptyDay(),
         ],
-        if (day.items.isEmpty) const _EmptyDay(),
-      ],
+      ),
     );
   }
 }

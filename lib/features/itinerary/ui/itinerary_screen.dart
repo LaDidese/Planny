@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/utils/clock.dart';
@@ -137,6 +138,8 @@ class _ItineraryScreenState extends ConsumerState<ItineraryScreen> {
         // Uno Scaffold interno solo per il pulsante "Nuova voce": la barra
         // in alto con il nome del viaggio è già nella cornice (TripShell).
         return Scaffold(
+          // Su iPad dentro la colonna da 840, in basso a destra.
+          floatingActionButtonLocation: AppLayout.fabLocation,
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => context.go('$_base/items/new'),
             icon: const Icon(Icons.add),
@@ -144,76 +147,81 @@ class _ItineraryScreenState extends ConsumerState<ItineraryScreen> {
           ),
           body: Column(
             children: [
-              _Toolbar(
-                onGoToToday: todayInTrip ? () => _scrollTo(today) : null,
-                onGoToDay: view.days.isEmpty
-                    ? null
-                    : () => _pickDay([
-                        for (final day in view.days) day.date,
-                      ], today),
-                onStops: () => context.go('$_base/stops'),
-                onMap: () => _openMap(view),
+              // Su iPad nella stessa colonna da 840 delle card.
+              ContentWidth(
+                child: _Toolbar(
+                  onGoToToday: todayInTrip ? () => _scrollTo(today) : null,
+                  onGoToDay: view.days.isEmpty
+                      ? null
+                      : () => _pickDay([
+                          for (final day in view.days) day.date,
+                        ], today),
+                  onStops: () => context.go('$_base/stops'),
+                  onMap: () => _openMap(view),
+                ),
               ),
               Expanded(
                 // I giorni di un viaggio sono pochi: li costruisco tutti
                 // insieme (Column), così "vai a oggi" li trova sempre.
-                child: SingleChildScrollView(
-                  // Margini dei blocchi (12): le card arrivano più vicine
-                  // ai bordi, come nel mock.
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.block,
-                    0,
-                    AppSpacing.block,
-                    AppSpacing.fabClearance,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final section in view.sections) ...[
-                        _StopHeader(
-                          stop: section.stop,
-                          color: stopColorIn(colors, section.stop, stops),
-                          // push e non go: il modulo si apre sopra
-                          // l'Itinerario, e chiudendolo si torna qui
-                          // (con go si passerebbe dall'elenco Tappe).
-                          onTap: section.stop == null
-                              ? null
-                              : () => context.push(
-                                  '$_base/stops/${section.stop!.id}',
+                child: ContentInsets(
+                  builder: (context, side) => SingleChildScrollView(
+                    // Margini dei blocchi (12): le card arrivano più vicine
+                    // ai bordi, come nel mock. Su iPad in più [side].
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.block + side,
+                      0,
+                      AppSpacing.block + side,
+                      AppSpacing.fabClearance,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final section in view.sections) ...[
+                          _StopHeader(
+                            stop: section.stop,
+                            color: stopColorIn(colors, section.stop, stops),
+                            // push e non go: il modulo si apre sopra
+                            // l'Itinerario, e chiudendolo si torna qui
+                            // (con go si passerebbe dall'elenco Tappe).
+                            onTap: section.stop == null
+                                ? null
+                                : () => context.push(
+                                    '$_base/stops/${section.stop!.id}',
+                                  ),
+                          ),
+                          for (final day in section.days)
+                            Padding(
+                              key: _keyFor(day.date),
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: DayCard(
+                                day: day,
+                                isToday: day.date == today,
+                                onTap: () => context.go(
+                                  '$_base/days/${formatDayParam(day.date)}',
                                 ),
-                        ),
-                        for (final day in section.days)
-                          Padding(
-                            key: _keyFor(day.date),
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: DayCard(
-                              day: day,
-                              isToday: day.date == today,
-                              onTap: () => context.go(
-                                '$_base/days/${formatDayParam(day.date)}',
                               ),
                             ),
-                          ),
-                      ],
-                      if (view.outOfRange.isNotEmpty) ...[
-                        _StopHeader.label(l10n.itineraryOutOfRange),
-                        ListBlock(
-                          children: [
-                            for (final item in view.outOfRange)
-                              ItineraryItemTile(
-                                item: item,
-                                onTap: () =>
-                                    context.go('$_base/items/${item.id}'),
-                                onTicketTap: itemTicketTap(
-                                  context,
-                                  widget.tripId,
-                                  documentsByItem[item.id],
+                        ],
+                        if (view.outOfRange.isNotEmpty) ...[
+                          _StopHeader.label(l10n.itineraryOutOfRange),
+                          ListBlock(
+                            children: [
+                              for (final item in view.outOfRange)
+                                ItineraryItemTile(
+                                  item: item,
+                                  onTap: () =>
+                                      context.go('$_base/items/${item.id}'),
+                                  onTicketTap: itemTicketTap(
+                                    context,
+                                    widget.tripId,
+                                    documentsByItem[item.id],
+                                  ),
                                 ),
-                              ),
-                          ],
-                        ),
+                            ],
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),

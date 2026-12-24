@@ -73,6 +73,8 @@ class TripsListScreen extends ConsumerWidget {
           ],
         ),
       ),
+      // Su iPad dentro la colonna da 840, in basso a destra.
+      floatingActionButtonLocation: AppLayout.fabLocation,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.go('/trips/new'),
         icon: const Icon(Icons.add),

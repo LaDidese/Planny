@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/core/widgets/page_title.dart';
 import 'package:tplanner/core/widgets/placeholder_view.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
@@ -15,12 +16,15 @@ class ExpensesScreen extends StatelessWidget {
     final title = AppLocalizations.of(context).tabExpenses;
     // Titolo grande di pagina principale; il segnaposto sta nel resto,
     // senza ripetere il nome.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PageTitle(title),
-        const Expanded(child: PlaceholderView(icon: Icons.payments_outlined)),
-      ],
+    // Su iPad nella colonna da 840.
+    return ContentWidth(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageTitle(title),
+          const Expanded(child: PlaceholderView(icon: Icons.payments_outlined)),
+        ],
+      ),
     );
   }
 }

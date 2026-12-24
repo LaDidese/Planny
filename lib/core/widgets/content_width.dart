@@ -20,6 +20,32 @@ abstract final class AppLayout {
   /// largo [availableWidth], non superi [maxContentWidth]: 0 su telefono.
   static double sideInset(double availableWidth) =>
       math.max(0, (availableWidth - maxContentWidth) / 2);
+
+  /// Posizione del pulsante principale (FAB) da passare a ogni `Scaffold`
+  /// che ne ha uno: in basso a destra come sempre, ma su iPad dentro la
+  /// colonna da [maxContentWidth] invece che nell'angolo dello schermo.
+  static const FloatingActionButtonLocation fabLocation = _ContentFabLocation();
+}
+
+/// Come `FloatingActionButtonLocation.endFloat`, spostato verso sinistra di
+/// [AppLayout.sideInset]: 0 su telefono, quindi lì non cambia niente.
+class _ContentFabLocation extends StandardFabLocation
+    with FabEndOffsetX, FabFloatOffsetY {
+  const _ContentFabLocation();
+
+  @override
+  double getOffsetX(
+    ScaffoldPrelayoutGeometry scaffoldGeometry,
+    double adjustment,
+  ) {
+    final side = AppLayout.sideInset(scaffoldGeometry.scaffoldSize.width);
+    final x = super.getOffsetX(scaffoldGeometry, adjustment);
+    // "In fondo" è a destra in italiano, a sinistra nelle lingue che si
+    // scrivono da destra: ci si sposta sempre verso il centro.
+    return scaffoldGeometry.textDirection == TextDirection.rtl
+        ? x + side
+        : x - side;
+  }
 }
 
 /// Limita [child] a [AppLayout.maxContentWidth], in alto e al centro.
