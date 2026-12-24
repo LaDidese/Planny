@@ -544,6 +544,11 @@ Icona grande (64) in `primary`, una frase in `bodyLarge` che dice cosa fare
   anche il segno "−".
 - Il tema scuro deriva dallo stesso seme. Ogni schermata nuova si controlla in
   entrambi i temi.
+- **Alto contrasto.** Con "Aumenta contrasto" attivo (iOS: Accessibilità →
+  Schermo e dimensioni del testo) l'app usa `AppTheme.highContrastLight` o
+  `highContrastDark`: lo stesso seme, ma con livello di contrasto 1 al posto
+  di 0. Funziona da solo purché i colori vengano dal `ColorScheme`: un colore
+  scritto a mano resterebbe uguale.
 
 ## 9. Dove sta nel codice
 

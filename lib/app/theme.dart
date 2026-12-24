@@ -91,6 +91,19 @@ abstract final class AppTheme {
   static ThemeData get light => _build(Brightness.light);
   static ThemeData get dark => _build(Brightness.dark);
 
+  /// Versioni ad alto contrasto, usate quando sul telefono è attivo
+  /// "Aumenta contrasto" (iOS: Accessibilità → Schermo e dimensioni del
+  /// testo). Stesso seme, ma M3 ricava toni più distanti tra testo e
+  /// sfondo (livello di contrasto 1, il massimo).
+  static ThemeData get highContrastLight =>
+      _build(Brightness.light, contrastLevel: highContrast);
+  static ThemeData get highContrastDark =>
+      _build(Brightness.dark, contrastLevel: highContrast);
+
+  /// Livello di contrasto dei temi ad alto contrasto (da -1 a 1; 0 è il
+  /// normale).
+  static const double highContrast = 1;
+
   /// Da passare come `builder:` a ogni showDatePicker e showDateRangePicker.
   ///
   /// I campi dei moduli sono pieni `surfaceContainerHigh` senza bordo, lo
@@ -130,10 +143,11 @@ abstract final class AppTheme {
     labelSmall: TextStyle(fontWeight: FontWeight.w600),
   );
 
-  static ThemeData _build(Brightness brightness) {
+  static ThemeData _build(Brightness brightness, {double contrastLevel = 0}) {
     final colors = ColorScheme.fromSeed(
       seedColor: _seed,
       brightness: brightness,
+      contrastLevel: contrastLevel,
     );
     // Prima un tema "base" con font e pesi: da lui si prendono gli stili
     // di testo già completi per i temi dei componenti qui sotto.

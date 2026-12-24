@@ -18,6 +18,9 @@ class TPlannerApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.system,
+      // Con "Aumenta contrasto" attivo Flutter sceglie da solo questi.
+      highContrastTheme: AppTheme.highContrastLight,
+      highContrastDarkTheme: AppTheme.highContrastDark,
 
       // Lingue: i nostri testi (AppLocalizations) più quelli dei widget
       // di sistema (pulsanti "Annulla", calendario, ecc.).
