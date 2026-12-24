@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/utils/clock.dart';
@@ -295,76 +296,79 @@ class _ChecklistItemFormScreenState
           ? const Center(child: CircularProgressIndicator())
           : Form(
               key: _formKey,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  TextFormField(
-                    controller: _titleController,
-                    decoration: InputDecoration(
-                      labelText: l10n.checklistItemTitle,
-                    ),
-                    textCapitalization: TextCapitalization.sentences,
-                    maxLength: 200,
-                    validator: textValidator(context, max: 200),
-                  ),
-                  const SizedBox(height: 8),
-                  _CategoryPicker(
-                    categories: categories,
-                    selectedId: _categoryId ?? categories.first.id,
-                    onSelected: (id) => setState(() => _categoryId = id),
-                  ),
-                  const SizedBox(height: 24),
-                  InkWell(
-                    onTap: _pickDate,
-                    borderRadius: BorderRadius.circular(AppShapes.field),
-                    child: InputDecorator(
+              // Su iPad il modulo sta in una colonna da 840 ([side] ai lati).
+              child: ContentInsets(
+                builder: (context, side) => ListView(
+                  padding: EdgeInsets.fromLTRB(16 + side, 16, 16 + side, 16),
+                  children: [
+                    TextFormField(
+                      controller: _titleController,
                       decoration: InputDecoration(
-                        labelText: l10n.checklistItemDueDate,
-                        suffixIcon: const Icon(Icons.event),
+                        labelText: l10n.checklistItemTitle,
                       ),
-                      child: Text(
-                        dueDate == null
-                            ? l10n.checklistItemNoDueDate
-                            : localizations.formatFullDate(_local(dueDate)),
-                      ),
+                      textCapitalization: TextCapitalization.sentences,
+                      maxLength: 200,
+                      validator: textValidator(context, max: 200),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  _quickDates(l10n, dueDate),
-                  // Solo per le voci già salvate, come nell'itinerario: a
-                  // una voce nuova si allega dopo averla salvata.
-                  if (_isEdit) ...[
+                    const SizedBox(height: 8),
+                    _CategoryPicker(
+                      categories: categories,
+                      selectedId: _categoryId ?? categories.first.id,
+                      onSelected: (id) => setState(() => _categoryId = id),
+                    ),
                     const SizedBox(height: 24),
-                    ItemDocumentsSection(
-                      tripId: widget.tripId,
-                      itemId: widget.itemId!,
-                      documentsPath: widget.documentsPath,
-                      target: DocumentLinkTarget.checklist,
-                    ),
-                  ],
-                  const SizedBox(height: 32),
-                  // "Salva" pieno a tutta larghezza, alto 48.
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                    ),
-                    onPressed: _saving || _categoryId == null ? null : _save,
-                    icon: const Icon(Icons.check),
-                    label: Text(l10n.formSave),
-                  ),
-                  if (_isEdit) ...[
-                    const SizedBox(height: 12),
-                    // Azione distruttiva: testo rosso (colore "error").
-                    TextButton.icon(
-                      onPressed: _saving ? null : _delete,
-                      style: TextButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.error,
+                    InkWell(
+                      onTap: _pickDate,
+                      borderRadius: BorderRadius.circular(AppShapes.field),
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: l10n.checklistItemDueDate,
+                          suffixIcon: const Icon(Icons.event),
+                        ),
+                        child: Text(
+                          dueDate == null
+                              ? l10n.checklistItemNoDueDate
+                              : localizations.formatFullDate(_local(dueDate)),
+                        ),
                       ),
-                      icon: const Icon(Icons.delete_outline),
-                      label: Text(l10n.checklistItemDelete),
                     ),
+                    const SizedBox(height: 8),
+                    _quickDates(l10n, dueDate),
+                    // Solo per le voci già salvate, come nell'itinerario: a
+                    // una voce nuova si allega dopo averla salvata.
+                    if (_isEdit) ...[
+                      const SizedBox(height: 24),
+                      ItemDocumentsSection(
+                        tripId: widget.tripId,
+                        itemId: widget.itemId!,
+                        documentsPath: widget.documentsPath,
+                        target: DocumentLinkTarget.checklist,
+                      ),
+                    ],
+                    const SizedBox(height: 32),
+                    // "Salva" pieno a tutta larghezza, alto 48.
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      onPressed: _saving || _categoryId == null ? null : _save,
+                      icon: const Icon(Icons.check),
+                      label: Text(l10n.formSave),
+                    ),
+                    if (_isEdit) ...[
+                      const SizedBox(height: 12),
+                      // Azione distruttiva: testo rosso (colore "error").
+                      TextButton.icon(
+                        onPressed: _saving ? null : _delete,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                        ),
+                        icon: const Icon(Icons.delete_outline),
+                        label: Text(l10n.checklistItemDelete),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
     );

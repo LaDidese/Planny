@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/utils/dates.dart';
 import 'package:tplanner/core/widgets/round_back_button.dart';
@@ -540,52 +541,57 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
           ? const Center(child: CircularProgressIndicator())
           : Form(
               key: _formKey,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  TextFormField(
-                    controller: _titleController,
-                    decoration: InputDecoration(labelText: l10n.documentTitle),
-                    textCapitalization: TextCapitalization.sentences,
-                    maxLength: 200,
-                    validator: textValidator(context, max: 200),
-                  ),
-                  const SizedBox(height: 8),
-                  _itemField(l10n, view),
-                  const SizedBox(height: 8),
-                  _checklistField(l10n),
-                  const SizedBox(height: 32),
-                  // "Salva" pieno a tutta larghezza, alto 48.
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
+              // Su iPad il modulo sta in una colonna da 840 ([side] ai lati).
+              child: ContentInsets(
+                builder: (context, side) => ListView(
+                  padding: EdgeInsets.fromLTRB(16 + side, 16, 16 + side, 16),
+                  children: [
+                    TextFormField(
+                      controller: _titleController,
+                      decoration: InputDecoration(
+                        labelText: l10n.documentTitle,
+                      ),
+                      textCapitalization: TextCapitalization.sentences,
+                      maxLength: 200,
+                      validator: textValidator(context, max: 200),
                     ),
-                    onPressed: canSave ? _save : null,
-                    icon: const Icon(Icons.check),
-                    label: Text(l10n.formSave),
-                  ),
-                  if (_isEdit) ...[
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
+                    const SizedBox(height: 8),
+                    _itemField(l10n, view),
+                    const SizedBox(height: 8),
+                    _checklistField(l10n),
+                    const SizedBox(height: 32),
+                    // "Salva" pieno a tutta larghezza, alto 48.
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
                       ),
-                      onPressed: _saving ? null : _replaceFile,
-                      icon: const Icon(Icons.swap_horiz),
-                      label: Text(l10n.documentReplaceFile),
+                      onPressed: canSave ? _save : null,
+                      icon: const Icon(Icons.check),
+                      label: Text(l10n.formSave),
                     ),
-                    const SizedBox(height: 12),
-                    // Azione distruttiva: testo rosso (colore "error").
-                    TextButton.icon(
-                      onPressed: _saving ? null : _delete,
-                      style: TextButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.error,
+                    if (_isEdit) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        onPressed: _saving ? null : _replaceFile,
+                        icon: const Icon(Icons.swap_horiz),
+                        label: Text(l10n.documentReplaceFile),
                       ),
-                      icon: const Icon(Icons.delete_outline),
-                      label: Text(l10n.documentDelete),
-                    ),
+                      const SizedBox(height: 12),
+                      // Azione distruttiva: testo rosso (colore "error").
+                      TextButton.icon(
+                        onPressed: _saving ? null : _delete,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                        ),
+                        icon: const Icon(Icons.delete_outline),
+                        label: Text(l10n.documentDelete),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
     );

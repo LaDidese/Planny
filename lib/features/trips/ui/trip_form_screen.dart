@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/widgets/round_back_button.dart';
 import 'package:tplanner/core/widgets/text_validation.dart';
@@ -106,84 +107,89 @@ class _TripFormScreenState extends ConsumerState<TripFormScreen> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            TextFormField(
-              controller: _titleController,
-              decoration: InputDecoration(
-                labelText: l10n.tripFormName,
-                hintText: l10n.tripFormNameHint,
-              ),
-              textCapitalization: TextCapitalization.sentences,
-              maxLength: 100,
-              validator: textValidator(context, max: 100),
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _destinationController,
-              decoration: InputDecoration(
-                labelText: l10n.tripFormDestination,
-                hintText: l10n.tripFormDestinationHint,
-              ),
-              textCapitalization: TextCapitalization.words,
-              maxLength: 200,
-              validator: textValidator(context, max: 200, required: false),
-            ),
-            const SizedBox(height: 8),
-            InkWell(
-              onTap: _pickDates,
-              borderRadius: BorderRadius.circular(AppShapes.field),
-              child: InputDecorator(
+        // Su iPad il modulo sta in una colonna da 840 ([side] ai lati).
+        child: ContentInsets(
+          builder: (context, side) => ListView(
+            padding: EdgeInsets.fromLTRB(16 + side, 16, 16 + side, 16),
+            children: [
+              TextFormField(
+                controller: _titleController,
                 decoration: InputDecoration(
-                  labelText: l10n.tripFormDates,
-                  errorText: _datesMissing ? l10n.tripFormDatesRequired : null,
-                  suffixIcon: const Icon(Icons.date_range),
+                  labelText: l10n.tripFormName,
+                  hintText: l10n.tripFormNameHint,
                 ),
-                child: Text(
-                  _dates == null
-                      ? l10n.tripFormDatesPick
-                      : formatTripDates(context, _dates!.start, _dates!.end),
-                  style: _dates == null
-                      ? theme.textTheme.bodyLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        )
-                      : theme.textTheme.bodyLarge,
+                textCapitalization: TextCapitalization.sentences,
+                maxLength: 100,
+                validator: textValidator(context, max: 100),
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _destinationController,
+                decoration: InputDecoration(
+                  labelText: l10n.tripFormDestination,
+                  hintText: l10n.tripFormDestinationHint,
+                ),
+                textCapitalization: TextCapitalization.words,
+                maxLength: 200,
+                validator: textValidator(context, max: 200, required: false),
+              ),
+              const SizedBox(height: 8),
+              InkWell(
+                onTap: _pickDates,
+                borderRadius: BorderRadius.circular(AppShapes.field),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: l10n.tripFormDates,
+                    errorText: _datesMissing
+                        ? l10n.tripFormDatesRequired
+                        : null,
+                    suffixIcon: const Icon(Icons.date_range),
+                  ),
+                  child: Text(
+                    _dates == null
+                        ? l10n.tripFormDatesPick
+                        : formatTripDates(context, _dates!.start, _dates!.end),
+                    style: _dates == null
+                        ? theme.textTheme.bodyLarge?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          )
+                        : theme.textTheme.bodyLarge,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
-            DropdownButtonFormField<String>(
-              isExpanded: true,
-              initialValue: _timeZone,
-              decoration: InputDecoration(labelText: l10n.tripFormTimeZone),
-              items: [
-                for (final tz in commonTimeZones)
-                  DropdownMenuItem(value: tz, child: Text(tz)),
-              ],
-              onChanged: (value) => setState(() => _timeZone = value!),
-            ),
-            const SizedBox(height: 24),
-            DropdownButtonFormField<String>(
-              isExpanded: true,
-              initialValue: _currency,
-              decoration: InputDecoration(labelText: l10n.tripFormCurrency),
-              items: [
-                for (final code in commonCurrencies)
-                  DropdownMenuItem(value: code, child: Text(code)),
-              ],
-              onChanged: (value) => setState(() => _currency = value!),
-            ),
-            const SizedBox(height: 32),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
+              const SizedBox(height: 24),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _timeZone,
+                decoration: InputDecoration(labelText: l10n.tripFormTimeZone),
+                items: [
+                  for (final tz in commonTimeZones)
+                    DropdownMenuItem(value: tz, child: Text(tz)),
+                ],
+                onChanged: (value) => setState(() => _timeZone = value!),
               ),
-              onPressed: _saving ? null : _save,
-              icon: const Icon(Icons.check),
-              label: Text(l10n.tripFormSave),
-            ),
-          ],
+              const SizedBox(height: 24),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _currency,
+                decoration: InputDecoration(labelText: l10n.tripFormCurrency),
+                items: [
+                  for (final code in commonCurrencies)
+                    DropdownMenuItem(value: code, child: Text(code)),
+                ],
+                onChanged: (value) => setState(() => _currency = value!),
+              ),
+              const SizedBox(height: 32),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: _saving ? null : _save,
+                icon: const Icon(Icons.check),
+                label: Text(l10n.tripFormSave),
+              ),
+            ],
+          ),
         ),
       ),
     );
