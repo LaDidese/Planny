@@ -52,8 +52,10 @@ class _ItineraryDayScreenState extends ConsumerState<ItineraryDayScreen> {
 
   void _goTo(int index) => _pages?.animateToPage(
     index,
-    duration: const Duration(milliseconds: 250),
-    curve: Curves.easeOut,
+    // Movimento M3 "standard": un cambio di pagina piccolo, che inizia e
+    // finisce sullo schermo.
+    duration: Durations.medium2,
+    curve: Easing.standard,
   );
 
   @override
@@ -278,7 +280,8 @@ class _DayPager extends StatelessWidget {
                             // Chiave = giorno: quando la finestra scorre,
                             // ogni puntino resta legato al suo giorno.
                             key: ValueKey(i),
-                            duration: const Duration(milliseconds: 200),
+                            duration: Durations.short4,
+                            curve: Easing.standard,
                             width: i == current ? 18 : 6,
                             height: 6,
                             // Puntino a pillola (tutto tondo).

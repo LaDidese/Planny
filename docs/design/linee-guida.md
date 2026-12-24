@@ -519,6 +519,21 @@ Icona grande (64) in `primary`, una frase in `bodyLarge` che dice cosa fare
   "Vai al giorno").
 - Tutti i testi stanno in `lib/l10n/app_it.arb`, mai scritti nel codice.
 
+## 7b. Movimento
+
+- Durate e curve vengono solo dai valori di M3, mai scritte a mano come
+  `Duration(milliseconds: …)` o `Curves.easeOut`. Le durate sono in
+  `Durations.*`, le curve in `Easing.*` e in `Curves.easeInOutCubicEmphasized`.
+- **Piccolo cambio che inizia e finisce sullo schermo** (pagina del giorno,
+  puntini): `Easing.standard`, da `Durations.short4` (200) a `Durations.medium2`
+  (300).
+- **Movimento ampio** (l'elenco che scorre fino a un giorno lontano):
+  `Curves.easeInOutCubicEmphasized` con `Durations.long2` (500).
+- **Qualcosa che entra o esce dallo schermo:** `Easing.emphasizedDecelerate`
+  (400) quando entra, `Easing.emphasizedAccelerate` (200) quando esce.
+- Il passaggio tra le schermate resta quello di iOS, che scorre da destra e si
+  chiude trascinando dal bordo, perché su iPhone è quello che ci si aspetta.
+
 ## 8. Accessibilità e tema scuro
 
 - Contrasto del testo almeno 4.5:1: lo garantiscono i ruoli M3, purché si usino

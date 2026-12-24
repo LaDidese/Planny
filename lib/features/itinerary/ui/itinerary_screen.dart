@@ -50,7 +50,9 @@ class _ItineraryScreenState extends ConsumerState<ItineraryScreen> {
     if (target != null) {
       Scrollable.ensureVisible(
         target,
-        duration: const Duration(milliseconds: 300),
+        // Movimento M3 "enfatizzato": l'elenco può scorrere di molto.
+        duration: Durations.long2,
+        curve: Curves.easeInOutCubicEmphasized,
       );
     }
   }
