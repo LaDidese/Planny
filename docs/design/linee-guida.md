@@ -18,6 +18,11 @@ codice o si aggiorna questo file, mai "a occhio" in una sola schermata.
 4. **Un'azione principale per schermata.** È il FAB esteso ("Nuovo viaggio",
    "Nuova voce", "Nuova tappa", "Nuova spesa"). Le altre azioni sono pulsanti di
    testo o icone.
+5. **Solo in verticale su iPhone.** Il layout è pensato per il telefono in
+   verticale, quindi su iPhone l'app non gira (`ios/Runner/Info.plist`).
+   iPad gira ancora in tutte le direzioni: serve un layout adattivo M3, con il
+   contenuto largo al massimo 840 px e la barra laterale (`NavigationRail`)
+   oltre i 600 px. Per ora è rimandato.
 
 ## 2. Colore
 
