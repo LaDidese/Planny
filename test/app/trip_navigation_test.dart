@@ -20,6 +20,11 @@ void main() {
   testWidgets('apre un viaggio e passa da una scheda all\'altra', (
     tester,
   ) async {
+    // Misura di un iPhone: la finestra di prova di Flutter (800 px) conta
+    // già come iPad e mostrerebbe la barra laterale.
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     final db = AppDatabase(NativeDatabase.memory());
 
