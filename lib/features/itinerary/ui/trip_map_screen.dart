@@ -38,7 +38,7 @@ class TripMapResult {
           number: i + 1,
           position: position,
           color: stopColorIn(colors, stop, stops),
-          textColor: textColorOn(stopColorIn(colors, stop, stops)),
+          textColor: onStopColorIn(colors, stop, stops),
         ),
   ];
   return (stops: mapStops, missing: stops.length - mapStops.length);
@@ -158,6 +158,7 @@ class _TripMapScreenState extends ConsumerState<TripMapScreen> {
                   stop: selected,
                   number: stops.indexOf(selected) + 1,
                   color: stopColorIn(colors, selected, stops),
+                  onColor: onStopColorIn(colors, selected, stops),
                   hasDays: widget.stopsWithDays.contains(selected.id),
                 ),
             ],
@@ -174,12 +175,16 @@ class _StopCard extends StatelessWidget {
     required this.stop,
     required this.number,
     required this.color,
+    required this.onColor,
     required this.hasDays,
   });
 
   final Stop stop;
   final int number;
   final Color color;
+
+  /// Colore del numero sopra [color].
+  final Color onColor;
   final bool hasDays;
 
   @override
@@ -190,7 +195,7 @@ class _StopCard extends StatelessWidget {
         contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 8),
         leading: CircleAvatar(
           backgroundColor: color,
-          foregroundColor: textColorOn(color),
+          foregroundColor: onColor,
           child: Text('$number'),
         ),
         title: Text(stop.name, maxLines: 2, overflow: TextOverflow.ellipsis),

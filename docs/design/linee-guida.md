@@ -225,7 +225,9 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
   sua card.
 - **Intestazione del gruppo:** pallino da 12 col colore della tappa
   (`stopColor`: `primary`, `secondary`, `tertiary` a rotazione, uguale alla
-  barra della copertura), nome in `titleSmall`, sotto "date · N notti" in
+  barra della copertura; il testo sopra quel colore, come il numero sulla
+  mappa, è la sua coppia `onStopColor`: `onPrimary`, `onSecondary`,
+  `onTertiary`), nome in `titleSmall`, sotto "date · N notti" in
   `bodySmall`, a destra la matita in un cerchio `surfaceContainer` (solo un
   segno: si tocca l'intera riga, alta almeno 48, e si modifica la tappa).
   "Senza tappa" ha il pallino grigio e niente matita.

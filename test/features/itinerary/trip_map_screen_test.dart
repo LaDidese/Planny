@@ -98,23 +98,20 @@ void main() {
     expect(r.stops[1].color, stopColorIn(colors, c, [a, b, c]));
   });
 
-  testWidgets('tripMapStopsOf: testo leggibile in tema scuro', (tester) async {
-    final dark = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF3366CC),
-      brightness: Brightness.dark,
-    );
-    final r = tripMapStopsOf([a, b, c], dark);
-    for (final s in r.stops) {
-      // Sfondo chiaro: il testo deve essere scuro, non bianco.
-      expect(s.textColor, isNot(Colors.white));
-      expect(ThemeData.estimateBrightnessForColor(s.color), Brightness.light);
-      expect(s.textColor, Colors.black);
+  test('tripMapStopsOf: numero nel colore abbinato della tappa', () {
+    for (final brightness in Brightness.values) {
+      final colors = ColorScheme.fromSeed(
+        seedColor: const Color(0xFF3366CC),
+        brightness: brightness,
+      );
+      final r = tripMapStopsOf([a, b, c], colors);
+      for (final (s, stop) in [(r.stops[0], a), (r.stops[1], c)]) {
+        expect(s.textColor, onStopColorIn(colors, stop, [a, b, c]));
+      }
+      // La prima tappa è primary, quindi il numero è onPrimary.
+      expect(r.stops.first.color, colors.primary);
+      expect(r.stops.first.textColor, colors.onPrimary);
     }
-    // Tema chiaro con primario scuro: testo bianco.
-    final light = ColorScheme.fromSeed(seedColor: const Color(0xFF3366CC));
-    final lr = tripMapStopsOf([a, b, c], light);
-    expect(lr.stops.first.color, light.primary);
-    expect(lr.stops.first.textColor, Colors.white);
   });
 
   testWidgets('avviso tappe senza posizione apre l\'elenco', (tester) async {
