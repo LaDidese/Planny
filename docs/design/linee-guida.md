@@ -166,6 +166,13 @@ etichette si rimpiccioliscono invece di uscire. Per VoiceOver ogni scheda è un
 pulsante, quella attiva è "selezionata". È un widget nostro perché
 `NavigationBar` non permette l'etichetta accanto all'icona.
 
+**Su iPad** (finestra ≥ 600 px, `AppLayout.isWide`) la barra in basso diventa
+una **`NavigationRail` M3** a sinistra (`_TripRail` in `trip_shell.dart`):
+sfondo `surfaceContainer`, etichette sempre visibili sotto l'icona e
+l'indicatore `secondaryContainer` di M3 per la scheda attiva. Le schede sono le
+stesse, perché la lista è una sola. Girando l'iPad o affiancando un'altra app
+resta aperta la stessa scheda, nello stesso punto.
+
 ### FAB
 Sempre **esteso** (icona + testo), `primary`, raggio 20, alto 64, in basso a
 destra, 16 px sopra la barra in basso. Tutto dal tema: basta
