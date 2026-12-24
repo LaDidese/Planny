@@ -18,11 +18,14 @@ codice o si aggiorna questo file, mai "a occhio" in una sola schermata.
 4. **Un'azione principale per schermata.** È il FAB esteso ("Nuovo viaggio",
    "Nuova voce", "Nuova tappa", "Nuova spesa"). Le altre azioni sono pulsanti di
    testo o icone.
-5. **Solo in verticale su iPhone.** Il layout è pensato per il telefono in
-   verticale, quindi su iPhone l'app non gira (`ios/Runner/Info.plist`).
-   iPad gira ancora in tutte le direzioni: serve un layout adattivo M3, con il
-   contenuto largo al massimo 840 px e la barra laterale (`NavigationRail`)
-   oltre i 600 px. Per ora è rimandato.
+5. **iPhone solo in verticale; iPad adattivo.** Su iPhone l'app non gira
+   (`ios/Runner/Info.plist`). Su iPad e nelle finestre larghe almeno 600 px
+   (`AppLayout.mediumWidth`) dentro un viaggio c'è la barra laterale
+   (`NavigationRail`), e ogni schermata tiene il contenuto largo al massimo
+   840 px (`AppLayout.maxContentWidth`): `ContentWidth` per ciò che non
+   scorre, `ContentInsets` per gli elenchi (i margini vanno nel `padding`
+   dell'elenco, così si scorre anche dai lati). Restano a tutto schermo la
+   mappa del viaggio, "Scegli sulla mappa" e il visualizzatore di documenti.
 
 ## 2. Colore
 
@@ -558,6 +561,7 @@ Icona grande (64) in `primary`, una frase in `bodyLarge` che dice cosa fare
 |---|---|
 | Seme, `ColorScheme`, font, pesi, temi dei componenti (FAB, campi, chip, dialog, fogli, barra in basso con Annulla, pulsanti a icona) | `lib/app/theme.dart` |
 | Raggi e spazi come costanti (`AppShapes`, `AppSpacing`) | `lib/app/theme.dart` |
+| Layout adattivo: soglia 600, larghezza 840 (`AppLayout`), `ContentWidth`, `ContentInsets` | `lib/core/widgets/content_width.dart` |
 | Font Roboto Flex e licenza | `assets/fonts/` |
 | Blocco di lista, gruppi di pulsanti, titoli, barra in basso, pulsante indietro | `lib/core/widgets/` (`list_block.dart`, `button_group.dart`, `page_title.dart`, `app_navigation_bar.dart`, `round_back_button.dart`) |
 | Card del giorno, riquadro data, etichetta Oggi | `lib/features/itinerary/ui/itinerary_screen.dart` |
