@@ -22,12 +22,12 @@ BorderRadius _radius(Material m) =>
 
 void main() {
   const outer = Radius.circular(20);
-  const inner = Radius.circular(6);
+  const inner = Radius.circular(4);
 
   Widget block(List<String> titles) =>
       ListBlock(children: [for (final t in titles) ListTile(title: Text(t))]);
 
-  testWidgets('primo, intermedio e ultimo: 20 fuori, 6 dentro', (tester) async {
+  testWidgets('primo, intermedio e ultimo: 20 fuori, 4 dentro', (tester) async {
     await tester.pumpWidget(themedApp(block(['Uno', 'Due', 'Tre'])));
 
     expect(

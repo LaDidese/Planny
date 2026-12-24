@@ -197,7 +197,7 @@ void main() {
       );
       final decoration = box.decoration! as BoxDecoration;
       expect(decoration.color, colors.primary);
-      expect(decoration.borderRadius, BorderRadius.circular(AppShapes.box));
+      expect(decoration.borderRadius, BorderRadius.circular(AppShapes.medium));
       // Gli altri giorni: riquadro secondaryContainer.
       final otherBox = tester.widget<Container>(
         find.descendant(

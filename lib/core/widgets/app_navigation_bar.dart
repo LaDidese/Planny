@@ -92,7 +92,7 @@ class _Tab extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final labelStyle = theme.textTheme.labelSmall!;
+    final text = theme.textTheme;
 
     // Le etichette non vanno mai a capo né escono: con il testo grande
     // si rimpiccioliscono quanto basta (FittedBox).
@@ -122,8 +122,7 @@ class _Tab extends StatelessWidget {
               const SizedBox(width: 6),
               Flexible(
                 child: label(
-                  labelStyle.copyWith(
-                    fontSize: 14,
+                  text.labelLarge!.copyWith(
                     fontWeight: FontWeight.w700,
                     color: colors.onPrimary,
                   ),
@@ -139,13 +138,7 @@ class _Tab extends StatelessWidget {
         children: [
           Icon(destination.icon, size: 24, color: colors.onSurfaceVariant),
           const SizedBox(height: 2),
-          label(
-            labelStyle.copyWith(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: colors.onSurfaceVariant,
-            ),
-          ),
+          label(text.labelMedium!.copyWith(color: colors.onSurfaceVariant)),
         ],
       );
     }

@@ -27,7 +27,7 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('SectionHeader: 18/24, peso 700, onSurface, con coda', (
+  testWidgets('SectionHeader: 16/24, peso 700, onSurface, con coda', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
@@ -37,8 +37,8 @@ void main() {
       ),
     );
     final text = tester.widget<Text>(find.text('Preparazione viaggio'));
-    expect(text.style?.fontSize, 18);
-    expect(text.style!.height! * 18, closeTo(24, 0.01));
+    expect(text.style?.fontSize, 16);
+    expect(text.style!.height! * 16, closeTo(24, 0.01));
     expect(text.style?.fontWeight, FontWeight.w700);
     expect(text.style?.color, AppTheme.light.colorScheme.onSurface);
     expect(find.text('3/8'), findsOneWidget);

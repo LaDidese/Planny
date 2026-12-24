@@ -9,11 +9,9 @@ abstract final class AppShapes {
   /// Etichette piccole.
   static const double small = 8;
 
-  /// Card normali, riquadri informativi, icone in un quadrato.
+  /// Card normali, riquadri informativi, riquadro della data, icone in un
+  /// quadrato.
   static const double medium = 12;
-
-  /// Riquadro della data e orario in un riquadro (12–14 nel mock).
-  static const double box = 14;
 
   /// Raggio 16 delle card vecchie in evidenza (lo stesso dei campi).
   static const double large = 16;
@@ -27,14 +25,15 @@ abstract final class AppShapes {
   /// Blocco di lista: lato esterno del primo e dell'ultimo elemento.
   static const double listOuter = 20;
 
-  /// Blocco di lista: lati interni, tra un elemento e l'altro.
-  static const double listInner = 6;
+  /// Blocco di lista: lati interni, tra un elemento e l'altro
+  /// (extra-small di M3).
+  static const double listInner = 4;
 
   /// Blocco di lista: spazio tra un elemento e l'altro.
   static const double listGap = 2;
 
-  /// Card del giorno (Itinerario).
-  static const double dayCard = 22;
+  /// Card del giorno (Itinerario): large-increased di M3.
+  static const double dayCard = 20;
 
   /// Gruppo di pulsanti uniti: lato esterno.
   static const double groupOuter = 24;
@@ -183,8 +182,7 @@ abstract final class AppTheme {
         extendedSizeConstraints: const BoxConstraints.tightFor(height: 64),
         extendedPadding: const EdgeInsetsDirectional.only(start: 20, end: 24),
         extendedIconLabelSpacing: 12,
-        extendedTextStyle: text.labelLarge?.copyWith(
-          fontSize: 16,
+        extendedTextStyle: text.titleMedium?.copyWith(
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -220,12 +218,6 @@ abstract final class AppTheme {
       ),
       // Titolo di una riga: 16, peso 600.
       listTileTheme: ListTileThemeData(titleTextStyle: text.titleMedium),
-      // Spunte: la Checkbox quadrata di Material (angoli appena smussati).
-      checkboxTheme: const CheckboxThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(4)),
-        ),
-      ),
     );
   }
 }

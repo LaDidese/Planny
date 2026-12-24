@@ -571,7 +571,7 @@ class DateTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
         color: highlighted ? colors.primary : colors.secondaryContainer,
-        borderRadius: BorderRadius.circular(AppShapes.box),
+        borderRadius: BorderRadius.circular(AppShapes.medium),
       ),
       // FittedBox: con il testo molto grande il riquadro resta largo 52 e
       // le scritte si rimpiccioliscono invece di uscire ai lati.

@@ -66,8 +66,6 @@ class SectionHeader extends StatelessWidget {
   static TextStyle styleOf(BuildContext context) {
     final theme = Theme.of(context);
     return theme.textTheme.titleMedium!.copyWith(
-      fontSize: 18,
-      height: 24 / 18,
       fontWeight: FontWeight.w700,
       color: theme.colorScheme.onSurface,
     );

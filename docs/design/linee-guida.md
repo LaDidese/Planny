@@ -62,12 +62,12 @@ mano nelle schermate.
 | Elemento | Stile |
 |---|---|
 | Titolo grande della pagina ("Kyoto", "Checklist", "I miei viaggi") | `displaySmall`: 36/44, peso 700 → widget `PageTitle` |
-| Intestazione di sezione ("Dopo", "Da fare oggi", "Preparazione viaggio") | 18/24, peso 700, `onSurface` → widget `SectionHeader` |
+| Intestazione di sezione ("Dopo", "Da fare oggi", "Preparazione viaggio") | `titleMedium` (16/24), peso 700, `onSurface` → widget `SectionHeader` |
 | Titolo nella barra in alto | `titleLarge` (peso 700) |
 | Nome del viaggio nella barra in alto (dentro un viaggio) | `titleMedium` (16, peso 600), `onSurfaceVariant` |
 | Titolo di una riga | `titleMedium` (16, peso 600); è già il titolo dei `ListTile` |
 | Testo secondario (luogo, date) | `bodyMedium` (14), `onSurfaceVariant` |
-| Etichette di pulsanti e chip | `labelLarge` (14, peso 600); nei gruppi di pulsanti 15; nelle etichette a pillola (`PillLabel`) `labelMedium` (12/16) peso 700, perché la card Adesso deve stare su un iPhone SE |
+| Etichette di pulsanti e chip | `labelLarge` (14, peso 600), anche nei gruppi di pulsanti; nelle etichette a pillola (`PillLabel`) `labelMedium` (12/16) peso 700, perché la card Adesso deve stare su un iPhone SE |
 | Orari e importi | come gli altri, con **cifre tabulari** (`FontFeature.tabularFigures()`), così si allineano in colonna |
 
 Pesi del tema: display e headline 700, `titleLarge` 700, `titleMedium` e
@@ -82,15 +82,15 @@ Pesi del tema: display e headline 700, `titleLarge` 700, `titleMedium` e
   - 28 (`extraLarge`): card grandi (radar, Adesso, viaggio in evidenza,
     tappa), finestre di dialogo, fogli dal basso e barra con Annulla (questi
     ultimi dal tema);
-  - 22 (`dayCard`): card del giorno (Itinerario);
-  - 20/6 (`listOuter`/`listInner`) e 2 px di stacco (`listGap`): blocchi di
-    lista, 20 sul lato esterno del primo e dell'ultimo elemento, 6 dentro;
+  - 20 (`dayCard`, large-increased di M3): card del giorno (Itinerario);
+  - 20/4 (`listOuter`/`listInner`) e 2 px di stacco (`listGap`): blocchi di
+    lista, 20 sul lato esterno del primo e dell'ultimo elemento, 4 dentro;
   - 24/8 (`groupOuter`/`groupInner`): gruppo di pulsanti uniti;
   - 20 (`fab`): FAB esteso, alto 64 (dal tema);
   - 20 (`inset`): contenuto dentro una card grande (mappa del radar);
   - 16 (`squareButton`): pulsante quadrato-arrotondato da 56 (▶/⏸ del radar);
   - 16 (`field`): campi dei moduli (dal tema);
-  - 14 (`box`) o 12 (`medium`): riquadro data, orario in un riquadro, icone in
+  - 12 (`medium`): riquadro data, orario in un riquadro, icone in
     un quadrato;
   - **pillola** (tutto tondo, `StadiumBorder`): pulsanti, chip, campi di
     ricerca, scheda attiva della barra in basso.
@@ -129,7 +129,7 @@ sopra i componenti Material.
 | `ActionButtonGroup(actions: [ButtonGroupAction(...)])` | Pulsanti uniti con azioni ("Biglietto \| Indicazioni"), tonali o con i colori passati |
 | `ChoiceButtonGroup<T>(choices:, selected:, onChanged:)` | Pulsanti uniti a scelta singola, al posto del `SegmentedButton`; per VoiceOver quello scelto è "selezionato" |
 | `PageTitle('Checklist')` | Titolo grande della pagina, sotto la barra, scorre con il contenuto |
-| `SectionHeader('Dopo', trailing: ...)` | Intestazione di sezione 18/24, peso 700; il testo parte a 20 dal bordo come `PageTitle` (`SectionHeader.inset`). **Dentro un genitore con `AppSpacing.block` ai lati** si usa `SectionHeader.inBlock(...)` (un `padding` a mano parte da `SectionHeader.blockStart`, 8) |
+| `SectionHeader('Dopo', trailing: ...)` | Intestazione di sezione `titleMedium` (16/24), peso 700; il testo parte a 20 dal bordo come `PageTitle` (`SectionHeader.inset`). **Dentro un genitore con `AppSpacing.block` ai lati** si usa `SectionHeader.inBlock(...)` (un `padding` a mano parte da `SectionHeader.blockStart`, 8) |
 | `PillLabel('Fra 17 giorni', background:, foreground:)` | Etichetta a pillola alta 20: `labelMedium` peso 700, cifre tabulari, 10 ai lati e 2 sopra e sotto, una riga. Stato del viaggio in evidenza, "ADESSO · 10:00", contatore "3/8" |
 | `IconSquare(icon, background:, foreground:)` | Icona in un quadrato da 48, raggio 12 (`AppShapes.medium`): viaggi nell'elenco, documenti (`DocumentIconSquare`) |
 | `AppTheme.datePickerBuilder` | Da passare come `builder:` a ogni `showDatePicker` / `showDateRangePicker`: i campi da tastiera hanno il bordo (con i campi pieni del tema sparirebbero nella finestra) |
@@ -157,8 +157,8 @@ colore `surfaceContainer` (comportamento predefinito di M3).
 `AppNavigationBar` (in `trip_shell.dart`) con cinque schede: Oggi · Itinerario ·
 Checklist · Spese · Altro. Sfondo `surfaceContainer`, alta 72. La scheda attiva
 è una **pillola `primary`** alta 48, più larga, con icona piena ed etichetta
-affiancate (14, peso 700); le altre hanno l'icona contornata e sotto
-un'etichetta piccola (11, peso 600, `onSurfaceVariant`). Con il testo grande le
+affiancate (`labelLarge`, 14, peso 700); le altre hanno l'icona contornata e sotto
+un'etichetta piccola (`labelMedium`, 12, peso 600, `onSurfaceVariant`). Con il testo grande le
 etichette si rimpiccioliscono invece di uscire. Per VoiceOver ogni scheda è un
 pulsante, quella attiva è "selezionata". È un widget nostro perché
 `NavigationBar` non permette l'etichetta accanto all'icona.
@@ -229,10 +229,10 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
   `bodySmall`, a destra la matita in un cerchio `surfaceContainer` (solo un
   segno: si tocca l'intera riga, alta almeno 48, e si modifica la tappa).
   "Senza tappa" ha il pallino grigio e niente matita.
-- **Card del giorno** (`DayCard`): piena, senza bordo, raggio 22
+- **Card del giorno** (`DayCard`): piena, senza bordo, raggio 20
   (`AppShapes.dayCard`), colore `ListBlock.colorOf` (`surfaceContainerLowest`
   in chiaro, `surfaceContainer` in scuro). A sinistra il **riquadro data**
-  (`DateTile`) largo 52 e alto almeno 60, raggio 14 (`AppShapes.box`),
+  (`DateTile`) largo 52 e alto almeno 60, raggio 12 (`AppShapes.medium`),
   `secondaryContainer` (giorno della settimana, numero, mese; con il testo
   grande le scritte si rimpiccioliscono invece di uscire). A destra "Giorno N"
   in `titleMedium`, il conteggio "3 voci" in `labelMedium` `onSurfaceVariant`
@@ -374,7 +374,7 @@ basso con i documenti (icona del tipo, titolo, "PDF"/"Immagine") per scegliere.
   lista) e a destra il totale "fatte/totali" (`titleMedium`,
   `onSurfaceVariant`, cifre tabulari); se non c'è posto il totale va sotto.
 - Una sezione per categoria. **Intestazione**: nome con `SectionHeader`
-  (18/24, peso 700) e, a destra, il contatore "fatte/totali" in un **chip a
+  (`titleMedium` 16/24, peso 700) e, a destra, il contatore "fatte/totali" in un **chip a
   pillola `secondaryContainer`** (`PillLabel`: `labelMedium` 700, cifre tabulari) e la freccia
   (▾ aperta, ▸ chiusa, `onSurfaceVariant`); sotto il nome, in
   `labelMedium` `onSurfaceVariant`, il modo di ordinare: "per scadenza" o

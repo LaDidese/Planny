@@ -92,15 +92,14 @@ void main() {
 
   test('costanti delle forme', () {
     expect(AppShapes.extraLarge, 28);
-    expect(AppShapes.dayCard, 22);
+    expect(AppShapes.dayCard, 20);
     expect(AppShapes.listOuter, 20);
-    expect(AppShapes.listInner, 6);
+    expect(AppShapes.listInner, 4);
     expect(AppShapes.listGap, 2);
     expect(AppShapes.field, 16);
     expect(AppShapes.fab, 20);
     expect(AppShapes.groupOuter, 24);
     expect(AppShapes.groupInner, 8);
-    expect(AppShapes.box, 14);
   });
 
   // Il font è variabile: un solo file con l'asse del peso ("wght").
