@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/money/amount_input_formatter.dart';
-import '../../../core/money/currencies.dart';
 import '../../../core/money/money.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/date_input.dart';
@@ -273,17 +272,14 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     final initial =
         _quote?.rate ?? await _repo.lastManualRate(widget.tripId, currency);
     if (!mounted) return;
-    final canRefresh =
-        ecbCurrencies.contains(currency) && ecbCurrencies.contains(base);
     final result = await showManualRateDialog(
       context,
       currency: currency,
       baseCurrency: base,
       initial: initial,
       amountMinor: parseAmount(_amountController.text, currency),
-      onRefresh: canRefresh
-          ? () => _rates.quote(from: currency, to: base, date: date)
-          : null,
+      // BCE o mercato: il repository sceglie la fonte giusta.
+      onRefresh: () => _rates.quote(from: currency, to: base, date: date),
     );
     if (result == null || !mounted) return;
     // Una richiesta ancora in corso non deve sovrascrivere questo cambio.

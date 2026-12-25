@@ -58,18 +58,23 @@ void main() {
     expect(picked, 'JPY');
   });
 
-  testWidgets('cercando per codice; VND dice "cambio manuale"', (tester) async {
+  testWidgets('cercando per codice; VND dice "cambio di mercato"', (
+    tester,
+  ) async {
     await openPicker(tester);
     await tester.enterText(find.byType(TextField), 'vnd');
     await tester.pumpAndSettle();
 
     expect(
-      find.descendant(of: tile('VND'), matching: find.text('cambio manuale')),
+      find.descendant(
+        of: tile('VND'),
+        matching: find.text('cambio di mercato'),
+      ),
       findsOneWidget,
     );
     // Le valute della BCE non hanno la scritta.
     await tester.enterText(find.byType(TextField), 'usd');
     await tester.pumpAndSettle();
-    expect(find.text('cambio manuale'), findsNothing);
+    expect(find.text('cambio di mercato'), findsNothing);
   });
 }

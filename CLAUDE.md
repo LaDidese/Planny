@@ -30,7 +30,7 @@ Obiettivo: pubblicarla sull'App Store. Prima iOS, poi Android con lo stesso codi
 | Aspetto | Material 3 Expressive (variante B), font Roboto Flex incluso nell'app (OFL, nessun pacchetto); regole in `docs/design/linee-guida.md` | scelto da Davide; funziona offline |
 | Mappe | `maplibre_gl` + stile OpenFreeMap Liberty (ricerca luoghi: Photon mentre si scrive, Nominatim con un tocco), iOS minimo 15.5 | tile gratuite, nessuna chiave API |
 | Meteo | radar della pioggia RainViewer (dietro l'interfaccia `RadarSource`) più il link "Apri in Windy" | gratis e senza chiave, ma **solo per uso personale**: da sostituire (es. Rainbow.ai) prima dell'App Store |
-| Cambi | BCE tramite Frankfurter (`api.frankfurter.dev`, dietro l'interfaccia `FxRateSource`), salvati in `fx_rates` per l'uso offline; valute fuori dalla BCE con cambio a mano | gratis, senza chiave, uso commerciale permesso |
+| Cambi | BCE tramite Frankfurter (`api.frankfurter.dev`) per le 30 valute BCE; per le altre Currency API di fawazahmed0 (jsDelivr, riserva su `currency-api.pages.dev`); tutte e due dietro `FxRateSource`, salvate in `fx_rates` per l'uso offline; cambio a mano sempre possibile | gratis, senza chiave; BCE fonte ufficiale, Currency API con licenza CC0 (non ufficiale: solo dove la BCE non c'è) |
 | Link esterni | `url_launcher` (Mappe di Apple per le indicazioni, Windy) | apre l'app giusta o Safari |
 
 ## Regole sui dati (servono per la sincronizzazione futura)
@@ -56,7 +56,7 @@ Obiettivo: pubblicarla sull'App Store. Prima iOS, poi Android con lo stesso codi
 - `ChecklistCategory`: id, tripId, name, kind (`preparation` | `during`), position, sortMode (`due` | `manual`)
   - due per viaggio, fisse ("Preparazione viaggio" e "Durante il viaggio"); `name` contiene il valore di `kind`
 - `Expense`: id, tripId, amountMinor, currency, baseAmountMinor, fxRateToBase, fxRateDate,
-  fxSource (`identity` | `ecb` | `manual`), fxProvisional (cambio di riserva: si aggiorna da solo quando c'è rete), category (`food` | `transport` | `lodging` | `activities` | `shopping` | `other`),
+  fxSource (`identity` | `ecb` | `market` | `manual`), fxProvisional (cambio di riserva: si aggiorna da solo quando c'è rete), category (`food` | `transport` | `lodging` | `activities` | `shopping` | `other`),
   date, note?, receiptFileName? (relativo alla cartella `receipts/`), payerId? (vuoto finché non ci sono i gruppi)
   - importi interi in unità minori; il cambio è un `double` (un rapporto); convertito con `.round()`
 - `FxRate`: id, fromCurrency, toCurrency, rateDate, rate (cambi BCE salvati, uno per coppia e giorno: riserva offline)

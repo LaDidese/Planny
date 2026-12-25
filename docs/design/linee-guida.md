@@ -378,10 +378,11 @@ basso con i documenti (icona del tipo, titolo, "PDF"/"Immagine") per scegliere.
   `FilledButton.tonalIcon` della valuta ("JPY ▾", alto 56).
 - **Selettore delle valute**: foglio a tutta altezza con ricerca; "Suggerite"
   (valuta del viaggio, poi quelle usate) e "Tutte le valute"; a sinistra il
-  codice, sotto il nome "cambio manuale" per le valute fuori dalla BCE.
+  codice, sotto il nome "cambio di mercato" per le valute fuori dalla BCE.
 - **Riga del cambio** (solo con una valuta diversa da quella del viaggio), in
   `surfaceContainer`: "≈ importo convertito" in `titleMedium`, sotto
-  "1 EUR = 162,4 JPY · BCE 1 apr · aggiornato / ultimo salvato / manuale" in
+  "1 EUR = 162,4 JPY · BCE 1 apr (o "mercato 1 apr") · aggiornato / ultimo
+  salvato / manuale" in
   `bodySmall` `onSurfaceVariant` e il `TextButton` "Correggi". Mentre cerca:
   "Cerco il cambio…". Offline senza cambi: frase e "Scrivi cambio"; salvando
   senza cambio, "Serve un cambio" in `error`. Il cambio si scrive sempre nel
@@ -390,10 +391,10 @@ basso con i documenti (icona del tipo, titolo, "PDF"/"Immagine") per scegliere.
   "Inverti" (`swap_horiz`) per scriverlo nell'altro verso, sotto l'anteprima in
   diretta "50.000 ₫ ≈ 1,85 €"; parte dall'ultimo cambio scritto a mano per
   quella valuta nel viaggio. Solo cifre e una virgola. Sotto il campo il
-  `TextButton.icon` "Aggiorna dalla BCE" (`refresh`; mentre aspetta, rotella
-  da 18): con la rete chiude il dialogo con il cambio BCE del giorno
+  `TextButton.icon` "Aggiorna cambio" (`refresh`; mentre aspetta, rotella
+  da 18): con la rete chiude il dialogo con il cambio del giorno
   ("aggiornato"), senza rete "Nessuna connessione: riprova più tardi" in
-  `error` e il dialogo resta. Non c'è per le valute fuori dalla BCE.
+  `error` e il dialogo resta. Vale per tutte le valute (BCE o mercato).
 - Categorie come `ChoiceChip` con icona, nessuna scelta all'inizio; poi data,
   nota (200 caratteri) e "Allega scontrino" (`OutlinedButton`); con lo
   scontrino, anteprima con "Apri", "Sostituisci", "Togli".

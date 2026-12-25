@@ -122,7 +122,10 @@ class FxRateRow extends StatelessWidget {
           FxRateTag.saved => ' · ${l10n.expenseRateSaved}',
           FxRateTag.kept => '',
         };
-        detail = '$rateText · ${l10n.expenseRateEcb(date)}$origin';
+        final from = quote.source == FxSource.market
+            ? l10n.expenseRateMarket(date)
+            : l10n.expenseRateEcb(date);
+        detail = '$rateText · $from$origin';
       }
       lines = [
         if (converted case final converted?)
@@ -177,7 +180,7 @@ class ManualRateResult extends RateDialogResult {
   final double rate;
 }
 
-/// Cambio BCE appena scaricato con "Aggiorna dalla BCE".
+/// Cambio appena scaricato (BCE o mercato) con "Aggiorna cambio".
 class FetchedRateResult extends RateDialogResult {
   const FetchedRateResult(this.quote);
   final FxQuote quote;
@@ -189,7 +192,7 @@ class FetchedRateResult extends RateDialogResult {
 /// se non c'è un cambio. Con [amountMinor] mostra in diretta l'importo
 /// convertito.
 ///
-/// Con [onRefresh] c'è anche "Aggiorna dalla BCE": chiede il cambio al
+/// Con [onRefresh] c'è anche "Aggiorna cambio": chiede il cambio al
 /// servizio e, se arriva dalla rete, chiude il dialogo con quello; senza rete
 /// avvisa e il dialogo resta aperto. Restituisce null se si annulla.
 Future<RateDialogResult?> showManualRateDialog(

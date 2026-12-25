@@ -52,6 +52,7 @@ void main() {
   late Directory base;
   late DocumentFileStore store;
   late _FakeSource source;
+  late _FakeSource market;
   late FakeDocumentSourcePicker picker;
   late String tripId;
 
@@ -60,6 +61,7 @@ void main() {
     base = Directory('${tmp.path}/app')..createSync();
     store = DocumentFileStore(() async => base, folder: 'receipts');
     source = _FakeSource();
+    market = _FakeSource();
     picker = FakeDocumentSourcePicker();
   });
 
@@ -126,6 +128,7 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           clockProvider.overrideWithValue(() => DateTime(2030, 4, 2, 9)),
           fxRateSourceProvider.overrideWithValue(source),
+          marketRateSourceProvider.overrideWithValue(market),
           receiptFileStoreProvider.overrideWithValue(store),
           documentSourcePickerProvider.overrideWithValue(picker),
         ],
@@ -380,7 +383,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('Aggiorna dalla BCE: da "ultimo salvato" ad "aggiornato"', (
+  testWidgets('Aggiorna cambio: da "ultimo salvato" ad "aggiornato"', (
     tester,
   ) async {
     await prepare(tester);
@@ -406,7 +409,7 @@ void main() {
     source.rate = 165;
     await tester.tap(find.text('Correggi'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Aggiorna dalla BCE'));
+    await tester.tap(find.text('Aggiorna cambio'));
     await settleIo(tester);
     await tester.pumpAndSettle();
 
@@ -422,7 +425,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('Aggiorna dalla BCE senza rete: avviso, il dialogo resta', (
+  testWidgets('Aggiorna cambio senza rete: avviso, il dialogo resta', (
     tester,
   ) async {
     await prepare(tester);
@@ -431,7 +434,7 @@ void main() {
 
     await tester.tap(find.text('Scrivi cambio'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Aggiorna dalla BCE'));
+    await tester.tap(find.text('Aggiorna cambio'));
     await settleIo(tester);
     await tester.pump();
 
@@ -447,7 +450,30 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('Aggiorna dalla BCE: non c’è per le valute fuori dalla BCE', (
+  testWidgets('VND con la rete: cambio di mercato, "aggiornato"', (
+    tester,
+  ) async {
+    await prepare(tester);
+    market.rate = 0.0062;
+    await open(tester);
+    await chooseCurrency(tester, 'VND');
+
+    expect(find.textContaining('mercato'), findsOneWidget);
+    expect(find.textContaining('aggiornato'), findsOneWidget);
+    expect(source.calls, 0, reason: 'il VND non si chiede alla BCE');
+    await tester.enterText(amountField(), '50000');
+    await chooseCategory(tester, 'Cibo');
+    await tapSave(tester);
+
+    final e = (await saved(tester)).single;
+    expect(e.fxSource, FxSource.market);
+    expect(e.fxRateToBase, 0.0062);
+    expect(e.baseAmountMinor, 310);
+    expect(e.fxProvisional, isFalse);
+    await close(tester);
+  });
+
+  testWidgets('Aggiorna cambio: c’è anche per il VND e scarica dal mercato', (
     tester,
   ) async {
     await prepare(tester);
@@ -456,8 +482,14 @@ void main() {
 
     await tester.tap(find.text('Scrivi cambio'));
     await tester.pumpAndSettle();
-    expect(find.text('Aggiorna dalla BCE'), findsNothing);
-    expect(source.calls, 0);
+    market.rate = 0.0062;
+    await tester.tap(find.text('Aggiorna cambio'));
+    await settleIo(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('mercato'), findsOneWidget);
+    expect(find.textContaining('aggiornato'), findsOneWidget);
     await close(tester);
   });
 
@@ -472,7 +504,7 @@ void main() {
       source.rate = 170;
       await tester.tap(find.text('Correggi'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Aggiorna dalla BCE'));
+      await tester.tap(find.text('Aggiorna cambio'));
       await settleIo(tester);
       await tester.pumpAndSettle();
       await tapSave(tester);

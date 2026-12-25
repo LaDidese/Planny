@@ -376,6 +376,8 @@
   "@expenseRateLine": { "placeholders": { "from": { "type": "String" }, "rate": { "type": "String" }, "to": { "type": "String" } } },
   "expenseRateEcb": "BCE {date}",
   "@expenseRateEcb": { "placeholders": { "date": { "type": "String" } } },
+  "expenseRateMarket": "mercato {date}",
+  "@expenseRateMarket": { "placeholders": { "date": { "type": "String" } } },
   "expenseRateFresh": "aggiornato",
   "expenseRateSaved": "ultimo salvato",
   "expenseRateManual": "manuale",
@@ -389,7 +391,7 @@
   "expenseRateInvalid": "Scrivi un numero maggiore di zero",
   "expenseRateUse": "Usa",
   "expenseRateSwap": "Inverti",
-  "expenseRateRefresh": "Aggiorna dalla BCE",
+  "expenseRateRefresh": "Aggiorna cambio",
   "expenseRateOffline": "Nessuna connessione: riprova più tardi",
   "expenseRateProvisional": "Cambio provvisorio",
   "expenseRatePreview": "{amount} ≈ {converted}",
@@ -400,5 +402,5 @@
   "currencyPickerSearch": "Cerca per nome o codice",
   "currencyPickerSuggested": "Suggerite",
   "currencyPickerAll": "Tutte le valute",
-  "currencyPickerManual": "cambio manuale"
+  "currencyPickerMarket": "cambio di mercato"
 }

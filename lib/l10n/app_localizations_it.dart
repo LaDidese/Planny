@@ -820,6 +820,11 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String expenseRateMarket(String date) {
+    return 'mercato $date';
+  }
+
+  @override
   String get expenseRateFresh => 'aggiornato';
 
   @override
@@ -859,7 +864,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get expenseRateSwap => 'Inverti';
 
   @override
-  String get expenseRateRefresh => 'Aggiorna dalla BCE';
+  String get expenseRateRefresh => 'Aggiorna cambio';
 
   @override
   String get expenseRateOffline => 'Nessuna connessione: riprova più tardi';
@@ -891,5 +896,5 @@ class AppLocalizationsIt extends AppLocalizations {
   String get currencyPickerAll => 'Tutte le valute';
 
   @override
-  String get currencyPickerManual => 'cambio manuale';
+  String get currencyPickerMarket => 'cambio di mercato';
 }

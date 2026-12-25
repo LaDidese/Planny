@@ -91,6 +91,7 @@ void main() {
     WidgetTester tester, {
     Size? size,
     FxRateSource? source,
+    FxRateSource? market,
   }) async {
     if (size != null) {
       tester.view.physicalSize = size;
@@ -103,6 +104,8 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           clockProvider.overrideWithValue(() => DateTime(2030, 4, 2, 9)),
           if (source != null) fxRateSourceProvider.overrideWithValue(source),
+          if (market != null)
+            marketRateSourceProvider.overrideWithValue(market),
         ],
         child: const TPlannerApp(),
       ),
@@ -254,6 +257,33 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.text(formatMoney(1700, 'JPY')), findsWidgets);
+    expect(find.text('Cambio provvisorio'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('una spesa in VND provvisoria si aggiorna dal mercato', (
+    tester,
+  ) async {
+    await prepare(tester, withExpenses: false);
+    await tester.runAsync(
+      () => ExpenseRepository(db).createExpense(
+        tripId: tripId,
+        amountMinor: 50000,
+        currency: 'VND',
+        baseAmountMinor: 300,
+        fxRateToBase: 0.006,
+        fxRateDate: DateTime.utc(2030, 3, 28),
+        fxSource: FxSource.market,
+        fxProvisional: true,
+        category: ExpenseCategory.food,
+        date: DateTime(2030, 4, 2),
+        note: 'Pho',
+      ),
+    );
+    final market = _FakeSource()..rate = 0.0062;
+    await open(tester, source: _FakeSource(), market: market);
+
+    expect(find.text(formatMoney(310, 'JPY')), findsWidgets);
     expect(find.text('Cambio provvisorio'), findsNothing);
     await close(tester);
   });

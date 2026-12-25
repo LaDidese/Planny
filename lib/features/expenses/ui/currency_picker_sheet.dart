@@ -8,7 +8,7 @@ import '../../../l10n/app_localizations.dart';
 ///
 /// In cima la valuta del viaggio e quelle già usate ([used]), poi tutte.
 /// Con la ricerca (codice o nome) resta un solo elenco filtrato. Accanto
-/// alle valute che la BCE non pubblica c'è "cambio manuale". Restituisce il
+/// alle valute che la BCE non pubblica c'è "cambio di mercato". Restituisce il
 /// codice scelto, o null se il foglio si chiude.
 Future<String?> showCurrencyPicker(
   BuildContext context, {
@@ -57,7 +57,7 @@ class _CurrencyPickerState extends State<_CurrencyPicker> {
   Widget _tile(BuildContext context, CurrencyInfo c) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
-    final manual = !ecbCurrencies.contains(c.code);
+    final market = !ecbCurrencies.contains(c.code);
     return ListTile(
       leading: Text(
         c.code,
@@ -66,7 +66,7 @@ class _CurrencyPickerState extends State<_CurrencyPicker> {
         ),
       ),
       title: Text(c.nameIt),
-      subtitle: manual ? Text(l10n.currencyPickerManual) : null,
+      subtitle: market ? Text(l10n.currencyPickerMarket) : null,
       trailing: c.code == widget.selected ? const Icon(Icons.check) : null,
       selected: c.code == widget.selected,
       onTap: () => Navigator.of(context).pop(c.code),

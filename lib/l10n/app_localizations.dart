@@ -1453,6 +1453,12 @@ abstract class AppLocalizations {
   /// **'BCE {date}'**
   String expenseRateEcb(String date);
 
+  /// No description provided for @expenseRateMarket.
+  ///
+  /// In it, this message translates to:
+  /// **'mercato {date}'**
+  String expenseRateMarket(String date);
+
   /// No description provided for @expenseRateFresh.
   ///
   /// In it, this message translates to:
@@ -1528,7 +1534,7 @@ abstract class AppLocalizations {
   /// No description provided for @expenseRateRefresh.
   ///
   /// In it, this message translates to:
-  /// **'Aggiorna dalla BCE'**
+  /// **'Aggiorna cambio'**
   String get expenseRateRefresh;
 
   /// No description provided for @expenseRateOffline.
@@ -1585,11 +1591,11 @@ abstract class AppLocalizations {
   /// **'Tutte le valute'**
   String get currencyPickerAll;
 
-  /// No description provided for @currencyPickerManual.
+  /// No description provided for @currencyPickerMarket.
   ///
   /// In it, this message translates to:
-  /// **'cambio manuale'**
-  String get currencyPickerManual;
+  /// **'cambio di mercato'**
+  String get currencyPickerMarket;
 }
 
 class _AppLocalizationsDelegate
