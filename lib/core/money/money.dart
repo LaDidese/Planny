@@ -24,8 +24,14 @@ int convertMinor({
   required String to,
   required double rate,
 }) {
-  final major = amountMinor / _pow10(currencyDecimals(from));
-  return (major * rate * _pow10(currencyDecimals(to))).round();
+  // Prima importo × cambio, poi la differenza di decimali: dividere subito
+  // per 10^decimali farebbe perdere i mezzi esatti (2,01 × 0,5 → 1,00).
+  final shift = currencyDecimals(to) - currencyDecimals(from);
+  final converted = amountMinor * rate;
+  final scaled = shift >= 0
+      ? converted * _pow10(shift)
+      : converted / _pow10(-shift);
+  return scaled.round();
 }
 
 /// Scrive l'importo come lo legge un italiano: `12,50 €`, `1.200 ¥`.

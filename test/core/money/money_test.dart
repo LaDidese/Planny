@@ -16,6 +16,20 @@ void main() {
   });
 
   group('convertMinor', () {
+    test('il mezzo esatto va lontano dallo zero: 2,01 € × 0,5 = 1,01 €', () {
+      expect(
+        convertMinor(amountMinor: 201, from: 'EUR', to: 'EUR', rate: 0.5),
+        101,
+      );
+    });
+
+    test('da 3 decimali a 2: 1,005 KWD × 1 = 1,01 (mezzo in su)', () {
+      expect(
+        convertMinor(amountMinor: 1005, from: 'KWD', to: 'EUR', rate: 1.0),
+        101,
+      );
+    });
+
     test('1200 yen in euro con 0,0061 fanno 7,32 €', () {
       expect(
         convertMinor(amountMinor: 1200, from: 'JPY', to: 'EUR', rate: 0.0061),
