@@ -18,11 +18,14 @@ codice o si aggiorna questo file, mai "a occhio" in una sola schermata.
 4. **Un'azione principale per schermata.** È il FAB esteso ("Nuovo viaggio",
    "Nuova voce", "Nuova tappa", "Nuova spesa"). Le altre azioni sono pulsanti di
    testo o icone.
-5. **Solo in verticale su iPhone.** Il layout è pensato per il telefono in
-   verticale, quindi su iPhone l'app non gira (`ios/Runner/Info.plist`).
-   iPad gira ancora in tutte le direzioni: serve un layout adattivo M3, con il
-   contenuto largo al massimo 840 px e la barra laterale (`NavigationRail`)
-   oltre i 600 px. Per ora è rimandato.
+5. **iPhone solo in verticale; iPad adattivo.** Su iPhone l'app non gira
+   (`ios/Runner/Info.plist`). Su iPad e nelle finestre larghe almeno 600 px
+   (`AppLayout.mediumWidth`) dentro un viaggio c'è la barra laterale
+   (`NavigationRail`), e ogni schermata tiene il contenuto largo al massimo
+   840 px (`AppLayout.maxContentWidth`): `ContentWidth` per ciò che non
+   scorre, `ContentInsets` per gli elenchi (i margini vanno nel `padding`
+   dell'elenco, così si scorre anche dai lati). Restano a tutto schermo la
+   mappa del viaggio, "Scegli sulla mappa" e il visualizzatore di documenti.
 
 ## 2. Colore
 
@@ -162,6 +165,13 @@ un'etichetta piccola (`labelMedium`, 12, peso 600, `onSurfaceVariant`). Con il t
 etichette si rimpiccioliscono invece di uscire. Per VoiceOver ogni scheda è un
 pulsante, quella attiva è "selezionata". È un widget nostro perché
 `NavigationBar` non permette l'etichetta accanto all'icona.
+
+**Su iPad** (finestra ≥ 600 px, `AppLayout.isWide`) la barra in basso diventa
+una **`NavigationRail` M3** a sinistra (`_TripRail` in `trip_shell.dart`):
+sfondo `surfaceContainer`, etichette sempre visibili sotto l'icona e
+l'indicatore `secondaryContainer` di M3 per la scheda attiva. Le schede sono le
+stesse, perché la lista è una sola. Girando l'iPad o affiancando un'altra app
+resta aperta la stessa scheda, nello stesso punto.
 
 ### FAB
 Sempre **esteso** (icona + testo), `primary`, raggio 20, alto 64, in basso a
@@ -558,6 +568,7 @@ Icona grande (64) in `primary`, una frase in `bodyLarge` che dice cosa fare
 |---|---|
 | Seme, `ColorScheme`, font, pesi, temi dei componenti (FAB, campi, chip, dialog, fogli, barra in basso con Annulla, pulsanti a icona) | `lib/app/theme.dart` |
 | Raggi e spazi come costanti (`AppShapes`, `AppSpacing`) | `lib/app/theme.dart` |
+| Layout adattivo: soglia 600, larghezza 840 (`AppLayout`), `ContentWidth`, `ContentInsets` | `lib/core/widgets/content_width.dart` |
 | Font Roboto Flex e licenza | `assets/fonts/` |
 | Blocco di lista, gruppi di pulsanti, titoli, barra in basso, pulsante indietro | `lib/core/widgets/` (`list_block.dart`, `button_group.dart`, `page_title.dart`, `app_navigation_bar.dart`, `round_back_button.dart`) |
 | Card del giorno, riquadro data, etichetta Oggi | `lib/features/itinerary/ui/itinerary_screen.dart` |

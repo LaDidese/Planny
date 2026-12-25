@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/map/geo_point.dart';
@@ -37,35 +38,42 @@ class StopsScreen extends ConsumerWidget {
       body: stops.when(
         data: (list) => list.isEmpty
             ? _EmptyStops(message: l10n.stopsEmpty)
-            : ListView(
-                padding: const EdgeInsets.only(
-                  top: 8,
-                  bottom: AppSpacing.fabClearance,
-                ),
-                children: [
-                  if (view != null) _CoverageCard(view: view, stops: list),
-                  // Le tappe in un blocco di lista, con i margini dei
-                  // blocchi (12).
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.block,
-                    ),
-                    child: ListBlock(
-                      children: [
-                        for (final (i, stop) in list.indexed)
-                          _StopRow(
-                            number: i + 1,
-                            stop: stop,
-                            onTap: () => context.go('$base/${stop.id}'),
-                          ),
-                      ],
-                    ),
+            // Su iPad nella colonna da 840 ([side] ai lati).
+            : ContentInsets(
+                builder: (context, side) => ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    side,
+                    8,
+                    side,
+                    AppSpacing.fabClearance,
                   ),
-                ],
+                  children: [
+                    if (view != null) _CoverageCard(view: view, stops: list),
+                    // Le tappe in un blocco di lista, con i margini dei
+                    // blocchi (12).
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.block,
+                      ),
+                      child: ListBlock(
+                        children: [
+                          for (final (i, stop) in list.indexed)
+                            _StopRow(
+                              number: i + 1,
+                              stop: stop,
+                              onTap: () => context.go('$base/${stop.id}'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(child: Text(error.toString())),
       ),
+      // Su iPad dentro la colonna da 840, in basso a destra.
+      floatingActionButtonLocation: AppLayout.fabLocation,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.go('$base/new'),
         icon: const Icon(Icons.add_location_alt_outlined),

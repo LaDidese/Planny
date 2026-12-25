@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/utils/clock.dart';
@@ -247,125 +248,136 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
           ? const Center(child: CircularProgressIndicator())
           : Form(
               key: _formKey,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  TextFormField(
-                    controller: _titleController,
-                    decoration: InputDecoration(labelText: l10n.itemFormTitle),
-                    textCapitalization: TextCapitalization.sentences,
-                    maxLength: 200,
-                    validator: textValidator(context, max: 200),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.itemFormKind,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+              // Su iPad il modulo sta in una colonna da 840 ([side] ai lati).
+              child: ContentInsets(
+                builder: (context, side) => ListView(
+                  padding: EdgeInsets.fromLTRB(16 + side, 16, 16 + side, 16),
+                  children: [
+                    TextFormField(
+                      controller: _titleController,
+                      decoration: InputDecoration(
+                        labelText: l10n.itemFormTitle,
+                      ),
+                      textCapitalization: TextCapitalization.sentences,
+                      maxLength: 200,
+                      validator: textValidator(context, max: 200),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  // Gruppo di pulsanti uniti a scelta singola (al posto del
-                  // SegmentedButton). Senza icone, come nel mock: a 320 px
-                  // con il testo grande le etichette hanno più spazio.
-                  ChoiceButtonGroup<ItemKind>(
-                    choices: [
-                      ButtonGroupChoice(
-                        value: ItemKind.activity,
-                        label: l10n.itemKindActivity,
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.itemFormKind,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
-                      ButtonGroupChoice(
-                        value: ItemKind.transport,
-                        label: l10n.itemKindTransport,
+                    ),
+                    const SizedBox(height: 8),
+                    // Gruppo di pulsanti uniti a scelta singola (al posto del
+                    // SegmentedButton). Senza icone, come nel mock: a 320 px
+                    // con il testo grande le etichette hanno più spazio.
+                    ChoiceButtonGroup<ItemKind>(
+                      choices: [
+                        ButtonGroupChoice(
+                          value: ItemKind.activity,
+                          label: l10n.itemKindActivity,
+                        ),
+                        ButtonGroupChoice(
+                          value: ItemKind.transport,
+                          label: l10n.itemKindTransport,
+                        ),
+                        ButtonGroupChoice(
+                          value: ItemKind.stay,
+                          label: l10n.itemKindStay,
+                        ),
+                      ],
+                      selected: _kind,
+                      onChanged: (kind) => setState(() => _kind = kind),
+                    ),
+                    const SizedBox(height: 24),
+                    InkWell(
+                      onTap: _pickDate,
+                      borderRadius: BorderRadius.circular(AppShapes.field),
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: l10n.itemFormDate,
+                          suffixIcon: const Icon(Icons.event),
+                        ),
+                        child: Text(
+                          localizations.formatFullDate(_local(_date)),
+                        ),
                       ),
-                      ButtonGroupChoice(
-                        value: ItemKind.stay,
-                        label: l10n.itemKindStay,
+                    ),
+                    const SizedBox(height: 24),
+                    InkWell(
+                      onTap: _pickTime,
+                      borderRadius: BorderRadius.circular(AppShapes.field),
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: l10n.itemFormTime,
+                          suffixIcon: minutes == null
+                              ? const Icon(Icons.schedule)
+                              : IconButton(
+                                  icon: const Icon(Icons.clear),
+                                  tooltip: l10n.itemFormRemoveTime,
+                                  onPressed: () =>
+                                      setState(() => _minutes = null),
+                                ),
+                        ),
+                        child: Text(
+                          minutes == null
+                              ? l10n.itemFormNoTime
+                              : formatMinutes(minutes),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    TextFormField(
+                      controller: _placeController,
+                      decoration: InputDecoration(
+                        labelText: l10n.itemFormPlace,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _notesController,
+                      decoration: InputDecoration(
+                        labelText: l10n.itemFormNotes,
+                      ),
+                      minLines: 2,
+                      maxLines: 6,
+                    ),
+                    // Solo per le voci già salvate (scelta di Davide): a una
+                    // voce nuova si allega dopo averla salvata.
+                    if (_isEdit) ...[
+                      const SizedBox(height: 24),
+                      ItemDocumentsSection(
+                        tripId: widget.tripId,
+                        itemId: widget.itemId!,
+                        documentsPath: widget.documentsPath,
                       ),
                     ],
-                    selected: _kind,
-                    onChanged: (kind) => setState(() => _kind = kind),
-                  ),
-                  const SizedBox(height: 24),
-                  InkWell(
-                    onTap: _pickDate,
-                    borderRadius: BorderRadius.circular(AppShapes.field),
-                    child: InputDecorator(
-                      decoration: InputDecoration(
-                        labelText: l10n.itemFormDate,
-                        suffixIcon: const Icon(Icons.event),
+                    const SizedBox(height: 32),
+                    // "Salva" pieno a tutta larghezza, alto 48.
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
                       ),
-                      child: Text(localizations.formatFullDate(_local(_date))),
+                      onPressed: _saving ? null : _save,
+                      icon: const Icon(Icons.check),
+                      label: Text(l10n.formSave),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  InkWell(
-                    onTap: _pickTime,
-                    borderRadius: BorderRadius.circular(AppShapes.field),
-                    child: InputDecorator(
-                      decoration: InputDecoration(
-                        labelText: l10n.itemFormTime,
-                        suffixIcon: minutes == null
-                            ? const Icon(Icons.schedule)
-                            : IconButton(
-                                icon: const Icon(Icons.clear),
-                                tooltip: l10n.itemFormRemoveTime,
-                                onPressed: () =>
-                                    setState(() => _minutes = null),
-                              ),
+                    if (_isEdit) ...[
+                      const SizedBox(height: 12),
+                      // Azione distruttiva: testo rosso (colore "error").
+                      TextButton.icon(
+                        onPressed: _saving ? null : _delete,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                        ),
+                        icon: const Icon(Icons.delete_outline),
+                        label: Text(l10n.formDelete),
                       ),
-                      child: Text(
-                        minutes == null
-                            ? l10n.itemFormNoTime
-                            : formatMinutes(minutes),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  TextFormField(
-                    controller: _placeController,
-                    decoration: InputDecoration(labelText: l10n.itemFormPlace),
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _notesController,
-                    decoration: InputDecoration(labelText: l10n.itemFormNotes),
-                    minLines: 2,
-                    maxLines: 6,
-                  ),
-                  // Solo per le voci già salvate (scelta di Davide): a una
-                  // voce nuova si allega dopo averla salvata.
-                  if (_isEdit) ...[
-                    const SizedBox(height: 24),
-                    ItemDocumentsSection(
-                      tripId: widget.tripId,
-                      itemId: widget.itemId!,
-                      documentsPath: widget.documentsPath,
-                    ),
+                    ],
                   ],
-                  const SizedBox(height: 32),
-                  // "Salva" pieno a tutta larghezza, alto 48.
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                    ),
-                    onPressed: _saving ? null : _save,
-                    icon: const Icon(Icons.check),
-                    label: Text(l10n.formSave),
-                  ),
-                  if (_isEdit) ...[
-                    const SizedBox(height: 12),
-                    // Azione distruttiva: testo rosso (colore "error").
-                    TextButton.icon(
-                      onPressed: _saving ? null : _delete,
-                      style: TextButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.error,
-                      ),
-                      icon: const Icon(Icons.delete_outline),
-                      label: Text(l10n.formDelete),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
     );

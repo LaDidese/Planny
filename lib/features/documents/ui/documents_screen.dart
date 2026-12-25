@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/utils/dates.dart';
@@ -150,27 +151,30 @@ class DocumentsScreen extends ConsumerWidget {
                 (document: d, item: null, day: null) as DocumentEntry,
             ]
           : sortDocuments(documents.requireValue, itineraryView);
-      body = ListView(
-        // Spazio in fondo: il FAB non copre l'ultima riga.
-        padding: const EdgeInsets.only(bottom: AppSpacing.fabClearance),
-        children: [
-          // Titolo grande della pagina (la barra ha solo l'indietro).
-          PageTitle(l10n.moreDocuments),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.block),
-            child: ListBlock(
-              children: [
-                for (final entry in entries)
-                  _DocumentTile(
-                    entry: entry,
-                    checklistTitle:
-                        checklistTitles[entry.document.checklistItemId],
-                    onTap: () => context.push('$_base/${entry.document.id}'),
-                  ),
-              ],
+      body = ContentInsets(
+        // Su iPad nella colonna da 840 ([side] ai lati).
+        builder: (context, side) => ListView(
+          // Spazio in fondo: il FAB non copre l'ultima riga.
+          padding: EdgeInsets.fromLTRB(side, 0, side, AppSpacing.fabClearance),
+          children: [
+            // Titolo grande della pagina (la barra ha solo l'indietro).
+            PageTitle(l10n.moreDocuments),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.block),
+              child: ListBlock(
+                children: [
+                  for (final entry in entries)
+                    _DocumentTile(
+                      entry: entry,
+                      checklistTitle:
+                          checklistTitles[entry.document.checklistItemId],
+                      onTap: () => context.push('$_base/${entry.document.id}'),
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
 
@@ -178,6 +182,8 @@ class DocumentsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(leading: const RoundBackButton()),
       body: body,
+      // Su iPad dentro la colonna da 840, in basso a destra.
+      floatingActionButtonLocation: AppLayout.fabLocation,
       floatingActionButton: hasDocuments
           ? FloatingActionButton.extended(
               onPressed: () => _add(context),
@@ -199,12 +205,14 @@ class _UnderTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PageTitle(title),
-        Expanded(child: child),
-      ],
+    return ContentWidth(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageTitle(title),
+          Expanded(child: child),
+        ],
+      ),
     );
   }
 }

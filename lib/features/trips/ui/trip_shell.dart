@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/widgets/app_navigation_bar.dart';
+import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/core/widgets/round_back_button.dart';
 import 'package:tplanner/features/today/data/today_providers.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
@@ -13,7 +14,8 @@ import 'package:tplanner/l10n/app_localizations.dart';
 const tripTabPaths = ['today', 'itinerary', 'checklist', 'expenses', 'more'];
 
 /// Cornice comune alle schermate di un viaggio:
-/// barra in alto con il nome del viaggio e barra in basso con le schede.
+/// barra in alto con il nome del viaggio e barra in basso con le schede
+/// (su iPad, barra laterale a sinistra).
 /// Su Oggi, se il titolo grande è già il nome del viaggio (nessuna tappa da
 /// mostrare oggi: viaggio senza tappe o giorno senza tappa), la barra in
 /// alto non lo ripete.
@@ -50,6 +52,40 @@ class TripShell extends ConsumerWidget {
         navigationShell.currentIndex == tripTabPaths.indexOf('today') &&
         ref.watch(todayTitleIsTripProvider(tripId));
 
+    // Le schede sono una lista sola: la usano sia la barra in basso
+    // (telefono) sia la barra laterale (iPad), così non si scrivono due volte.
+    final destinations = [
+      AppNavigationDestination(
+        icon: Icons.wb_sunny_outlined,
+        selectedIcon: Icons.wb_sunny,
+        label: l10n.tabToday,
+      ),
+      AppNavigationDestination(
+        icon: Icons.map_outlined,
+        selectedIcon: Icons.map,
+        label: l10n.tabItinerary,
+      ),
+      AppNavigationDestination(
+        icon: Icons.checklist_outlined,
+        selectedIcon: Icons.checklist,
+        label: l10n.tabChecklist,
+      ),
+      AppNavigationDestination(
+        icon: Icons.payments_outlined,
+        selectedIcon: Icons.payments,
+        label: l10n.tabExpenses,
+      ),
+      AppNavigationDestination(icon: Icons.more_horiz, label: l10n.tabMore),
+    ];
+    // Usiamo l'indirizzo completo (con l'ID del viaggio) invece di
+    // goBranch: così ogni scheda mostra sempre il viaggio giusto, anche se
+    // prima ne avevamo aperto un altro.
+    void select(int i) => context.go('/trips/$tripId/${tripTabPaths[i]}');
+    // iPad (finestra ≥ 600 px): barra laterale al posto di quella in basso.
+    // Le schede sono rami di go_router, quindi passando da una all'altra
+    // (o girando l'iPad) ognuna resta dov'era.
+    final wide = AppLayout.isWide(context);
+
     return Scaffold(
       appBar: AppBar(
         // Indietro tondo (verso "I miei viaggi"): le schermate del viaggio
@@ -60,37 +96,66 @@ class TripShell extends ConsumerWidget {
             : null,
         title: hideTitle ? null : _TripTitle(trip: trip.value),
       ),
-      body: navigationShell,
-      bottomNavigationBar: AppNavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        // Usiamo l'indirizzo completo (con l'ID del viaggio) invece di
-        // goBranch: così ogni scheda mostra sempre il viaggio giusto,
-        // anche se prima ne avevamo aperto un altro.
-        onDestinationSelected: (i) =>
-            context.go('/trips/$tripId/${tripTabPaths[i]}'),
-        destinations: [
-          AppNavigationDestination(
-            icon: Icons.wb_sunny_outlined,
-            selectedIcon: Icons.wb_sunny,
-            label: l10n.tabToday,
-          ),
-          AppNavigationDestination(
-            icon: Icons.map_outlined,
-            selectedIcon: Icons.map,
-            label: l10n.tabItinerary,
-          ),
-          AppNavigationDestination(
-            icon: Icons.checklist_outlined,
-            selectedIcon: Icons.checklist,
-            label: l10n.tabChecklist,
-          ),
-          AppNavigationDestination(
-            icon: Icons.payments_outlined,
-            selectedIcon: Icons.payments,
-            label: l10n.tabExpenses,
-          ),
-          AppNavigationDestination(icon: Icons.more_horiz, label: l10n.tabMore),
-        ],
+      body: wide
+          ? Row(
+              children: [
+                _TripRail(
+                  destinations: destinations,
+                  selectedIndex: navigationShell.currentIndex,
+                  onDestinationSelected: select,
+                ),
+                Expanded(child: navigationShell),
+              ],
+            )
+          : navigationShell,
+      bottomNavigationBar: wide
+          ? null
+          : AppNavigationBar(
+              selectedIndex: navigationShell.currentIndex,
+              onDestinationSelected: select,
+              destinations: destinations,
+            ),
+    );
+  }
+}
+
+/// Barra laterale M3 (iPad): le stesse schede della barra in basso, con
+/// etichette sempre visibili e l'indicatore `secondaryContainer` di M3 per
+/// quella attiva. Sfondo `surfaceContainer`, come la barra in basso.
+class _TripRail extends StatelessWidget {
+  const _TripRail({
+    required this.destinations,
+    required this.selectedIndex,
+    required this.onDestinationSelected,
+  });
+
+  final List<AppNavigationDestination> destinations;
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: colors.surfaceContainer,
+      // Su iPad in orizzontale la barra non finisce sotto l'angolo
+      // arrotondato dello schermo.
+      child: SafeArea(
+        right: false,
+        child: NavigationRail(
+          backgroundColor: colors.surfaceContainer,
+          labelType: NavigationRailLabelType.all,
+          selectedIndex: selectedIndex,
+          onDestinationSelected: onDestinationSelected,
+          destinations: [
+            for (final d in destinations)
+              NavigationRailDestination(
+                icon: Icon(d.icon),
+                selectedIcon: Icon(d.selectedIcon ?? d.icon),
+                label: Text(d.label),
+              ),
+          ],
+        ),
       ),
     );
   }

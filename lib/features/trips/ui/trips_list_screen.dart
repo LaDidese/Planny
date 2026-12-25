@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/utils/clock.dart';
@@ -32,42 +33,48 @@ class TripsListScreen extends ConsumerWidget {
 
     return Scaffold(
       // AsyncValue ha tre stati: dati pronti, caricamento, errore.
-      body: CustomScrollView(
-        slivers: [
-          // Titolo grande sotto la barra di stato: scorre con il contenuto.
-          SliverSafeArea(
-            sliver: SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: PageTitle(l10n.tripsTitle),
-              ),
-            ),
-            bottom: false,
-          ),
-          ...trips.when(
-            data: (list) => list.isEmpty
-                ? [
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: _EmptyTrips(message: l10n.tripsEmpty),
-                    ),
-                  ]
-                : _tripSlivers(context, list, now),
-            loading: () => const [
-              SliverFillRemaining(
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            ],
-            error: (error, _) => [
-              SliverFillRemaining(
-                child: Center(
-                  child: Text(l10n.tripsLoadError(error.toString())),
+      // Su iPad il contenuto sta in una colonna da 840 ([side] ai lati);
+      // l'elenco resta largo quanto lo schermo, così si scorre ovunque.
+      body: ContentInsets(
+        builder: (context, side) => CustomScrollView(
+          slivers: [
+            // Titolo grande sotto la barra di stato: scorre con il contenuto.
+            SliverSafeArea(
+              sliver: SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(side, 8, side, 0),
+                  child: PageTitle(l10n.tripsTitle),
                 ),
               ),
-            ],
-          ),
-        ],
+              bottom: false,
+            ),
+            ...trips.when(
+              data: (list) => list.isEmpty
+                  ? [
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: _EmptyTrips(message: l10n.tripsEmpty),
+                      ),
+                    ]
+                  : _tripSlivers(context, list, now, side),
+              loading: () => const [
+                SliverFillRemaining(
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              ],
+              error: (error, _) => [
+                SliverFillRemaining(
+                  child: Center(
+                    child: Text(l10n.tripsLoadError(error.toString())),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
+      // Su iPad dentro la colonna da 840, in basso a destra.
+      floatingActionButtonLocation: AppLayout.fabLocation,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.go('/trips/new'),
         icon: const Icon(Icons.add),
@@ -80,16 +87,17 @@ class TripsListScreen extends ConsumerWidget {
     BuildContext context,
     List<Trip> list,
     DateTime now,
+    double side,
   ) {
     final l10n = AppLocalizations.of(context);
     final split = splitTrips(list, now);
     final others = split.upcoming.skip(1).toList();
     return [
       SliverPadding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.block,
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.block + side,
           0,
-          AppSpacing.block,
+          AppSpacing.block + side,
           AppSpacing.fabClearance,
         ),
         sliver: SliverList(

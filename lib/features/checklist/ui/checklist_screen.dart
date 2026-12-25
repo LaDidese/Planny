@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/utils/clock.dart';
@@ -343,6 +344,8 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
     // Uno Scaffold interno solo per il pulsante +: la barra in alto con il
     // nome del viaggio è già nella cornice (TripShell).
     return Scaffold(
+      // Su iPad dentro la colonna da 840, in basso a destra.
+      floatingActionButtonLocation: AppLayout.fabLocation,
       floatingActionButton: FloatingActionButton.extended(
         // Finché la vista non è caricata non si apre il modulo.
         onPressed: view == null ? null : () => context.go('$_base/items/new'),
@@ -356,22 +359,30 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
           onPointerMove: _onPointerMove,
           onPointerUp: _stopAutoScroll,
           onPointerCancel: _stopAutoScroll,
-          child: ListView(
-            padding: const EdgeInsets.only(bottom: AppSpacing.fabClearance),
-            children: [
-              // Il titolo grande scorre con la lista.
-              _Title(done: view.doneCount, total: view.totalCount),
-              // Senza categorie: le sta creando
-              // `checklistFixedCategoriesProvider`, arrivano a momenti.
-              if (view.sections.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(AppSpacing.page),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else
-                for (final section in view.sections)
-                  _buildSection(_visible(section), now, folds, documents),
-            ],
+          child: ContentInsets(
+            // Su iPad nella colonna da 840 ([side] ai lati).
+            builder: (context, side) => ListView(
+              padding: EdgeInsets.fromLTRB(
+                side,
+                0,
+                side,
+                AppSpacing.fabClearance,
+              ),
+              children: [
+                // Il titolo grande scorre con la lista.
+                _Title(done: view.doneCount, total: view.totalCount),
+                // Senza categorie: le sta creando
+                // `checklistFixedCategoriesProvider`, arrivano a momenti.
+                if (view.sections.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(AppSpacing.page),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else
+                  for (final section in view.sections)
+                    _buildSection(_visible(section), now, folds, documents),
+              ],
+            ),
           ),
         ),
       ),

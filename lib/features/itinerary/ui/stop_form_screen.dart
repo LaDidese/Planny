@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/map/geo_point.dart';
@@ -264,73 +265,82 @@ class _StopFormScreenState extends ConsumerState<StopFormScreen> {
           ? const Center(child: CircularProgressIndicator())
           : Form(
               key: _formKey,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  // Nome con suggerimenti di luoghi e posizione della tappa.
-                  StopLocationField(
-                    nameController: _nameController,
-                    position: _position,
-                    onPositionChanged: (p) => setState(() => _position = p),
-                    tripId: widget.tripId,
-                    arrival: dates?.start,
-                  ),
-                  const SizedBox(height: 8),
-                  InkWell(
-                    onTap: _pickDates,
-                    borderRadius: BorderRadius.circular(AppShapes.field),
-                    child: InputDecorator(
+              // Su iPad il modulo sta in una colonna da 840 ([side] ai lati).
+              child: ContentInsets(
+                builder: (context, side) => ListView(
+                  padding: EdgeInsets.fromLTRB(16 + side, 16, 16 + side, 16),
+                  children: [
+                    // Nome con suggerimenti di luoghi e posizione della tappa.
+                    StopLocationField(
+                      nameController: _nameController,
+                      position: _position,
+                      onPositionChanged: (p) => setState(() => _position = p),
+                      tripId: widget.tripId,
+                      arrival: dates?.start,
+                    ),
+                    const SizedBox(height: 8),
+                    InkWell(
+                      onTap: _pickDates,
+                      borderRadius: BorderRadius.circular(AppShapes.field),
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: l10n.stopFormDates,
+                          errorText: _datesMissing
+                              ? l10n.stopFormDatesRequired
+                              : _overlapWith == null
+                              ? null
+                              : l10n.stopFormOverlap(_overlapWith!),
+                          suffixIcon: const Icon(Icons.date_range),
+                        ),
+                        child: Text(
+                          dates == null
+                              ? l10n.stopFormDatesPick
+                              : formatTripDates(
+                                  context,
+                                  dates.start,
+                                  dates.end,
+                                ),
+                          style: dates == null
+                              ? theme.textTheme.bodyLarge?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                )
+                              : theme.textTheme.bodyLarge,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    TextFormField(
+                      controller: _notesController,
                       decoration: InputDecoration(
-                        labelText: l10n.stopFormDates,
-                        errorText: _datesMissing
-                            ? l10n.stopFormDatesRequired
-                            : _overlapWith == null
-                            ? null
-                            : l10n.stopFormOverlap(_overlapWith!),
-                        suffixIcon: const Icon(Icons.date_range),
+                        labelText: l10n.stopFormNotes,
                       ),
-                      child: Text(
-                        dates == null
-                            ? l10n.stopFormDatesPick
-                            : formatTripDates(context, dates.start, dates.end),
-                        style: dates == null
-                            ? theme.textTheme.bodyLarge?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              )
-                            : theme.textTheme.bodyLarge,
+                      minLines: 2,
+                      maxLines: 6,
+                    ),
+                    const SizedBox(height: 32),
+                    // "Salva" pieno a tutta larghezza, alto 48.
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
                       ),
+                      onPressed: _saving ? null : _save,
+                      icon: const Icon(Icons.check),
+                      label: Text(l10n.formSave),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  TextFormField(
-                    controller: _notesController,
-                    decoration: InputDecoration(labelText: l10n.stopFormNotes),
-                    minLines: 2,
-                    maxLines: 6,
-                  ),
-                  const SizedBox(height: 32),
-                  // "Salva" pieno a tutta larghezza, alto 48.
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                    ),
-                    onPressed: _saving ? null : _save,
-                    icon: const Icon(Icons.check),
-                    label: Text(l10n.formSave),
-                  ),
-                  if (_isEdit) ...[
-                    const SizedBox(height: 12),
-                    // Azione distruttiva: testo rosso (colore "error").
-                    TextButton.icon(
-                      onPressed: _saving ? null : _delete,
-                      style: TextButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.error,
+                    if (_isEdit) ...[
+                      const SizedBox(height: 12),
+                      // Azione distruttiva: testo rosso (colore "error").
+                      TextButton.icon(
+                        onPressed: _saving ? null : _delete,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                        ),
+                        icon: const Icon(Icons.delete_outline),
+                        label: Text(l10n.formDelete),
                       ),
-                      icon: const Icon(Icons.delete_outline),
-                      label: Text(l10n.formDelete),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
     );
