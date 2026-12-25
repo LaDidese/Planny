@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/money/amount_input_formatter.dart';
+import '../../../core/money/currencies.dart';
 import '../../../core/money/money.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/date_input.dart';
@@ -267,26 +268,39 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
 
   Future<void> _writeRate() async {
     final currency = _currency!;
+    final base = _baseCurrency;
+    final date = _date!;
     final initial =
         _quote?.rate ?? await _repo.lastManualRate(widget.tripId, currency);
     if (!mounted) return;
-    final rate = await showManualRateDialog(
+    final canRefresh =
+        ecbCurrencies.contains(currency) && ecbCurrencies.contains(base);
+    final result = await showManualRateDialog(
       context,
       currency: currency,
-      baseCurrency: _baseCurrency,
+      baseCurrency: base,
       initial: initial,
       amountMinor: parseAmount(_amountController.text, currency),
+      onRefresh: canRefresh
+          ? () => _rates.quote(from: currency, to: base, date: date)
+          : null,
     );
-    if (rate == null || !mounted) return;
-    // Una richiesta ancora in corso non deve sovrascrivere il cambio a mano.
+    if (result == null || !mounted) return;
+    // Una richiesta ancora in corso non deve sovrascrivere questo cambio.
     _quoteRequest++;
     setState(() {
-      _quote = FxQuote(
-        rate: rate,
-        rateDate: _date!,
-        source: FxSource.manual,
-        fresh: false,
-      );
+      switch (result) {
+        case ManualRateResult(:final rate):
+          _quote = FxQuote(
+            rate: rate,
+            rateDate: date,
+            source: FxSource.manual,
+            fresh: false,
+          );
+        case FetchedRateResult(:final quote):
+          _quote = quote;
+          _tag = FxRateTag.fresh;
+      }
       _quoteLoading = false;
       _rateError = false;
     });

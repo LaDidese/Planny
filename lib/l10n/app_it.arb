@@ -389,6 +389,8 @@
   "expenseRateInvalid": "Scrivi un numero maggiore di zero",
   "expenseRateUse": "Usa",
   "expenseRateSwap": "Inverti",
+  "expenseRateRefresh": "Aggiorna dalla BCE",
+  "expenseRateOffline": "Nessuna connessione: riprova più tardi",
   "expenseRateProvisional": "Cambio provvisorio",
   "expenseRatePreview": "{amount} ≈ {converted}",
   "@expenseRatePreview": { "placeholders": { "amount": { "type": "String" }, "converted": { "type": "String" } } },

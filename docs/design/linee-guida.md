@@ -389,7 +389,11 @@ basso con i documenti (icona del tipo, titolo, "PDF"/"Immagine") per scegliere.
 - **Dialogo del cambio a mano**: campo "1 EUR in VND" con il pulsante a icona
   "Inverti" (`swap_horiz`) per scriverlo nell'altro verso, sotto l'anteprima in
   diretta "50.000 ₫ ≈ 1,85 €"; parte dall'ultimo cambio scritto a mano per
-  quella valuta nel viaggio. Solo cifre e una virgola.
+  quella valuta nel viaggio. Solo cifre e una virgola. Sotto il campo il
+  `TextButton.icon` "Aggiorna dalla BCE" (`refresh`; mentre aspetta, rotella
+  da 18): con la rete chiude il dialogo con il cambio BCE del giorno
+  ("aggiornato"), senza rete "Nessuna connessione: riprova più tardi" in
+  `error` e il dialogo resta. Non c'è per le valute fuori dalla BCE.
 - Categorie come `ChoiceChip` con icona, nessuna scelta all'inizio; poi data,
   nota (200 caratteri) e "Allega scontrino" (`OutlinedButton`); con lo
   scontrino, anteprima con "Apri", "Sostituisci", "Togli".

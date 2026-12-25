@@ -380,6 +380,112 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('Aggiorna dalla BCE: da "ultimo salvato" ad "aggiornato"', (
+    tester,
+  ) async {
+    await prepare(tester);
+    await tester.runAsync(
+      () => db
+          .into(db.fxRates)
+          .insert(
+            FxRatesCompanion.insert(
+              fromCurrency: 'EUR',
+              toCurrency: 'JPY',
+              rateDate: DateTime.utc(2030, 3, 30),
+              rate: 161,
+            ),
+          ),
+    );
+    await open(tester);
+    await chooseCurrency(tester, 'EUR');
+    expect(find.textContaining('ultimo salvato'), findsOneWidget);
+    await tester.enterText(amountField(), '10');
+    await chooseCategory(tester, 'Cibo');
+
+    // Torna la rete: dal dialogo si forza il cambio del giorno.
+    source.rate = 165;
+    await tester.tap(find.text('Correggi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aggiorna dalla BCE'));
+    await settleIo(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('aggiornato'), findsOneWidget);
+    await tapSave(tester);
+
+    final e = (await saved(tester)).single;
+    expect(e.fxSource, FxSource.ecb);
+    expect(e.fxRateToBase, 165);
+    expect(e.baseAmountMinor, 1650);
+    expect(e.fxProvisional, isFalse);
+    await close(tester);
+  });
+
+  testWidgets('Aggiorna dalla BCE senza rete: avviso, il dialogo resta', (
+    tester,
+  ) async {
+    await prepare(tester);
+    await open(tester);
+    await chooseCurrency(tester, 'EUR');
+
+    await tester.tap(find.text('Scrivi cambio'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aggiorna dalla BCE'));
+    await settleIo(tester);
+    await tester.pump();
+
+    expect(find.text('Nessuna connessione: riprova più tardi'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    // Si può ancora scrivere a mano.
+    await tester.enterText(rateField(), '1');
+    await tester.tap(find.byTooltip('Inverti'));
+    await tester.enterText(rateField(), '160');
+    await tester.tap(find.text('Usa'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('manuale'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('Aggiorna dalla BCE: non c’è per le valute fuori dalla BCE', (
+    tester,
+  ) async {
+    await prepare(tester);
+    await open(tester);
+    await chooseCurrency(tester, 'VND');
+
+    await tester.tap(find.text('Scrivi cambio'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aggiorna dalla BCE'), findsNothing);
+    expect(source.calls, 0);
+    await close(tester);
+  });
+
+  testWidgets(
+    'modifica con cambio a mano: Aggiorna lo sostituisce con la BCE',
+    (tester) async {
+      await prepare(tester);
+      final id = await addExpense(tester);
+      await open(tester, expenseId: id);
+      expect(source.calls, 0);
+
+      source.rate = 170;
+      await tester.tap(find.text('Correggi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Aggiorna dalla BCE'));
+      await settleIo(tester);
+      await tester.pumpAndSettle();
+      await tapSave(tester);
+
+      final e = (await saved(tester)).single;
+      expect(e.fxSource, FxSource.ecb);
+      expect(e.fxRateToBase, 170);
+      expect(e.baseAmountMinor, 2125);
+      expect(e.fxProvisional, isFalse);
+      await close(tester);
+    },
+  );
+
   testWidgets('senza categoria: "Scegli una categoria", niente salvato', (
     tester,
   ) async {

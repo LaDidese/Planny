@@ -165,26 +165,49 @@ class FxRateRow extends StatelessWidget {
   }
 }
 
+/// Cosa si è scelto nel dialogo del cambio.
+sealed class RateDialogResult {
+  const RateDialogResult();
+}
+
+/// Cambio scritto a mano (quante unità della valuta del viaggio vale una
+/// unità della valuta pagata).
+class ManualRateResult extends RateDialogResult {
+  const ManualRateResult(this.rate);
+  final double rate;
+}
+
+/// Cambio BCE appena scaricato con "Aggiorna dalla BCE".
+class FetchedRateResult extends RateDialogResult {
+  const FetchedRateResult(this.quote);
+  final FxQuote quote;
+}
+
 /// Dialogo per scrivere il cambio a mano. Si scrive nel verso che si
 /// preferisce ("1 EUR in VND" oppure "1 VND in EUR", con "Inverti"); parte dal
 /// verso in cui [initial] è almeno 1, o da "1 [baseCurrency] in [currency]"
 /// se non c'è un cambio. Con [amountMinor] mostra in diretta l'importo
-/// convertito. Restituisce il cambio come lo salva la spesa (quante unità di
-/// [baseCurrency] vale una unità di [currency]), o null se si annulla.
-Future<double?> showManualRateDialog(
+/// convertito.
+///
+/// Con [onRefresh] c'è anche "Aggiorna dalla BCE": chiede il cambio al
+/// servizio e, se arriva dalla rete, chiude il dialogo con quello; senza rete
+/// avvisa e il dialogo resta aperto. Restituisce null se si annulla.
+Future<RateDialogResult?> showManualRateDialog(
   BuildContext context, {
   required String currency,
   required String baseCurrency,
   double? initial,
   int? amountMinor,
+  Future<FxQuote?> Function()? onRefresh,
 }) {
-  return showDialog<double>(
+  return showDialog<RateDialogResult>(
     context: context,
     builder: (context) => _ManualRateDialog(
       currency: currency,
       baseCurrency: baseCurrency,
       initial: initial,
       amountMinor: amountMinor,
+      onRefresh: onRefresh,
     ),
   );
 }
@@ -195,12 +218,14 @@ class _ManualRateDialog extends StatefulWidget {
     required this.baseCurrency,
     required this.initial,
     required this.amountMinor,
+    required this.onRefresh,
   });
 
   final String currency;
   final String baseCurrency;
   final double? initial;
   final int? amountMinor;
+  final Future<FxQuote?> Function()? onRefresh;
 
   @override
   State<_ManualRateDialog> createState() => _ManualRateDialogState();
@@ -223,6 +248,10 @@ class _ManualRateDialogState extends State<_ManualRateDialog> {
   );
   bool _invalid = false;
 
+  /// "Aggiorna dalla BCE" in corso, e se l'ultimo tentativo è andato a vuoto.
+  bool _refreshing = false;
+  bool _offline = false;
+
   @override
   void dispose() {
     _controller.dispose();
@@ -242,7 +271,25 @@ class _ManualRateDialogState extends State<_ManualRateDialog> {
       setState(() => _invalid = true);
       return;
     }
-    Navigator.of(context).pop(rate);
+    Navigator.of(context).pop(ManualRateResult(rate));
+  }
+
+  Future<void> _refresh(Future<FxQuote?> Function() onRefresh) async {
+    setState(() {
+      _refreshing = true;
+      _offline = false;
+    });
+    final quote = await onRefresh();
+    if (!mounted) return;
+    // Solo un cambio arrivato adesso dalla rete conta come aggiornato.
+    if (quote != null && quote.fresh) {
+      Navigator.of(context).pop(FetchedRateResult(quote));
+      return;
+    }
+    setState(() {
+      _refreshing = false;
+      _offline = true;
+    });
   }
 
   @override
@@ -267,25 +314,54 @@ class _ManualRateDialogState extends State<_ManualRateDialog> {
               widget.baseCurrency,
             ),
           );
+    final onRefresh = widget.onRefresh;
+    final theme = Theme.of(context);
+    final field = TextField(
+      controller: _controller,
+      autofocus: true,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: const [AmountInputFormatter(decimals: 10)],
+      onChanged: (_) => setState(() => _invalid = false),
+      decoration: InputDecoration(
+        labelText: l10n.expenseRateDialogLabel(from, to),
+        helperText: preview,
+        errorText: _invalid ? l10n.expenseRateInvalid : null,
+        suffixIcon: IconButton(
+          tooltip: l10n.expenseRateSwap,
+          icon: const Icon(Icons.swap_horiz),
+          onPressed: () => setState(() => _baseFirst = !_baseFirst),
+        ),
+      ),
+      onSubmitted: (_) => _use(),
+    );
     return AlertDialog(
       title: Text(l10n.expenseRateDialogTitle),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: const [AmountInputFormatter(decimals: 10)],
-        onChanged: (_) => setState(() => _invalid = false),
-        decoration: InputDecoration(
-          labelText: l10n.expenseRateDialogLabel(from, to),
-          helperText: preview,
-          errorText: _invalid ? l10n.expenseRateInvalid : null,
-          suffixIcon: IconButton(
-            tooltip: l10n.expenseRateSwap,
-            icon: const Icon(Icons.swap_horiz),
-            onPressed: () => setState(() => _baseFirst = !_baseFirst),
-          ),
-        ),
-        onSubmitted: (_) => _use(),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          field,
+          if (onRefresh != null) ...[
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: _refreshing ? null : () => _refresh(onRefresh),
+              icon: _refreshing
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh),
+              label: Text(l10n.expenseRateRefresh),
+            ),
+            if (_offline)
+              Text(
+                l10n.expenseRateOffline,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+          ],
+        ],
       ),
       actions: [
         TextButton(

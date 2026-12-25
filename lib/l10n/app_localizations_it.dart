@@ -859,6 +859,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get expenseRateSwap => 'Inverti';
 
   @override
+  String get expenseRateRefresh => 'Aggiorna dalla BCE';
+
+  @override
+  String get expenseRateOffline => 'Nessuna connessione: riprova più tardi';
+
+  @override
   String get expenseRateProvisional => 'Cambio provvisorio';
 
   @override

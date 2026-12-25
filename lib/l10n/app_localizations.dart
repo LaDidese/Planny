@@ -1525,6 +1525,18 @@ abstract class AppLocalizations {
   /// **'Inverti'**
   String get expenseRateSwap;
 
+  /// No description provided for @expenseRateRefresh.
+  ///
+  /// In it, this message translates to:
+  /// **'Aggiorna dalla BCE'**
+  String get expenseRateRefresh;
+
+  /// No description provided for @expenseRateOffline.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna connessione: riprova più tardi'**
+  String get expenseRateOffline;
+
   /// No description provided for @expenseRateProvisional.
   ///
   /// In it, this message translates to:
