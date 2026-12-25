@@ -463,6 +463,8 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
         // Su iPad il modulo sta in una colonna da 840 ([side] ai lati).
         child: ContentInsets(
           builder: (context, side) => ListView(
+            // Il tastierino decimale di iOS non ha "Fine": si chiude scorrendo.
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.fromLTRB(16 + side, 16, 16 + side, 16),
             children: [
               Row(
@@ -473,6 +475,8 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                       key: const ValueKey('expense-amount'),
                       controller: _amountController,
                       autofocus: !_isEdit,
+                      // …o toccando fuori dal campo.
+                      onTapOutside: (_) => FocusScope.of(context).unfocus(),
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),

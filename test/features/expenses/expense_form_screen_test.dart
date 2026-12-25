@@ -340,6 +340,36 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('la tastiera dell’importo si chiude toccando fuori o scorrendo', (
+    tester,
+  ) async {
+    await prepare(tester);
+    await open(tester);
+
+    final field = find.descendant(
+      of: amountField(),
+      matching: find.byType(EditableText),
+    );
+    bool focused() => tester.widget<EditableText>(field).focusNode.hasFocus;
+    expect(focused(), isTrue, reason: 'nuova spesa: cursore già nel campo');
+
+    await tester.tap(find.text('Categoria'));
+    await tester.pump();
+    expect(focused(), isFalse);
+
+    final list = tester.widget<ListView>(
+      find.descendant(
+        of: find.byType(ExpenseFormScreen),
+        matching: find.byType(ListView),
+      ),
+    );
+    expect(
+      list.keyboardDismissBehavior,
+      ScrollViewKeyboardDismissBehavior.onDrag,
+    );
+    await close(tester);
+  });
+
   testWidgets('modifica con cambio manuale: cambia solo l’importo', (
     tester,
   ) async {
