@@ -1,13 +1,43 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tplanner/app/router.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/widgets/content_width.dart';
+import 'package:tplanner/features/expenses/data/expense_providers.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
 
 /// Il widget radice dell'app: tema, lingue e router.
-class TPlannerApp extends StatelessWidget {
+///
+/// All'avvio e ogni volta che l'app torna in primo piano riprova ad
+/// aggiornare i cambi provvisori delle spese (salvati senza rete).
+class TPlannerApp extends ConsumerStatefulWidget {
   const TPlannerApp({super.key});
+
+  @override
+  ConsumerState<TPlannerApp> createState() => _TPlannerAppState();
+}
+
+class _TPlannerAppState extends ConsumerState<TPlannerApp> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _updateRates);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateRates());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _updateRates() {
+    if (!mounted) return;
+    ref.read(provisionalRateUpdaterProvider).run();
+  }
 
   @override
   Widget build(BuildContext context) {

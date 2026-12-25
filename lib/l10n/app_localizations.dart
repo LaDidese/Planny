@@ -1272,6 +1272,330 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Qui compaiono le voci dell\'itinerario e della checklist di oggi.'**
   String get todayEmptyHint;
+
+  /// No description provided for @receiptTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Scontrino'**
+  String get receiptTitle;
+
+  /// No description provided for @receiptUnavailable.
+  ///
+  /// In it, this message translates to:
+  /// **'Scontrino non disponibile'**
+  String get receiptUnavailable;
+
+  /// No description provided for @expensesNew.
+  ///
+  /// In it, this message translates to:
+  /// **'Nuova spesa'**
+  String get expensesNew;
+
+  /// No description provided for @expensesEdit.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifica spesa'**
+  String get expensesEdit;
+
+  /// No description provided for @expensesTotal.
+  ///
+  /// In it, this message translates to:
+  /// **'Totale'**
+  String get expensesTotal;
+
+  /// No description provided for @expensesToday.
+  ///
+  /// In it, this message translates to:
+  /// **'Oggi'**
+  String get expensesToday;
+
+  /// No description provided for @expensesEmpty.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna spesa'**
+  String get expensesEmpty;
+
+  /// No description provided for @expensesEmptyHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Tocca Nuova spesa per aggiungerne una'**
+  String get expensesEmptyHint;
+
+  /// No description provided for @expenseCategoryFood.
+  ///
+  /// In it, this message translates to:
+  /// **'Cibo'**
+  String get expenseCategoryFood;
+
+  /// No description provided for @expenseCategoryTransport.
+  ///
+  /// In it, this message translates to:
+  /// **'Trasporti'**
+  String get expenseCategoryTransport;
+
+  /// No description provided for @expenseCategoryLodging.
+  ///
+  /// In it, this message translates to:
+  /// **'Alloggio'**
+  String get expenseCategoryLodging;
+
+  /// No description provided for @expenseCategoryActivities.
+  ///
+  /// In it, this message translates to:
+  /// **'Attività'**
+  String get expenseCategoryActivities;
+
+  /// No description provided for @expenseCategoryShopping.
+  ///
+  /// In it, this message translates to:
+  /// **'Acquisti'**
+  String get expenseCategoryShopping;
+
+  /// No description provided for @expenseCategoryOther.
+  ///
+  /// In it, this message translates to:
+  /// **'Altro'**
+  String get expenseCategoryOther;
+
+  /// No description provided for @expensePercent.
+  ///
+  /// In it, this message translates to:
+  /// **'{category} {percent}%'**
+  String expensePercent(String category, int percent);
+
+  /// No description provided for @expenseAmount.
+  ///
+  /// In it, this message translates to:
+  /// **'Importo'**
+  String get expenseAmount;
+
+  /// No description provided for @expenseAmountInvalid.
+  ///
+  /// In it, this message translates to:
+  /// **'Scrivi un importo valido'**
+  String get expenseAmountInvalid;
+
+  /// No description provided for @expenseCurrency.
+  ///
+  /// In it, this message translates to:
+  /// **'Valuta {code}'**
+  String expenseCurrency(String code);
+
+  /// No description provided for @expenseCategory.
+  ///
+  /// In it, this message translates to:
+  /// **'Categoria'**
+  String get expenseCategory;
+
+  /// No description provided for @expenseCategoryRequired.
+  ///
+  /// In it, this message translates to:
+  /// **'Scegli una categoria'**
+  String get expenseCategoryRequired;
+
+  /// No description provided for @expenseDate.
+  ///
+  /// In it, this message translates to:
+  /// **'Data'**
+  String get expenseDate;
+
+  /// No description provided for @expenseNote.
+  ///
+  /// In it, this message translates to:
+  /// **'Nota'**
+  String get expenseNote;
+
+  /// No description provided for @expenseReceiptAttach.
+  ///
+  /// In it, this message translates to:
+  /// **'Allega scontrino'**
+  String get expenseReceiptAttach;
+
+  /// No description provided for @expenseReceiptOpen.
+  ///
+  /// In it, this message translates to:
+  /// **'Apri'**
+  String get expenseReceiptOpen;
+
+  /// No description provided for @expenseReceiptReplace.
+  ///
+  /// In it, this message translates to:
+  /// **'Sostituisci'**
+  String get expenseReceiptReplace;
+
+  /// No description provided for @expenseReceiptRemove.
+  ///
+  /// In it, this message translates to:
+  /// **'Togli'**
+  String get expenseReceiptRemove;
+
+  /// No description provided for @expenseConverted.
+  ///
+  /// In it, this message translates to:
+  /// **'≈ {amount}'**
+  String expenseConverted(String amount);
+
+  /// No description provided for @expenseRateLoading.
+  ///
+  /// In it, this message translates to:
+  /// **'Cerco il cambio…'**
+  String get expenseRateLoading;
+
+  /// No description provided for @expenseRateLine.
+  ///
+  /// In it, this message translates to:
+  /// **'1 {from} = {rate} {to}'**
+  String expenseRateLine(String from, String rate, String to);
+
+  /// No description provided for @expenseRateEcb.
+  ///
+  /// In it, this message translates to:
+  /// **'BCE {date}'**
+  String expenseRateEcb(String date);
+
+  /// No description provided for @expenseRateMarket.
+  ///
+  /// In it, this message translates to:
+  /// **'mercato {date}'**
+  String expenseRateMarket(String date);
+
+  /// No description provided for @expenseRateFresh.
+  ///
+  /// In it, this message translates to:
+  /// **'aggiornato'**
+  String get expenseRateFresh;
+
+  /// No description provided for @expenseRateSaved.
+  ///
+  /// In it, this message translates to:
+  /// **'ultimo salvato'**
+  String get expenseRateSaved;
+
+  /// No description provided for @expenseRateManual.
+  ///
+  /// In it, this message translates to:
+  /// **'manuale'**
+  String get expenseRateManual;
+
+  /// No description provided for @expenseRateFix.
+  ///
+  /// In it, this message translates to:
+  /// **'Correggi'**
+  String get expenseRateFix;
+
+  /// No description provided for @expenseRateMissing.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun cambio disponibile offline: scrivilo tu'**
+  String get expenseRateMissing;
+
+  /// No description provided for @expenseRateWrite.
+  ///
+  /// In it, this message translates to:
+  /// **'Scrivi cambio'**
+  String get expenseRateWrite;
+
+  /// No description provided for @expenseRateRequired.
+  ///
+  /// In it, this message translates to:
+  /// **'Serve un cambio'**
+  String get expenseRateRequired;
+
+  /// No description provided for @expenseRateDialogTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Cambio'**
+  String get expenseRateDialogTitle;
+
+  /// No description provided for @expenseRateDialogLabel.
+  ///
+  /// In it, this message translates to:
+  /// **'1 {from} in {to}'**
+  String expenseRateDialogLabel(String from, String to);
+
+  /// No description provided for @expenseRateInvalid.
+  ///
+  /// In it, this message translates to:
+  /// **'Scrivi un numero maggiore di zero'**
+  String get expenseRateInvalid;
+
+  /// No description provided for @expenseRateUse.
+  ///
+  /// In it, this message translates to:
+  /// **'Usa'**
+  String get expenseRateUse;
+
+  /// No description provided for @expenseRateSwap.
+  ///
+  /// In it, this message translates to:
+  /// **'Inverti'**
+  String get expenseRateSwap;
+
+  /// No description provided for @expenseRateRefresh.
+  ///
+  /// In it, this message translates to:
+  /// **'Aggiorna cambio'**
+  String get expenseRateRefresh;
+
+  /// No description provided for @expenseRateOffline.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna connessione: riprova più tardi'**
+  String get expenseRateOffline;
+
+  /// No description provided for @expenseRateProvisional.
+  ///
+  /// In it, this message translates to:
+  /// **'Cambio provvisorio'**
+  String get expenseRateProvisional;
+
+  /// No description provided for @expenseRatePreview.
+  ///
+  /// In it, this message translates to:
+  /// **'{amount} ≈ {converted}'**
+  String expenseRatePreview(String amount, String converted);
+
+  /// No description provided for @expenseDelete.
+  ///
+  /// In it, this message translates to:
+  /// **'Elimina spesa'**
+  String get expenseDelete;
+
+  /// No description provided for @expenseDeleteConfirm.
+  ///
+  /// In it, this message translates to:
+  /// **'Eliminare questa spesa?'**
+  String get expenseDeleteConfirm;
+
+  /// No description provided for @expenseNotFound.
+  ///
+  /// In it, this message translates to:
+  /// **'Questa spesa non esiste più'**
+  String get expenseNotFound;
+
+  /// No description provided for @currencyPickerSearch.
+  ///
+  /// In it, this message translates to:
+  /// **'Cerca per nome o codice'**
+  String get currencyPickerSearch;
+
+  /// No description provided for @currencyPickerSuggested.
+  ///
+  /// In it, this message translates to:
+  /// **'Suggerite'**
+  String get currencyPickerSuggested;
+
+  /// No description provided for @currencyPickerAll.
+  ///
+  /// In it, this message translates to:
+  /// **'Tutte le valute'**
+  String get currencyPickerAll;
+
+  /// No description provided for @currencyPickerMarket.
+  ///
+  /// In it, this message translates to:
+  /// **'cambio di mercato'**
+  String get currencyPickerMarket;
 }
 
 class _AppLocalizationsDelegate

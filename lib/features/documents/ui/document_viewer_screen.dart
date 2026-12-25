@@ -54,6 +54,44 @@ class DocumentPdfView extends StatelessWidget {
   }
 }
 
+/// Il contenuto di un file: PDF (con la vista di [documentPdfViewProvider])
+/// o immagine ingrandibile. [onUnreadable] si chiama se il file c'è ma non
+/// si apre. Lo usano i documenti e gli scontrini.
+class DocumentFileView extends ConsumerWidget {
+  const DocumentFileView({
+    super.key,
+    required this.file,
+    required this.kind,
+    required this.onUnreadable,
+  });
+
+  final File file;
+  final DocumentKind kind;
+  final VoidCallback onUnreadable;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (kind == DocumentKind.pdf) {
+      return ref.watch(documentPdfViewProvider)(file, onUnreadable);
+    }
+    return InteractiveViewer(
+      minScale: 1,
+      maxScale: 8,
+      child: Center(
+        child: Image.file(
+          file,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) {
+            // Dopo il disegno: durante il build non si cambia lo stato.
+            WidgetsBinding.instance.addPostFrameCallback((_) => onUnreadable());
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+  }
+}
+
 /// Visualizzatore di un documento: immagine (con zoom) o PDF, a tutto
 /// schermo, con "Mostra QR" (luminosità al massimo) e "Modifica".
 ///
@@ -323,32 +361,11 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
 
   Widget _content(Document doc) {
     final key = _fileKey;
-    final file = _file!;
-    if (doc.kind == DocumentKind.pdf) {
-      return KeyedSubtree(
-        key: ValueKey(key),
-        child: ref.watch(documentPdfViewProvider)(
-          file,
-          () => _markUnreadable(key),
-        ),
-      );
-    }
-    return InteractiveViewer(
+    return DocumentFileView(
       key: ValueKey(key),
-      minScale: 1,
-      maxScale: 8,
-      child: Center(
-        child: Image.file(
-          file,
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) {
-            WidgetsBinding.instance.addPostFrameCallback(
-              (_) => _markUnreadable(key),
-            );
-            return const SizedBox.shrink();
-          },
-        ),
-      ),
+      file: _file!,
+      kind: doc.kind,
+      onUnreadable: () => _markUnreadable(key),
     );
   }
 

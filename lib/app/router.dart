@@ -9,7 +9,9 @@ import 'package:tplanner/features/documents/ui/document_form_screen.dart';
 import 'package:tplanner/features/documents/ui/document_viewer_screen.dart';
 import 'package:tplanner/features/documents/ui/documents_screen.dart';
 import 'package:tplanner/features/documents/ui/item_documents_section.dart';
+import 'package:tplanner/features/expenses/ui/expense_form_screen.dart';
 import 'package:tplanner/features/expenses/ui/expenses_screen.dart';
+import 'package:tplanner/features/expenses/ui/receipt_viewer_screen.dart';
 import 'package:tplanner/features/itinerary/ui/item_form_screen.dart';
 import 'package:tplanner/features/itinerary/ui/itinerary_day_screen.dart';
 import 'package:tplanner/features/itinerary/ui/stop_form_screen.dart';
@@ -55,6 +57,9 @@ import 'package:tplanner/features/trips/ui/trips_list_screen.dart';
 ///   /trips/:tripId/itinerary/documents/new?item=ID       nuovo documento ┐ gli stessi,
 ///   /trips/:tripId/itinerary/documents/:documentId       visualizzatore  │ aperti
 ///   /trips/:tripId/itinerary/documents/:documentId/edit  modifica        ┘ dall'Itinerario
+///   /trips/:tripId/expenses/new                          nuova spesa
+///   /trips/:tripId/expenses/:expenseId                   modifica spesa
+///   /trips/:tripId/expenses/:expenseId/receipt           scontrino della spesa
 ///
 /// I documenti hanno indirizzi anche sotto l'Itinerario e la Checklist:
 /// un indirizzo di Altro farebbe passare la barra in basso alla scheda
@@ -120,7 +125,11 @@ final appRouter = GoRouter(
                   (id) => ChecklistScreen(tripId: id),
                   routes: _checklistRoutes,
                 ),
-                _tab('expenses', (id) => ExpensesScreen(tripId: id)),
+                _tab(
+                  'expenses',
+                  (id) => ExpensesScreen(tripId: id),
+                  routes: _expensesRoutes,
+                ),
                 _tab(
                   'more',
                   (id) => TripMoreScreen(tripId: id),
@@ -260,6 +269,34 @@ final _itineraryRoutes = <RouteBase>[
         builder: (context, state) => StopFormScreen(
           tripId: state.pathParameters['tripId']!,
           stopId: state.pathParameters['stopId'],
+        ),
+      ),
+    ],
+  ),
+];
+
+/// Sottopagine della scheda Spese ("new" prima di ":expenseId").
+final _expensesRoutes = <RouteBase>[
+  GoRoute(
+    path: 'new',
+    parentNavigatorKey: rootNavigatorKey,
+    builder: (context, state) =>
+        ExpenseFormScreen(tripId: state.pathParameters['tripId']!),
+  ),
+  GoRoute(
+    path: ':expenseId',
+    parentNavigatorKey: rootNavigatorKey,
+    builder: (context, state) => ExpenseFormScreen(
+      tripId: state.pathParameters['tripId']!,
+      expenseId: state.pathParameters['expenseId'],
+    ),
+    routes: [
+      GoRoute(
+        path: 'receipt',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => ReceiptViewerScreen(
+          tripId: state.pathParameters['tripId']!,
+          expenseId: state.pathParameters['expenseId']!,
         ),
       ),
     ],

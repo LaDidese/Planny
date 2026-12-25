@@ -43,21 +43,25 @@ DocumentKind? documentKindForPath(String path) {
   return ext == 'pdf' ? DocumentKind.pdf : DocumentKind.image;
 }
 
-/// I file dei documenti sul disco, nella cartella `documents/` dell'app.
+/// I file dei documenti sul disco, nella cartella `documents/` dell'app
+/// (o in un'altra sottocartella [folder]: gli scontrini usano `receipts/`).
 ///
 /// [baseDir] restituisce la cartella che contiene `documents/`: nell'app è
 /// la cartella Documenti (`getApplicationDocumentsDirectory`), nei test una
 /// cartella temporanea. Nel database va solo il nome restituito da
 /// [import], mai il percorso assoluto.
 class DocumentFileStore {
-  DocumentFileStore(this._baseDir);
+  DocumentFileStore(this._baseDir, {this.folder = 'documents'});
 
   final Future<Directory> Function() _baseDir;
 
-  Future<Directory> _documentsDir() async =>
-      Directory('${(await _baseDir()).path}/documents');
+  /// Nome della sottocartella dei file, dentro [_baseDir].
+  final String folder;
 
-  /// Copia [sourcePath] in `documents/<id>.<ext>` (estensione in minuscolo)
+  Future<Directory> _documentsDir() async =>
+      Directory('${(await _baseDir()).path}/$folder');
+
+  /// Copia [sourcePath] in `<folder>/<id>.<ext>` (estensione in minuscolo)
   /// e restituisce il nome del file.
   ///
   /// Lancia [UnsupportedDocumentException] o [DocumentTooLargeException]

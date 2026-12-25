@@ -334,8 +334,72 @@ basso con i documenti (icona del tipo, titolo, "PDF"/"Immagine") per scegliere.
 - Fogli dal basso ("Da File" / "Da Foto" / "Già nel viaggio", scelta del
   biglietto): raggio 28 dal tema; le righe dei documenti hanno lo stesso
   quadrato `tertiaryContainer` dell'elenco.
-- Spese (segnaposto): solo il titolo grande "Spese" sopra il segnaposto di
-  prima (icona e "In arrivo…", senza ripetere "Spese").
+
+### Spese
+- Titolo grande "Spese" (`PageTitle`), poi la **card del riepilogo** in
+  `surfaceContainer` (raggio `AppShapes.medium`): "Totale" in `labelLarge`
+  `onSurfaceVariant`, l'importo nella valuta del viaggio in `headlineMedium`;
+  sotto una **barra a segmenti** alta 12 (raggio pieno), un segmento per
+  categoria in ordine di importo, e la riga "Trasporti 63% · Cibo 37%" in
+  `onSurfaceVariant`. Per i lettori di schermo la barra è una sola etichetta.
+- Le percentuali sommano sempre a 100 (resti più grandi; a pari resto vince
+  l'ordine delle categorie).
+- **Categorie**: icona e coppia di colori fisse, sempre contenitore + `on…`:
+
+  | Categoria | Icona | Colori |
+  |---|---|---|
+  | Cibo | `restaurant` | `tertiaryContainer` / `onTertiaryContainer` |
+  | Trasporti | `train` | `primaryContainer` / `onPrimaryContainer` |
+  | Alloggio | `hotel` | `secondaryContainer` / `onSecondaryContainer` |
+  | Attività | `local_activity` | `tertiary` / `onTertiary` |
+  | Acquisti | `shopping_bag` | `primary` / `onPrimary` |
+  | Altro | `more_horiz` | `surfaceContainerHighest` / `onSurfaceVariant` |
+
+- **Elenco per giorno**: `SectionHeader.inBlock` con "Oggi" o la data
+  ("Sabato 25 dic") e a destra il totale del giorno; sotto un `ListBlock`.
+- **Riga della spesa** (`ListTile`): a sinistra `IconSquare` della categoria;
+  titolo la nota o, se manca, il nome della categoria; a destra, se c'è,
+  il pulsante a icona dello scontrino (`receipt_long`, tooltip "Scontrino"),
+  l'importo nella valuta del viaggio in `titleMedium` e, se la valuta è
+  diversa, l'importo pagato sotto in `bodySmall` `onSurfaceVariant`.
+- **Cambio provvisorio** (salvato senza rete con l'ultimo cambio, o per un
+  giorno futuro): sottotitolo "Cambio provvisorio" in `bodySmall`
+  `onSurfaceVariant`. Sparisce da solo quando l'app riesce a scaricare il
+  cambio BCE di quel giorno (all'avvio, tornando in primo piano, aprendo la
+  scheda Spese). I cambi scritti a mano non sono mai provvisori.
+- FAB **esteso** "Nuova spesa" sempre visibile, anche a elenco vuoto
+  (`AppLayout.fabLocation`); stato vuoto "Nessuna spesa" con una frase di aiuto.
+
+### Modulo della spesa
+- Come ogni modulo (§ Moduli). In cima il campo **Importo** (tastiera numerica,
+  solo cifre e una virgola; il punto diventa virgola, o sparisce nelle valute
+  senza decimali come lo yen: `1.200` → `1200`; la tastiera si chiude toccando
+  fuori o scorrendo) con accanto il
+  `FilledButton.tonalIcon` della valuta ("JPY ▾", alto 56).
+- **Selettore delle valute**: foglio a tutta altezza con ricerca; "Suggerite"
+  (valuta del viaggio, poi quelle usate) e "Tutte le valute"; a sinistra il
+  codice, sotto il nome "cambio di mercato" per le valute fuori dalla BCE.
+- **Riga del cambio** (solo con una valuta diversa da quella del viaggio), in
+  `surfaceContainer`: "≈ importo convertito" in `titleMedium`, sotto
+  "1 EUR = 162,4 JPY · BCE 1 apr (o "mercato 1 apr") · aggiornato / ultimo
+  salvato / manuale" in
+  `bodySmall` `onSurfaceVariant` e il `TextButton` "Correggi". Mentre cerca:
+  "Cerco il cambio…". Offline senza cambi: frase e "Scrivi cambio"; salvando
+  senza cambio, "Serve un cambio" in `error`. Il cambio si scrive sempre nel
+  verso in cui il numero è almeno 1 ("1 EUR = 27.000 VND").
+- **Dialogo del cambio a mano**: campo "1 EUR in VND" con il pulsante a icona
+  "Inverti" (`swap_horiz`) per scriverlo nell'altro verso, sotto l'anteprima in
+  diretta "50.000 ₫ ≈ 1,85 €"; parte dall'ultimo cambio scritto a mano per
+  quella valuta nel viaggio. Solo cifre e una virgola. Sotto il campo il
+  `TextButton.icon` "Aggiorna cambio" (`refresh`; mentre aspetta, rotella
+  da 18): con la rete chiude il dialogo con il cambio del giorno
+  ("aggiornato"), senza rete "Nessuna connessione: riprova più tardi" in
+  `error` e il dialogo resta. Vale per tutte le valute (BCE o mercato).
+- Categorie come `ChoiceChip` con icona, nessuna scelta all'inizio; poi data,
+  nota (200 caratteri) e "Allega scontrino" (`OutlinedButton`); con lo
+  scontrino, anteprima con "Apri", "Sostituisci", "Togli".
+- **Visualizzatore dello scontrino**: X tonda, titolo "Scontrino", luminosità
+  al massimo finché è aperto.
 
 ### Modulo del documento
 - Come ogni modulo (§ Moduli): X tonda (`RoundBackButton.close`) a sinistra,
@@ -592,4 +656,6 @@ Icona grande (64) in `primary`, una frase in `bodyLarge` che dice cosa fare
 | Riga della checklist (casella, swipe), sezione richiudibile con intestazione e blocchi | `lib/features/checklist/ui/checklist_item_row.dart`, `checklist_section_view.dart` |
 | Casella da spuntare (`Checkbox` con attesa di 200 ms), usata da Checklist e Oggi | `lib/features/checklist/ui/checklist_checkbox.dart` |
 | Barra "completata" con Allega e Annulla | `lib/features/checklist/ui/checklist_done_bar.dart` |
+| Spese: soldi (decimali, conversione, formato), elenco valute | `lib/core/money/` (`money.dart`, `currencies.dart`, `amount_input_formatter.dart`) |
+| Spese: stile delle categorie, riepilogo, riga, modulo, riga del cambio, selettore valute, scontrino | `lib/features/expenses/ui/` |
 | Pagina Oggi, card Adesso, Dopo, Da fare oggi e Preparazione viaggio, radar | `lib/features/today/ui/` |
