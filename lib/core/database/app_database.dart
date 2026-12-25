@@ -3,6 +3,8 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import '../../features/checklist/data/checklist_tables.dart';
 import '../../features/documents/data/documents_table.dart';
+import '../../features/expenses/data/expenses_table.dart';
+import '../../features/expenses/data/fx_rates_table.dart';
 import '../../features/itinerary/data/itinerary_items_table.dart';
 import '../../features/itinerary/data/stops_table.dart';
 import '../../features/trips/data/trips_table.dart';
@@ -26,6 +28,8 @@ part 'app_database.g.dart';
     ChecklistCategories,
     ChecklistItems,
     Documents,
+    Expenses,
+    FxRates,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -39,9 +43,10 @@ class AppDatabase extends _$AppDatabase {
   /// 4. `sort_mode` sulle categorie e `position` sulle voci della checklist;
   /// 5. tabella `documents` (documenti offline);
   /// 6. `checklist_item_id` sui documenti (documento collegato a una voce);
-  /// 7. `kind` sulle categorie: ogni viaggio ha le due categorie fisse.
+  /// 7. `kind` sulle categorie: ogni viaggio ha le due categorie fisse;
+  /// 8. tabelle `expenses` e `fx_rates` (pagina Spese).
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   /// Come passare da una versione all'altra senza perdere i dati.
   ///
@@ -108,6 +113,10 @@ class AppDatabase extends _$AppDatabase {
           for (final tripId in await _liveTripIds()) {
             await _convertToFixedCategories(tripId);
           }
+        }
+        if (from < 8) {
+          await m.createTable(expenses);
+          await m.createTable(fxRates);
         }
       });
     },

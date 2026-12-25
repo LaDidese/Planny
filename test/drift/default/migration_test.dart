@@ -14,6 +14,7 @@ import 'generated/schema_v4.dart' as v4;
 import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
+import 'generated/schema_v8.dart' as v8;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -638,4 +639,43 @@ void main() {
       );
     },
   );
+
+  // Migrazione v7 -> v8: arrivano le tabelle delle spese e dei cambi,
+  // vuote; il viaggio esistente resta identico.
+  test('da v7 a v8 il viaggio resta, spese e cambi partono vuoti', () async {
+    const tripId = '0b6f6f0e-3c1a-4d2e-9f3a-1a2b3c4d5e6f';
+    const stamp = '2026-12-01T10:00:00.000Z';
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 7,
+      newVersion: 8,
+      createOld: v7.DatabaseAtV7.new,
+      createNew: v8.DatabaseAtV8.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insert(
+          oldDb.trips,
+          v7.TripsData(
+            id: tripId,
+            createdAt: stamp,
+            updatedAt: stamp,
+            title: 'Giappone 2027',
+            destination: 'Tokyo',
+            startDate: '2027-04-01T00:00:00.000Z',
+            endDate: '2027-04-15T00:00:00.000Z',
+            timeZone: 'Asia/Tokyo',
+            baseCurrency: 'EUR',
+          ),
+        );
+      },
+      validateItems: (newDb) async {
+        final trip = (await newDb.select(newDb.trips).get()).single;
+        expect(trip.id, tripId);
+        expect(trip.title, 'Giappone 2027');
+        expect(trip.baseCurrency, 'EUR');
+        expect(await newDb.select(newDb.expenses).get(), isEmpty);
+        expect(await newDb.select(newDb.fxRates).get(), isEmpty);
+      },
+    );
+  });
 }
