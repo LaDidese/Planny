@@ -338,5 +338,7 @@
   "todayAddItem": "Aggiungi una voce",
   "todayTodos": "Da fare oggi",
   "todayEmpty": "Niente per oggi",
-  "todayEmptyHint": "Qui compaiono le voci dell'itinerario e della checklist di oggi."
+  "todayEmptyHint": "Qui compaiono le voci dell'itinerario e della checklist di oggi.",
+  "receiptTitle": "Scontrino",
+  "receiptUnavailable": "Scontrino non disponibile"
 }

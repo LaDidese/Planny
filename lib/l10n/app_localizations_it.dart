@@ -718,4 +718,10 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get todayEmptyHint =>
       'Qui compaiono le voci dell\'itinerario e della checklist di oggi.';
+
+  @override
+  String get receiptTitle => 'Scontrino';
+
+  @override
+  String get receiptUnavailable => 'Scontrino non disponibile';
 }

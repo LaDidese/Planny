@@ -1272,6 +1272,18 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Qui compaiono le voci dell\'itinerario e della checklist di oggi.'**
   String get todayEmptyHint;
+
+  /// No description provided for @receiptTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Scontrino'**
+  String get receiptTitle;
+
+  /// No description provided for @receiptUnavailable.
+  ///
+  /// In it, this message translates to:
+  /// **'Scontrino non disponibile'**
+  String get receiptUnavailable;
 }
 
 class _AppLocalizationsDelegate
