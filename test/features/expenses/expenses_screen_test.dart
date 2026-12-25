@@ -12,6 +12,7 @@ import 'package:tplanner/core/utils/clock.dart';
 import 'package:tplanner/features/expenses/data/expense_repository.dart';
 import 'package:tplanner/features/expenses/data/expenses_table.dart';
 import 'package:tplanner/features/expenses/data/fx_rate_source.dart';
+import 'package:tplanner/core/widgets/app_navigation_bar.dart';
 import 'package:tplanner/core/widgets/page_title.dart';
 import 'package:tplanner/features/expenses/ui/expense_form_screen.dart';
 import 'package:tplanner/features/expenses/ui/expense_summary_card.dart';
@@ -225,6 +226,34 @@ void main() {
 
     expect(find.text(formatMoney(1700, 'JPY')), findsWidgets);
     expect(find.text(formatMoney(1600, 'JPY')), findsNothing);
+    expect(find.text('Cambio provvisorio'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('tornando alla scheda Spese il cambio provvisorio si aggiorna', (
+    tester,
+  ) async {
+    await prepare(tester, withExpenses: false);
+    await addProvisional(tester);
+    final source = _FakeSource();
+    // Telefono: barra in basso.
+    await open(tester, source: source, size: const Size(390, 844));
+    expect(find.text('Cambio provvisorio'), findsOneWidget);
+
+    // Si passa a Oggi, torna la rete, si torna su Spese dalla barra.
+    Finder tab(String label) => find.descendant(
+      of: find.byType(AppNavigationBar),
+      matching: find.text(label),
+    );
+    await tester.tap(tab('Oggi'));
+    await _settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    source.rate = 170;
+    await tester.tap(tab('Spese'));
+    await _settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text(formatMoney(1700, 'JPY')), findsWidgets);
     expect(find.text('Cambio provvisorio'), findsNothing);
     await close(tester);
   });

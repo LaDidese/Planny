@@ -6,6 +6,7 @@ import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/widgets/app_navigation_bar.dart';
 import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/core/widgets/round_back_button.dart';
+import 'package:tplanner/features/expenses/data/expense_providers.dart';
 import 'package:tplanner/features/today/data/today_providers.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
@@ -80,7 +81,15 @@ class TripShell extends ConsumerWidget {
     // Usiamo l'indirizzo completo (con l'ID del viaggio) invece di
     // goBranch: così ogni scheda mostra sempre il viaggio giusto, anche se
     // prima ne avevamo aperto un altro.
-    void select(int i) => context.go('/trips/$tripId/${tripTabPaths[i]}');
+    void select(int i) {
+      // La scheda Spese resta viva tra un passaggio e l'altro: entrandoci
+      // si riprova qui ad aggiornare i cambi provvisori.
+      if (tripTabPaths[i] == 'expenses') {
+        ref.read(provisionalRateUpdaterProvider).run();
+      }
+      context.go('/trips/$tripId/${tripTabPaths[i]}');
+    }
+
     // iPad (finestra ≥ 600 px): barra laterale al posto di quella in basso.
     // Le schede sono rami di go_router, quindi passando da una all'altra
     // (o girando l'iPad) ognuna resta dov'era.
