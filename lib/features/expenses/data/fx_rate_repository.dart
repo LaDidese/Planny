@@ -1,0 +1,147 @@
+import 'package:drift/drift.dart';
+
+import '../../../core/database/app_database.dart';
+import '../../../core/money/currencies.dart';
+import '../../../core/utils/dates.dart';
+import 'expenses_table.dart';
+import 'fx_rate_source.dart';
+
+/// Il cambio da usare per una spesa.
+class FxQuote {
+  const FxQuote({
+    required this.rate,
+    required this.rateDate,
+    required this.source,
+    required this.fresh,
+  });
+
+  final double rate;
+
+  /// Giorno a cui si riferisce il cambio (mezzanotte UTC).
+  final DateTime rateDate;
+  final FxSource source;
+
+  /// true se il cambio è appena arrivato dal servizio (o è 1 per la stessa
+  /// valuta); false se è uno salvato prima.
+  final bool fresh;
+}
+
+/// Sceglie il cambio: prima il servizio, poi i cambi salvati.
+///
+/// La rete scrive sempre nella tabella `fx_rates`; senza rete si legge
+/// solo da lì. Così l'app funziona anche offline.
+class FxRateRepository {
+  FxRateRepository(this._db, this._source);
+
+  final AppDatabase _db;
+  final FxRateSource _source;
+
+  /// Cambio da [from] a [to] per il giorno [date], o null se non c'è né
+  /// in rete né salvato (allora si scrive a mano).
+  Future<FxQuote?> quote({
+    required String from,
+    required String to,
+    required DateTime date,
+  }) async {
+    final day = calendarDateUtc(date);
+    if (from == to) {
+      return FxQuote(
+        rate: 1,
+        rateDate: day,
+        source: FxSource.identity,
+        fresh: true,
+      );
+    }
+    // Le valute che la BCE non pubblica non si chiedono nemmeno.
+    if (ecbCurrencies.contains(from) && ecbCurrencies.contains(to)) {
+      try {
+        final fetched = await _source.fetch(from: from, to: to, date: day);
+        await _save(from, to, fetched);
+        return FxQuote(
+          rate: fetched.rate,
+          rateDate: fetched.rateDate,
+          source: FxSource.ecb,
+          fresh: true,
+        );
+      } on FxRateUnavailableException {
+        // Si passa ai cambi salvati.
+      }
+    }
+    return _saved(from, to, day);
+  }
+
+  /// Salva il cambio; se c'è già una riga per la stessa coppia e giorno
+  /// la aggiorna.
+  Future<void> _save(String from, String to, FetchedRate fetched) async {
+    await _db
+        .into(_db.fxRates)
+        .insert(
+          FxRatesCompanion.insert(
+            fromCurrency: from,
+            toCurrency: to,
+            rateDate: fetched.rateDate,
+            rate: fetched.rate,
+          ),
+          onConflict: DoUpdate(
+            (_) => FxRatesCompanion(
+              rate: Value(fetched.rate),
+              updatedAt: Value(nowUtc()),
+            ),
+            target: [
+              _db.fxRates.fromCurrency,
+              _db.fxRates.toCurrency,
+              _db.fxRates.rateDate,
+            ],
+          ),
+        );
+  }
+
+  /// Cambio salvato più vicino a [day] (a pari distanza il più recente):
+  /// prima la coppia diretta, poi quella inversa con 1/cambio.
+  Future<FxQuote?> _saved(String from, String to, DateTime day) async {
+    final direct = await _closest(from, to, day);
+    if (direct != null) {
+      return FxQuote(
+        rate: direct.rate,
+        rateDate: direct.rateDate,
+        source: FxSource.ecb,
+        fresh: false,
+      );
+    }
+    final inverse = await _closest(to, from, day);
+    if (inverse != null) {
+      return FxQuote(
+        rate: 1 / inverse.rate,
+        rateDate: inverse.rateDate,
+        source: FxSource.ecb,
+        fresh: false,
+      );
+    }
+    return null;
+  }
+
+  Future<FxRate?> _closest(String from, String to, DateTime day) async {
+    final rows =
+        await (_db.select(_db.fxRates)..where(
+              (r) =>
+                  r.fromCurrency.equals(from) &
+                  r.toCurrency.equals(to) &
+                  r.deletedAt.isNull(),
+            ))
+            .get();
+    FxRate? best;
+    Duration? bestDistance;
+    for (final row in rows) {
+      final distance = row.rateDate.difference(day).abs();
+      final better =
+          best == null ||
+          distance < bestDistance! ||
+          (distance == bestDistance && row.rateDate.isAfter(best.rateDate));
+      if (better) {
+        best = row;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+}

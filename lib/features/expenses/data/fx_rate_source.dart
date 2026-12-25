@@ -1,0 +1,109 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+
+import '../../../core/app_info.dart';
+import '../../../core/utils/dates.dart';
+
+/// Il cambio non si può scaricare (rete, tempo scaduto, risposta inattesa,
+/// valuta non coperta).
+class FxRateUnavailableException implements Exception {
+  const FxRateUnavailableException(this.message);
+  final String message;
+
+  @override
+  String toString() => 'FxRateUnavailableException: $message';
+}
+
+/// Un cambio ricevuto dal servizio.
+class FetchedRate {
+  const FetchedRate({required this.rate, required this.rateDate});
+
+  /// Quante unità della valuta di arrivo vale una unità di quella di
+  /// partenza.
+  final double rate;
+
+  /// Giorno di pubblicazione (mezzanotte UTC). Può essere prima del giorno
+  /// chiesto: nel fine settimana la BCE non pubblica.
+  final DateTime rateDate;
+}
+
+/// Da dove arrivano i cambi. È un'interfaccia, come una tabella di
+/// puntatori a funzione in C: nei test si mette una fonte finta.
+abstract interface class FxRateSource {
+  /// Lancia [FxRateUnavailableException] se il cambio non è disponibile.
+  Future<FetchedRate> fetch({
+    required String from,
+    required String to,
+    required DateTime date,
+  });
+}
+
+/// Cambi della BCE tramite Frankfurter (https://frankfurter.dev).
+/// Nella richiesta vanno solo i due codici di valuta e la data.
+class FrankfurterSource implements FxRateSource {
+  FrankfurterSource(
+    this._client, {
+    this.timeout = const Duration(seconds: 5),
+    DateTime Function() now = DateTime.now,
+  }) : _clock = now;
+
+  final http.Client _client;
+  final Duration timeout;
+
+  /// L'orologio, per sapere che giorno è oggi (sostituibile nei test).
+  final DateTime Function() _clock;
+
+  @override
+  Future<FetchedRate> fetch({
+    required String from,
+    required String to,
+    required DateTime date,
+  }) async {
+    // Per oggi e i giorni futuri il servizio risponde 404: si chiede
+    // l'ultimo cambio pubblicato.
+    final day = calendarDateUtc(date);
+    final today = calendarDateUtc(_clock());
+    final path = day.isBefore(today) ? '/v1/${_isoDay(day)}' : '/v1/latest';
+    final uri = Uri.https('api.frankfurter.dev', path, {
+      'base': from,
+      'symbols': to,
+    });
+    try {
+      final response = await _client
+          .get(uri, headers: {'User-Agent': appUserAgent})
+          .timeout(timeout);
+      if (response.statusCode != 200) {
+        throw FxRateUnavailableException('HTTP ${response.statusCode}');
+      }
+      final json =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      final rate = (json['rates'] as Map<String, dynamic>)[to];
+      if (rate is! num || rate <= 0) {
+        throw FxRateUnavailableException('nessun cambio per $to');
+      }
+      final published = DateTime.parse(json['date'] as String);
+      return FetchedRate(
+        rate: rate.toDouble(),
+        rateDate: calendarDateUtc(published),
+      );
+    } on FxRateUnavailableException {
+      rethrow;
+    } catch (e) {
+      // ClientException, tempo scaduto, JSON o tipi inattesi.
+      throw FxRateUnavailableException('$e');
+    }
+  }
+
+  static String _isoDay(DateTime day) =>
+      '${day.year.toString().padLeft(4, '0')}-'
+      '${day.month.toString().padLeft(2, '0')}-'
+      '${day.day.toString().padLeft(2, '0')}';
+}
+
+final fxRateSourceProvider = Provider<FxRateSource>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return FrankfurterSource(client);
+});
