@@ -724,4 +724,45 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get receiptUnavailable => 'Scontrino non disponibile';
+
+  @override
+  String get expensesNew => 'Nuova spesa';
+
+  @override
+  String get expensesEdit => 'Modifica spesa';
+
+  @override
+  String get expensesTotal => 'Totale';
+
+  @override
+  String get expensesToday => 'Oggi';
+
+  @override
+  String get expensesEmpty => 'Nessuna spesa';
+
+  @override
+  String get expensesEmptyHint => 'Tocca Nuova spesa per aggiungerne una';
+
+  @override
+  String get expenseCategoryFood => 'Cibo';
+
+  @override
+  String get expenseCategoryTransport => 'Trasporti';
+
+  @override
+  String get expenseCategoryLodging => 'Alloggio';
+
+  @override
+  String get expenseCategoryActivities => 'Attività';
+
+  @override
+  String get expenseCategoryShopping => 'Acquisti';
+
+  @override
+  String get expenseCategoryOther => 'Altro';
+
+  @override
+  String expensePercent(String category, int percent) {
+    return '$category $percent%';
+  }
 }

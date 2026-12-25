@@ -1284,6 +1284,84 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Scontrino non disponibile'**
   String get receiptUnavailable;
+
+  /// No description provided for @expensesNew.
+  ///
+  /// In it, this message translates to:
+  /// **'Nuova spesa'**
+  String get expensesNew;
+
+  /// No description provided for @expensesEdit.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifica spesa'**
+  String get expensesEdit;
+
+  /// No description provided for @expensesTotal.
+  ///
+  /// In it, this message translates to:
+  /// **'Totale'**
+  String get expensesTotal;
+
+  /// No description provided for @expensesToday.
+  ///
+  /// In it, this message translates to:
+  /// **'Oggi'**
+  String get expensesToday;
+
+  /// No description provided for @expensesEmpty.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna spesa'**
+  String get expensesEmpty;
+
+  /// No description provided for @expensesEmptyHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Tocca Nuova spesa per aggiungerne una'**
+  String get expensesEmptyHint;
+
+  /// No description provided for @expenseCategoryFood.
+  ///
+  /// In it, this message translates to:
+  /// **'Cibo'**
+  String get expenseCategoryFood;
+
+  /// No description provided for @expenseCategoryTransport.
+  ///
+  /// In it, this message translates to:
+  /// **'Trasporti'**
+  String get expenseCategoryTransport;
+
+  /// No description provided for @expenseCategoryLodging.
+  ///
+  /// In it, this message translates to:
+  /// **'Alloggio'**
+  String get expenseCategoryLodging;
+
+  /// No description provided for @expenseCategoryActivities.
+  ///
+  /// In it, this message translates to:
+  /// **'Attività'**
+  String get expenseCategoryActivities;
+
+  /// No description provided for @expenseCategoryShopping.
+  ///
+  /// In it, this message translates to:
+  /// **'Acquisti'**
+  String get expenseCategoryShopping;
+
+  /// No description provided for @expenseCategoryOther.
+  ///
+  /// In it, this message translates to:
+  /// **'Altro'**
+  String get expenseCategoryOther;
+
+  /// No description provided for @expensePercent.
+  ///
+  /// In it, this message translates to:
+  /// **'{category} {percent}%'**
+  String expensePercent(String category, int percent);
 }
 
 class _AppLocalizationsDelegate

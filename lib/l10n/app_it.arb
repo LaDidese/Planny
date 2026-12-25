@@ -340,5 +340,21 @@
   "todayEmpty": "Niente per oggi",
   "todayEmptyHint": "Qui compaiono le voci dell'itinerario e della checklist di oggi.",
   "receiptTitle": "Scontrino",
-  "receiptUnavailable": "Scontrino non disponibile"
+  "receiptUnavailable": "Scontrino non disponibile",
+  "expensesNew": "Nuova spesa",
+  "expensesEdit": "Modifica spesa",
+  "expensesTotal": "Totale",
+  "expensesToday": "Oggi",
+  "expensesEmpty": "Nessuna spesa",
+  "expensesEmptyHint": "Tocca Nuova spesa per aggiungerne una",
+  "expenseCategoryFood": "Cibo",
+  "expenseCategoryTransport": "Trasporti",
+  "expenseCategoryLodging": "Alloggio",
+  "expenseCategoryActivities": "Attività",
+  "expenseCategoryShopping": "Acquisti",
+  "expenseCategoryOther": "Altro",
+  "expensePercent": "{category} {percent}%",
+  "@expensePercent": {
+    "placeholders": { "category": { "type": "String" }, "percent": { "type": "int" } }
+  }
 }
