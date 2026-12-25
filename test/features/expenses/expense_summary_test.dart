@@ -22,6 +22,7 @@ Expense _expense(
     fxRateToBase: 1,
     fxRateDate: stamp,
     fxSource: FxSource.identity,
+    fxProvisional: false,
     category: category,
     date: date,
   );

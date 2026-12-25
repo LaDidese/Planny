@@ -15,6 +15,7 @@ import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
 import 'generated/schema_v8.dart' as v8;
+import 'generated/schema_v9.dart' as v9;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -640,17 +641,18 @@ void main() {
     },
   );
 
-  // Migrazione v7 -> v8: arrivano le tabelle delle spese e dei cambi,
+  // Migrazione v7 -> v9 (passa dalla 8): arrivano le tabelle delle spese e
+  // dei cambi (già con il segno del cambio provvisorio),
   // vuote; il viaggio esistente resta identico.
-  test('da v7 a v8 il viaggio resta, spese e cambi partono vuoti', () async {
+  test('da v7 a v9 il viaggio resta, spese e cambi partono vuoti', () async {
     const tripId = '0b6f6f0e-3c1a-4d2e-9f3a-1a2b3c4d5e6f';
     const stamp = '2026-12-01T10:00:00.000Z';
 
     await verifier.testWithDataIntegrity(
       oldVersion: 7,
-      newVersion: 8,
+      newVersion: 9,
       createOld: v7.DatabaseAtV7.new,
-      createNew: v8.DatabaseAtV8.new,
+      createNew: v9.DatabaseAtV9.new,
       openTestedDatabase: AppDatabase.new,
       createItems: (batch, oldDb) {
         batch.insert(
@@ -675,6 +677,62 @@ void main() {
         expect(trip.baseCurrency, 'EUR');
         expect(await newDb.select(newDb.expenses).get(), isEmpty);
         expect(await newDb.select(newDb.fxRates).get(), isEmpty);
+      },
+    );
+  });
+
+  // Migrazione v8 -> v9: le spese ricevono il segno del cambio provvisorio,
+  // spento per quelle che c'erano già.
+  test('da v8 a v9 le spese restano, con il cambio non provvisorio', () async {
+    const tripId = '0b6f6f0e-3c1a-4d2e-9f3a-1a2b3c4d5e6f';
+    const expenseId = '6c1e2f3a-4b5d-4e6f-8a9b-0c1d2e3f4a5b';
+    const stamp = '2026-12-01T10:00:00.000Z';
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 8,
+      newVersion: 9,
+      createOld: v8.DatabaseAtV8.new,
+      createNew: v9.DatabaseAtV9.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insert(
+          oldDb.trips,
+          v8.TripsData(
+            id: tripId,
+            createdAt: stamp,
+            updatedAt: stamp,
+            title: 'Giappone 2027',
+            destination: 'Tokyo',
+            startDate: '2027-04-01T00:00:00.000Z',
+            endDate: '2027-04-15T00:00:00.000Z',
+            timeZone: 'Asia/Tokyo',
+            baseCurrency: 'EUR',
+          ),
+        );
+        batch.insert(
+          oldDb.expenses,
+          v8.ExpensesData(
+            id: expenseId,
+            createdAt: stamp,
+            updatedAt: stamp,
+            tripId: tripId,
+            amountMinor: 1200,
+            currency: 'JPY',
+            baseAmountMinor: 732,
+            fxRateToBase: 0.0061,
+            fxRateDate: '2027-04-02T00:00:00.000Z',
+            fxSource: 'ecb',
+            category: 'food',
+            date: '2027-04-02T00:00:00.000Z',
+          ),
+        );
+      },
+      validateItems: (newDb) async {
+        final expense = (await newDb.select(newDb.expenses).get()).single;
+        expect(expense.id, expenseId);
+        expect(expense.amountMinor, 1200);
+        expect(expense.baseAmountMinor, 732);
+        expect(expense.fxProvisional, 0, reason: 'false in SQLite');
       },
     );
   });

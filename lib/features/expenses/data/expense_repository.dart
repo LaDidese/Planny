@@ -40,6 +40,7 @@ class ExpenseRepository {
     required double fxRateToBase,
     required DateTime fxRateDate,
     required FxSource fxSource,
+    bool fxProvisional = false,
     required ExpenseCategory category,
     required DateTime date,
     String? note,
@@ -58,6 +59,7 @@ class ExpenseRepository {
             fxRateToBase: fxRateToBase,
             fxRateDate: calendarDateUtc(fxRateDate),
             fxSource: fxSource,
+            fxProvisional: Value(fxProvisional),
             category: category,
             date: calendarDateUtc(date),
             note: Value(_cleanNote(note)),
@@ -76,6 +78,7 @@ class ExpenseRepository {
     required double fxRateToBase,
     required DateTime fxRateDate,
     required FxSource fxSource,
+    bool fxProvisional = false,
     required ExpenseCategory category,
     required DateTime date,
     String? note,
@@ -89,10 +92,37 @@ class ExpenseRepository {
         fxRateToBase: Value(fxRateToBase),
         fxRateDate: Value(calendarDateUtc(fxRateDate)),
         fxSource: Value(fxSource),
+        fxProvisional: Value(fxProvisional),
         category: Value(category),
         date: Value(calendarDateUtc(date)),
         note: Value(_cleanNote(note)),
         receiptFileName: Value(receiptFileName),
+        updatedAt: Value(nowUtc()),
+      ),
+    );
+  }
+
+  /// Spese non cancellate (di tutti i viaggi) con il cambio provvisorio.
+  Future<List<Expense>> provisionalExpenses() {
+    return (_db.select(
+      _db.expenses,
+    )..where((e) => e.fxProvisional.equals(true) & e.deletedAt.isNull())).get();
+  }
+
+  /// Mette il cambio BCE definitivo su una spesa provvisoria e toglie il
+  /// segno. Gli altri campi restano come sono.
+  Future<void> applyFreshRate(
+    String id, {
+    required double fxRateToBase,
+    required DateTime fxRateDate,
+    required int baseAmountMinor,
+  }) async {
+    await (_db.update(_db.expenses)..where((e) => e.id.equals(id))).write(
+      ExpensesCompanion(
+        fxRateToBase: Value(fxRateToBase),
+        fxRateDate: Value(calendarDateUtc(fxRateDate)),
+        baseAmountMinor: Value(baseAmountMinor),
+        fxProvisional: const Value(false),
         updatedAt: Value(nowUtc()),
       ),
     );

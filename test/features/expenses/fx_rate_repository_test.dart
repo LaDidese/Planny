@@ -136,4 +136,60 @@ void main() {
     expect(quote!.rate, 0.000036);
     expect(source.calls, 0);
   });
+
+  group('isProvisionalRate', () {
+    final today = DateTime(2030, 4, 2, 9);
+
+    test('BCE "ultimo salvato": provvisorio', () {
+      expect(
+        isProvisionalRate(
+          source: FxSource.ecb,
+          fresh: false,
+          date: DateTime(2030, 4, 2),
+          today: today,
+        ),
+        isTrue,
+      );
+    });
+
+    test('BCE appena scaricato per oggi o prima: definitivo', () {
+      for (final date in [DateTime(2030, 4, 2), DateTime(2030, 3, 20)]) {
+        expect(
+          isProvisionalRate(
+            source: FxSource.ecb,
+            fresh: true,
+            date: date,
+            today: today,
+          ),
+          isFalse,
+        );
+      }
+    });
+
+    test('BCE per un giorno futuro: provvisorio anche se scaricato', () {
+      expect(
+        isProvisionalRate(
+          source: FxSource.ecb,
+          fresh: true,
+          date: DateTime(2030, 4, 3),
+          today: today,
+        ),
+        isTrue,
+      );
+    });
+
+    test('a mano o stessa valuta: mai provvisorio', () {
+      for (final source in [FxSource.manual, FxSource.identity]) {
+        expect(
+          isProvisionalRate(
+            source: source,
+            fresh: false,
+            date: DateTime(2030, 4, 9),
+            today: today,
+          ),
+          isFalse,
+        );
+      }
+    });
+  });
 }

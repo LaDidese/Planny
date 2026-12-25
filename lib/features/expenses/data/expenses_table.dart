@@ -42,6 +42,11 @@ class Expenses extends Table with SyncColumns {
 
   TextColumn get fxSource => textEnum<FxSource>()();
 
+  /// true se il cambio è di riserva (l'ultimo salvato, o il più recente per
+  /// un giorno futuro): si aggiorna da solo quando c'è rete.
+  BoolColumn get fxProvisional =>
+      boolean().withDefault(const Constant(false))();
+
   TextColumn get category => textEnum<ExpenseCategory>()();
 
   /// Giorno della spesa, come mezzanotte UTC (vedi `calendarDateUtc`).

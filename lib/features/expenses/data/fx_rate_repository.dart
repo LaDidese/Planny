@@ -26,6 +26,21 @@ class FxQuote {
   final bool fresh;
 }
 
+/// Un cambio è provvisorio (da aggiornare quando c'è rete) se viene dalla BCE
+/// e non è appena arrivato dal servizio, oppure se la spesa è di un giorno
+/// dopo [today]: per un giorno futuro la BCE non ha ancora il cambio. I cambi
+/// scritti a mano e quelli della stessa valuta non lo sono mai.
+bool isProvisionalRate({
+  required FxSource source,
+  required bool fresh,
+  required DateTime date,
+  required DateTime today,
+}) {
+  if (source != FxSource.ecb) return false;
+  if (!fresh) return true;
+  return calendarDateUtc(date).isAfter(calendarDateUtc(today));
+}
+
 /// Sceglie il cambio: prima il servizio, poi i cambi salvati.
 ///
 /// La rete scrive sempre nella tabella `fx_rates`; senza rete si legge

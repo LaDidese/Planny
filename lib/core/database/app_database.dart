@@ -44,9 +44,10 @@ class AppDatabase extends _$AppDatabase {
   /// 5. tabella `documents` (documenti offline);
   /// 6. `checklist_item_id` sui documenti (documento collegato a una voce);
   /// 7. `kind` sulle categorie: ogni viaggio ha le due categorie fisse;
-  /// 8. tabelle `expenses` e `fx_rates` (pagina Spese).
+  /// 8. tabelle `expenses` e `fx_rates` (pagina Spese);
+  /// 9. `fx_provisional` sulle spese (cambio da aggiornare quando c'è rete).
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   /// Come passare da una versione all'altra senza perdere i dati.
   ///
@@ -117,6 +118,11 @@ class AppDatabase extends _$AppDatabase {
         if (from < 8) {
           await m.createTable(expenses);
           await m.createTable(fxRates);
+        }
+        // Il segno del cambio provvisorio: solo per chi aveva già le spese
+        // (da v8); da prima la tabella nasce già con la colonna.
+        if (from >= 8 && from < 9) {
+          await m.addColumn(expenses, expenses.fxProvisional);
         }
       });
     },

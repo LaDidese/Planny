@@ -26,6 +26,7 @@ void main() {
     String? note,
     double rate = 0.0061,
     FxSource fxSource = FxSource.ecb,
+    bool provisional = false,
   }) {
     return repo.createExpense(
       tripId: tripId,
@@ -35,6 +36,7 @@ void main() {
       fxRateToBase: rate,
       fxRateDate: DateTime.utc(2027, 4, 1),
       fxSource: fxSource,
+      fxProvisional: provisional,
       category: ExpenseCategory.food,
       date: date,
       note: note,
@@ -182,4 +184,47 @@ void main() {
       expect(await repo.lastManualRate('viaggio', 'VND'), 0.00004);
     },
   );
+
+  test(
+    'fxProvisional: si salva e provisionalExpenses trova solo quelle',
+    () async {
+      final normal = await add(date: DateTime(2027, 4, 1));
+      final provisional = await add(
+        date: DateTime(2027, 4, 2),
+        provisional: true,
+      );
+      final otherTrip = await add(
+        tripId: 'altro',
+        date: DateTime(2027, 4, 2),
+        provisional: true,
+      );
+      final gone = await add(date: DateTime(2027, 4, 3), provisional: true);
+      await repo.deleteExpense(gone);
+
+      final found = await repo.provisionalExpenses();
+      expect(found.map((e) => e.id).toSet(), {provisional, otherTrip});
+      expect((await repo.watchExpense(normal).first)!.fxProvisional, isFalse);
+    },
+  );
+
+  test('applyFreshRate: cambio, giorno e importo nuovi, segno tolto', () async {
+    final id = await add(date: DateTime(2027, 4, 2), provisional: true);
+    final before = (await repo.watchExpense(id).first)!;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+
+    await repo.applyFreshRate(
+      id,
+      fxRateToBase: 0.0062,
+      fxRateDate: DateTime.utc(2027, 4, 2),
+      baseAmountMinor: 744,
+    );
+
+    final after = (await repo.watchExpense(id).first)!;
+    expect(after.fxRateToBase, 0.0062);
+    expect(after.fxRateDate, DateTime.utc(2027, 4, 2));
+    expect(after.baseAmountMinor, 744);
+    expect(after.fxProvisional, isFalse);
+    expect(after.updatedAt.isAfter(before.updatedAt), isTrue);
+    expect(after.amountMinor, before.amountMinor);
+  });
 }

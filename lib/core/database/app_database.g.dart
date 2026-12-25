@@ -4141,6 +4141,21 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       ).withConverter<FxSource>($ExpensesTable.$converterfxSource);
+  static const VerificationMeta _fxProvisionalMeta = const VerificationMeta(
+    'fxProvisional',
+  );
+  @override
+  late final GeneratedColumn<bool> fxProvisional = GeneratedColumn<bool>(
+    'fx_provisional',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("fx_provisional" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   late final GeneratedColumnWithTypeConverter<ExpenseCategory, String>
   category = GeneratedColumn<String>(
@@ -4204,6 +4219,7 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     fxRateToBase,
     fxRateDate,
     fxSource,
+    fxProvisional,
     category,
     date,
     note,
@@ -4303,6 +4319,15 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     } else if (isInserting) {
       context.missing(_fxRateDateMeta);
     }
+    if (data.containsKey('fx_provisional')) {
+      context.handle(
+        _fxProvisionalMeta,
+        fxProvisional.isAcceptableOrUnknown(
+          data['fx_provisional']!,
+          _fxProvisionalMeta,
+        ),
+      );
+    }
     if (data.containsKey('date')) {
       context.handle(
         _dateMeta,
@@ -4387,6 +4412,10 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
           data['${effectivePrefix}fx_source'],
         )!,
       ),
+      fxProvisional: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}fx_provisional'],
+      )!,
       category: $ExpensesTable.$convertercategory.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -4457,6 +4486,10 @@ class Expense extends DataClass implements Insertable<Expense> {
   /// Giorno a cui si riferisce il cambio (mezzanotte UTC).
   final DateTime fxRateDate;
   final FxSource fxSource;
+
+  /// true se il cambio è di riserva (l'ultimo salvato, o il più recente per
+  /// un giorno futuro): si aggiorna da solo quando c'è rete.
+  final bool fxProvisional;
   final ExpenseCategory category;
 
   /// Giorno della spesa, come mezzanotte UTC (vedi `calendarDateUtc`).
@@ -4480,6 +4513,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     required this.fxRateToBase,
     required this.fxRateDate,
     required this.fxSource,
+    required this.fxProvisional,
     required this.category,
     required this.date,
     this.note,
@@ -4506,6 +4540,7 @@ class Expense extends DataClass implements Insertable<Expense> {
         $ExpensesTable.$converterfxSource.toSql(fxSource),
       );
     }
+    map['fx_provisional'] = Variable<bool>(fxProvisional);
     {
       map['category'] = Variable<String>(
         $ExpensesTable.$convertercategory.toSql(category),
@@ -4539,6 +4574,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       fxRateToBase: Value(fxRateToBase),
       fxRateDate: Value(fxRateDate),
       fxSource: Value(fxSource),
+      fxProvisional: Value(fxProvisional),
       category: Value(category),
       date: Value(date),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
@@ -4570,6 +4606,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       fxSource: $ExpensesTable.$converterfxSource.fromJson(
         serializer.fromJson<String>(json['fxSource']),
       ),
+      fxProvisional: serializer.fromJson<bool>(json['fxProvisional']),
       category: $ExpensesTable.$convertercategory.fromJson(
         serializer.fromJson<String>(json['category']),
       ),
@@ -4596,6 +4633,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       'fxSource': serializer.toJson<String>(
         $ExpensesTable.$converterfxSource.toJson(fxSource),
       ),
+      'fxProvisional': serializer.toJson<bool>(fxProvisional),
       'category': serializer.toJson<String>(
         $ExpensesTable.$convertercategory.toJson(category),
       ),
@@ -4618,6 +4656,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     double? fxRateToBase,
     DateTime? fxRateDate,
     FxSource? fxSource,
+    bool? fxProvisional,
     ExpenseCategory? category,
     DateTime? date,
     Value<String?> note = const Value.absent(),
@@ -4635,6 +4674,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     fxRateToBase: fxRateToBase ?? this.fxRateToBase,
     fxRateDate: fxRateDate ?? this.fxRateDate,
     fxSource: fxSource ?? this.fxSource,
+    fxProvisional: fxProvisional ?? this.fxProvisional,
     category: category ?? this.category,
     date: date ?? this.date,
     note: note.present ? note.value : this.note,
@@ -4664,6 +4704,9 @@ class Expense extends DataClass implements Insertable<Expense> {
           ? data.fxRateDate.value
           : this.fxRateDate,
       fxSource: data.fxSource.present ? data.fxSource.value : this.fxSource,
+      fxProvisional: data.fxProvisional.present
+          ? data.fxProvisional.value
+          : this.fxProvisional,
       category: data.category.present ? data.category.value : this.category,
       date: data.date.present ? data.date.value : this.date,
       note: data.note.present ? data.note.value : this.note,
@@ -4688,6 +4731,7 @@ class Expense extends DataClass implements Insertable<Expense> {
           ..write('fxRateToBase: $fxRateToBase, ')
           ..write('fxRateDate: $fxRateDate, ')
           ..write('fxSource: $fxSource, ')
+          ..write('fxProvisional: $fxProvisional, ')
           ..write('category: $category, ')
           ..write('date: $date, ')
           ..write('note: $note, ')
@@ -4710,6 +4754,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     fxRateToBase,
     fxRateDate,
     fxSource,
+    fxProvisional,
     category,
     date,
     note,
@@ -4731,6 +4776,7 @@ class Expense extends DataClass implements Insertable<Expense> {
           other.fxRateToBase == this.fxRateToBase &&
           other.fxRateDate == this.fxRateDate &&
           other.fxSource == this.fxSource &&
+          other.fxProvisional == this.fxProvisional &&
           other.category == this.category &&
           other.date == this.date &&
           other.note == this.note &&
@@ -4750,6 +4796,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
   final Value<double> fxRateToBase;
   final Value<DateTime> fxRateDate;
   final Value<FxSource> fxSource;
+  final Value<bool> fxProvisional;
   final Value<ExpenseCategory> category;
   final Value<DateTime> date;
   final Value<String?> note;
@@ -4768,6 +4815,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.fxRateToBase = const Value.absent(),
     this.fxRateDate = const Value.absent(),
     this.fxSource = const Value.absent(),
+    this.fxProvisional = const Value.absent(),
     this.category = const Value.absent(),
     this.date = const Value.absent(),
     this.note = const Value.absent(),
@@ -4787,6 +4835,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     required double fxRateToBase,
     required DateTime fxRateDate,
     required FxSource fxSource,
+    this.fxProvisional = const Value.absent(),
     required ExpenseCategory category,
     required DateTime date,
     this.note = const Value.absent(),
@@ -4814,6 +4863,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Expression<double>? fxRateToBase,
     Expression<DateTime>? fxRateDate,
     Expression<String>? fxSource,
+    Expression<bool>? fxProvisional,
     Expression<String>? category,
     Expression<DateTime>? date,
     Expression<String>? note,
@@ -4833,6 +4883,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       if (fxRateToBase != null) 'fx_rate_to_base': fxRateToBase,
       if (fxRateDate != null) 'fx_rate_date': fxRateDate,
       if (fxSource != null) 'fx_source': fxSource,
+      if (fxProvisional != null) 'fx_provisional': fxProvisional,
       if (category != null) 'category': category,
       if (date != null) 'date': date,
       if (note != null) 'note': note,
@@ -4854,6 +4905,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Value<double>? fxRateToBase,
     Value<DateTime>? fxRateDate,
     Value<FxSource>? fxSource,
+    Value<bool>? fxProvisional,
     Value<ExpenseCategory>? category,
     Value<DateTime>? date,
     Value<String?>? note,
@@ -4873,6 +4925,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       fxRateToBase: fxRateToBase ?? this.fxRateToBase,
       fxRateDate: fxRateDate ?? this.fxRateDate,
       fxSource: fxSource ?? this.fxSource,
+      fxProvisional: fxProvisional ?? this.fxProvisional,
       category: category ?? this.category,
       date: date ?? this.date,
       note: note ?? this.note,
@@ -4920,6 +4973,9 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
         $ExpensesTable.$converterfxSource.toSql(fxSource.value),
       );
     }
+    if (fxProvisional.present) {
+      map['fx_provisional'] = Variable<bool>(fxProvisional.value);
+    }
     if (category.present) {
       map['category'] = Variable<String>(
         $ExpensesTable.$convertercategory.toSql(category.value),
@@ -4957,6 +5013,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
           ..write('fxRateToBase: $fxRateToBase, ')
           ..write('fxRateDate: $fxRateDate, ')
           ..write('fxSource: $fxSource, ')
+          ..write('fxProvisional: $fxProvisional, ')
           ..write('category: $category, ')
           ..write('date: $date, ')
           ..write('note: $note, ')
@@ -7485,6 +7542,7 @@ typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
   required double fxRateToBase,
   required DateTime fxRateDate,
   required FxSource fxSource,
+  Value<bool> fxProvisional,
   required ExpenseCategory category,
   required DateTime date,
   Value<String?> note,
@@ -7504,6 +7562,7 @@ typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
   Value<double> fxRateToBase,
   Value<DateTime> fxRateDate,
   Value<FxSource> fxSource,
+  Value<bool> fxProvisional,
   Value<ExpenseCategory> category,
   Value<DateTime> date,
   Value<String?> note,
@@ -7576,6 +7635,11 @@ class $$ExpensesTableFilterComposer
         column: $table.fxSource,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<bool> get fxProvisional => $composableBuilder(
+    column: $table.fxProvisional,
+    builder: (column) => ColumnFilters(column),
+  );
 
   ColumnWithTypeConverterFilters<ExpenseCategory, ExpenseCategory, String>
   get category => $composableBuilder(
@@ -7668,6 +7732,11 @@ class $$ExpensesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get fxProvisional => $composableBuilder(
+    column: $table.fxProvisional,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get category => $composableBuilder(
     column: $table.category,
     builder: (column) => ColumnOrderings(column),
@@ -7744,6 +7813,11 @@ class $$ExpensesTableAnnotationComposer
   GeneratedColumnWithTypeConverter<FxSource, String> get fxSource =>
       $composableBuilder(column: $table.fxSource, builder: (column) => column);
 
+  GeneratedColumn<bool> get fxProvisional => $composableBuilder(
+    column: $table.fxProvisional,
+    builder: (column) => column,
+  );
+
   GeneratedColumnWithTypeConverter<ExpenseCategory, String> get category =>
       $composableBuilder(column: $table.category, builder: (column) => column);
 
@@ -7801,6 +7875,7 @@ class $$ExpensesTableTableManager
                 Value<double> fxRateToBase = const Value.absent(),
                 Value<DateTime> fxRateDate = const Value.absent(),
                 Value<FxSource> fxSource = const Value.absent(),
+                Value<bool> fxProvisional = const Value.absent(),
                 Value<ExpenseCategory> category = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<String?> note = const Value.absent(),
@@ -7819,6 +7894,7 @@ class $$ExpensesTableTableManager
                 fxRateToBase: fxRateToBase,
                 fxRateDate: fxRateDate,
                 fxSource: fxSource,
+                fxProvisional: fxProvisional,
                 category: category,
                 date: date,
                 note: note,
@@ -7839,6 +7915,7 @@ class $$ExpensesTableTableManager
                 required double fxRateToBase,
                 required DateTime fxRateDate,
                 required FxSource fxSource,
+                Value<bool> fxProvisional = const Value.absent(),
                 required ExpenseCategory category,
                 required DateTime date,
                 Value<String?> note = const Value.absent(),
@@ -7857,6 +7934,7 @@ class $$ExpensesTableTableManager
                 fxRateToBase: fxRateToBase,
                 fxRateDate: fxRateDate,
                 fxSource: fxSource,
+                fxProvisional: fxProvisional,
                 category: category,
                 date: date,
                 note: note,
