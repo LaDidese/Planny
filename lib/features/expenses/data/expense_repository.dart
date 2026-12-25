@@ -109,7 +109,7 @@ class ExpenseRepository {
     )..where((e) => e.fxProvisional.equals(true) & e.deletedAt.isNull())).get();
   }
 
-  /// Mette il cambio BCE definitivo su una spesa provvisoria e toglie il
+  /// Mette il cambio definitivo (BCE o mercato) su una spesa provvisoria e toglie il
   /// segno. Gli altri campi restano come sono.
   ///
   /// Scrive solo se la spesa è ancora quella letta ([expectedUpdatedAt]),

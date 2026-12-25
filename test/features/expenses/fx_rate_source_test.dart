@@ -215,5 +215,31 @@ void main() {
         throwsA(isA<FxRateUnavailableException>()),
       );
     });
+
+    test(
+      'prima del 2 marzo 2024 (inizio dello storico) chiede quel giorno',
+      () async {
+        late Uri asked;
+        final source = CurrencyApiSource(
+          MockClient((request) async {
+            asked = request.url;
+            return http.Response(
+              '{"date":"2024-03-02","vnd":{"eur":0.000037}}',
+              200,
+            );
+          }),
+          now: () => today,
+        );
+
+        final rate = await source.fetch(
+          from: 'VND',
+          to: 'EUR',
+          date: DateTime.utc(2023, 8, 10),
+        );
+
+        expect(asked.toString(), contains('currency-api@2024-03-02/'));
+        expect(rate.rate, 0.000037);
+      },
+    );
   });
 }

@@ -17,6 +17,9 @@ class ProvisionalRateUpdater {
   final FxRateRepository _rates;
   final DateTime Function() _clock;
 
+  /// Coppie andate a vuoto dopo cui il giro si ferma (senza rete).
+  static const _maxMissing = 3;
+
   /// Il giro in corso: un secondo `run()` aspetta questo invece di partire.
   Future<int>? _running;
 
@@ -42,11 +45,13 @@ class ProvisionalRateUpdater {
       };
       // Nello stesso giro una coppia valuta/giorno si chiede una volta sola.
       final quotes = <String, FxQuote>{};
+      final missing = <String>{};
       var updated = 0;
       for (final expense in pending) {
         final base = baseOf[expense.tripId];
         if (base == null) continue;
         final key = '${expense.currency}>$base@${expense.date}';
+        if (missing.contains(key)) continue;
         var quote = quotes[key];
         if (quote == null) {
           final fetched = await _rates.quote(
@@ -54,8 +59,13 @@ class ProvisionalRateUpdater {
             to: base,
             date: expense.date,
           );
-          // Non è arrivato dal servizio: niente rete, inutile insistere.
-          if (fetched == null || !fetched.fresh) break;
+          if (fetched == null || !fetched.fresh) {
+            // Quella coppia non c'è (o non c'è rete): si passa alla
+            // prossima. Dopo tre a vuoto è quasi certo che manca la rete.
+            missing.add(key);
+            if (missing.length >= _maxMissing) break;
+            continue;
+          }
           quote = quotes[key] = fetched;
         }
         final written = await repo.applyFreshRate(

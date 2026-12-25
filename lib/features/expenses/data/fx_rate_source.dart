@@ -117,6 +117,9 @@ class CurrencyApiSource implements FxRateSource {
 
   /// Tempo massimo per ciascun indirizzo.
   final Duration timeout;
+
+  /// Primo giorno con i cambi nello storico del servizio.
+  static final historyStart = DateTime.utc(2024, 3, 2);
   final DateTime Function() _clock;
 
   @override
@@ -127,7 +130,10 @@ class CurrencyApiSource implements FxRateSource {
   }) async {
     // Il cambio di oggi può non essere ancora pubblicato: come con
     // Frankfurter, per oggi e il futuro si chiede l'ultimo.
-    final day = calendarDateUtc(date);
+    // Lo storico parte dal 2 marzo 2024: prima si usa quel giorno, il più
+    // vicino che c'è (altrimenti il servizio risponde sempre 404).
+    var day = calendarDateUtc(date);
+    if (day.isBefore(historyStart)) day = historyStart;
     final today = calendarDateUtc(_clock());
     final version = day.isBefore(today)
         ? FrankfurterSource._isoDay(day)

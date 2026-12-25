@@ -251,7 +251,7 @@ class _ManualRateDialogState extends State<_ManualRateDialog> {
   );
   bool _invalid = false;
 
-  /// "Aggiorna dalla BCE" in corso, e se l'ultimo tentativo è andato a vuoto.
+  /// "Aggiorna cambio" in corso, e se l'ultimo tentativo è andato a vuoto.
   bool _refreshing = false;
   bool _offline = false;
 

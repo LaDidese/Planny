@@ -33,6 +33,25 @@ class _FakeSource implements FxRateSource {
   }
 }
 
+/// Fonte che non ha il cambio di certi giorni (il resto come [_FakeSource]).
+class _SkippingSource extends _FakeSource {
+  _SkippingSource(this.missingDays);
+  final Set<String> missingDays;
+
+  @override
+  Future<FetchedRate> fetch({
+    required String from,
+    required String to,
+    required DateTime date,
+  }) {
+    if (missingDays.contains(date.toIso8601String().substring(0, 10))) {
+      calls.add('mancante');
+      throw const FxRateUnavailableException('404');
+    }
+    return super.fetch(from: from, to: to, date: date);
+  }
+}
+
 void main() {
   late AppDatabase db;
   late ExpenseRepository repo;
@@ -155,12 +174,30 @@ void main() {
     expect((await get(b)).baseAmountMinor, 744);
   });
 
-  test('dopo un errore di rete il giro si ferma', () async {
-    await add(date: DateTime(2030, 4, 2));
-    await add(date: DateTime(2030, 4, 3));
+  test('offline: dopo tre coppie andate a vuoto il giro si ferma', () async {
+    for (var day = 1; day <= 5; day++) {
+      await add(date: DateTime(2030, 4, day));
+    }
 
     expect(await updater().run(), 0);
-    expect(source.calls, hasLength(1));
+    expect(source.calls, hasLength(3));
+  });
+
+  test('una coppia senza cambio non blocca le altre', () async {
+    // Il servizio non ha il 2 aprile (per esempio, fuori dallo storico).
+    final missing = await add(date: DateTime(2030, 4, 2));
+    final ok = await add(date: DateTime(2030, 4, 3));
+    final skipping = _SkippingSource({'2030-04-02'})..rate = 0.0062;
+
+    final updated = await ProvisionalRateUpdater(
+      db,
+      FxRateRepository(db, skipping),
+      () => now,
+    ).run();
+
+    expect(updated, 1);
+    expect((await get(missing)).fxProvisional, isTrue);
+    expect((await get(ok)).fxProvisional, isFalse);
   });
 
   test('due giri insieme: una sola serie di richieste', () async {

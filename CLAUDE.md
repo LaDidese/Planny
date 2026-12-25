@@ -59,7 +59,7 @@ Obiettivo: pubblicarla sull'App Store. Prima iOS, poi Android con lo stesso codi
   fxSource (`identity` | `ecb` | `market` | `manual`), fxProvisional (cambio di riserva: si aggiorna da solo quando c'è rete), category (`food` | `transport` | `lodging` | `activities` | `shopping` | `other`),
   date, note?, receiptFileName? (relativo alla cartella `receipts/`), payerId? (vuoto finché non ci sono i gruppi)
   - importi interi in unità minori; il cambio è un `double` (un rapporto); convertito con `.round()`
-- `FxRate`: id, fromCurrency, toCurrency, rateDate, rate (cambi BCE salvati, uno per coppia e giorno: riserva offline)
+- `FxRate`: id, fromCurrency, toCurrency, rateDate, rate (cambi BCE e di mercato salvati, uno per coppia e giorno: riserva offline)
 - `ExpenseShare`: expenseId, memberId, shareMinor
 - `Document`: id, tripId, title, kind (`pdf` | `image`),
   fileName (relativo alla cartella `documents/` dell'app, es. `<id>.pdf`), itemId? (voce dell'itinerario collegata), checklistItemId? (voce della checklist collegata), expiresAt? (non usato per ora)

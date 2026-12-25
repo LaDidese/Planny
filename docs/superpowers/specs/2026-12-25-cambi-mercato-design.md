@@ -1,7 +1,7 @@
 # Cambi di mercato per le valute fuori dalla BCE
 
 ## Perché
-La BCE pubblica 30 valute: per le altre (dong, baht, peso…) oggi il cambio
+La BCE pubblica 30 valute: per le altre (dong, peso argentino, sol peruviano…) oggi il cambio
 si scrive solo a mano. Davide vuole prenderlo da internet anche per quelle.
 
 ## Cosa
@@ -36,3 +36,7 @@ si scrive solo a mano. Davide vuole prenderlo da internet anche per quelle.
 ## Lasciato a chi costruisce
 - Una valuta che Currency API non conosce si comporta come offline (cambio a
   mano).
+- Lo storico di Currency API parte dal 2 marzo 2024: per i giorni prima si
+  chiede quel giorno (il cambio più vicino che c'è).
+- L'aggiornamento automatico salta una coppia senza cambio e passa alla
+  prossima; dopo tre coppie a vuoto si ferma (manca la rete).
