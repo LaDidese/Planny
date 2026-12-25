@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:tplanner/app/app.dart';
 import 'package:tplanner/app/router.dart';
+import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/widgets/page_title.dart';
 import 'package:tplanner/features/itinerary/data/itinerary_items_table.dart';
@@ -33,6 +34,11 @@ void _window(WidgetTester tester, Size size) {
 const _ipad = Size(1024, 1366);
 const _phone = Size(375, 667);
 const _featured = ValueKey('featured-trip-card');
+
+/// La superficie visibile del messaggio in basso, senza i margini.
+final _snackBarSurface = find
+    .descendant(of: find.byType(SnackBar), matching: find.byType(Material))
+    .first;
 
 /// Crea un viaggio in arrivo e [past] viaggi passati.
 Future<AppDatabase> _withTrips(WidgetTester tester, {int past = 1}) async {
@@ -289,6 +295,44 @@ void main() {
         await _close(tester, db);
       });
     }
+
+    testWidgets('iPad: il messaggio in basso non copre la barra laterale', (
+      tester,
+    ) async {
+      _window(tester, _ipad);
+      final (db, id) = await _withTrip(tester);
+      await _pumpApp(tester, db, '/trips/$id/itinerary');
+
+      ScaffoldMessenger.of(tester.element(find.byType(DayCard).first))
+          .showSnackBar(const SnackBar(content: Text('Fatto')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      final bar = tester.getRect(_snackBarSurface);
+      final rail = tester.getRect(find.byType(NavigationRail));
+      expect(bar.width, lessThanOrEqualTo(AppLayout.maxSnackBarWidth));
+      expect(bar.left, greaterThanOrEqualTo(rail.right));
+
+      await _close(tester, db);
+    });
+
+    testWidgets('telefono: il messaggio in basso largo come prima', (
+      tester,
+    ) async {
+      _window(tester, _phone);
+      final (db, id) = await _withTrip(tester);
+      await _pumpApp(tester, db, '/trips/$id/itinerary');
+
+      ScaffoldMessenger.of(tester.element(find.byType(DayCard).first))
+          .showSnackBar(const SnackBar(content: Text('Fatto')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // Margini standard di Flutter (15 per lato).
+      expect(tester.getRect(_snackBarSurface).width, 375 - 30);
+
+      await _close(tester, db);
+    });
 
     testWidgets('telefono 375×667: Itinerario come prima', (tester) async {
       _window(tester, _phone);

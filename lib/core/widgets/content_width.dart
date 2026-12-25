@@ -12,6 +12,10 @@ abstract final class AppLayout {
   /// Larghezza massima del contenuto di una schermata, margini compresi.
   static const double maxContentWidth = 840;
 
+  /// Larghezza massima del messaggio in basso (SnackBar) su iPad: il
+  /// valore più grande di Material 3 per le finestre larghe.
+  static const double maxSnackBarWidth = 672;
+
   /// Vero su iPad e nelle finestre larghe almeno [mediumWidth].
   static bool isWide(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= mediumWidth;
