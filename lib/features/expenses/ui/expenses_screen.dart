@@ -106,15 +106,20 @@ class ExpensesScreen extends ConsumerWidget {
 
     // Uno Scaffold interno solo per il pulsante: la barra in alto con il
     // nome del viaggio è già nella cornice (TripShell).
-    return Scaffold(
-      // Su iPad dentro la colonna da 840, in basso a destra.
-      floatingActionButtonLocation: AppLayout.fabLocation,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('$_base/new'),
-        icon: const Icon(Icons.add),
-        label: Text(l10n.expensesNew),
+    // La chiave fa ripartire il controllo anche passando a un altro viaggio
+    // (il router conserva la scheda e riuserebbe lo stato).
+    return _UpdateRatesOnOpen(
+      key: ValueKey(tripId),
+      child: Scaffold(
+        // Su iPad dentro la colonna da 840, in basso a destra.
+        floatingActionButtonLocation: AppLayout.fabLocation,
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => context.push('$_base/new'),
+          icon: const Icon(Icons.add),
+          label: Text(l10n.expensesNew),
+        ),
+        body: body,
       ),
-      body: body,
     );
   }
 
@@ -184,4 +189,25 @@ class _EmptyExpenses extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Aprendo la scheda Spese si riprova ad aggiornare i cambi provvisori.
+class _UpdateRatesOnOpen extends ConsumerStatefulWidget {
+  const _UpdateRatesOnOpen({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_UpdateRatesOnOpen> createState() => _UpdateRatesOnOpenState();
+}
+
+class _UpdateRatesOnOpenState extends ConsumerState<_UpdateRatesOnOpen> {
+  @override
+  void initState() {
+    super.initState();
+    ref.read(provisionalRateUpdaterProvider).run();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

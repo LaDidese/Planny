@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/utils/clock.dart';
 import '../../documents/data/document_file_store.dart';
 import '../../trips/data/trip_providers.dart';
 import 'expense_repository.dart';
 import 'fx_rate_repository.dart';
 import 'fx_rate_source.dart';
+import 'provisional_rate_updater.dart';
 import 'receipt_files.dart';
 
 /// Il repository delle spese, sopra lo stesso database dei viaggi.
@@ -32,6 +34,16 @@ final fxRateRepositoryProvider = Provider<FxRateRepository>((ref) {
   return FxRateRepository(
     ref.watch(appDatabaseProvider),
     ref.watch(fxRateSourceProvider),
+  );
+});
+
+/// Aggiorna i cambi provvisori quando il servizio risponde: uno solo per
+/// tutta l'app, così due richiami insieme fanno un giro solo.
+final provisionalRateUpdaterProvider = Provider<ProvisionalRateUpdater>((ref) {
+  return ProvisionalRateUpdater(
+    ref.watch(appDatabaseProvider),
+    ref.watch(fxRateRepositoryProvider),
+    ref.watch(clockProvider),
   );
 });
 

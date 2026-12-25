@@ -11,12 +11,29 @@ import 'package:tplanner/core/money/money.dart';
 import 'package:tplanner/core/utils/clock.dart';
 import 'package:tplanner/features/expenses/data/expense_repository.dart';
 import 'package:tplanner/features/expenses/data/expenses_table.dart';
+import 'package:tplanner/features/expenses/data/fx_rate_source.dart';
 import 'package:tplanner/core/widgets/page_title.dart';
 import 'package:tplanner/features/expenses/ui/expense_form_screen.dart';
 import 'package:tplanner/features/expenses/ui/expense_summary_card.dart';
 import 'package:tplanner/features/expenses/ui/expense_tile.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/features/trips/data/trip_repository.dart';
+
+/// Fonte dei cambi finta: [rate] null = offline.
+class _FakeSource implements FxRateSource {
+  double? rate;
+
+  @override
+  Future<FetchedRate> fetch({
+    required String from,
+    required String to,
+    required DateTime date,
+  }) async {
+    final r = rate;
+    if (r == null) throw const FxRateUnavailableException('offline');
+    return FetchedRate(rate: r, rateDate: date);
+  }
+}
 
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 5; i++) {
@@ -69,7 +86,11 @@ void main() {
     });
   }
 
-  Future<void> open(WidgetTester tester, {Size? size}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    Size? size,
+    FxRateSource? source,
+  }) async {
     if (size != null) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -80,6 +101,7 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
           clockProvider.overrideWithValue(() => DateTime(2030, 4, 2, 9)),
+          if (source != null) fxRateSourceProvider.overrideWithValue(source),
         ],
         child: const TPlannerApp(),
       ),
@@ -153,6 +175,79 @@ void main() {
       expect(size.height, 12);
       expect(size.width, greaterThan(0));
     }
+    await close(tester);
+  });
+
+  Future<void> addProvisional(WidgetTester tester) async {
+    await tester.runAsync(
+      () => ExpenseRepository(db).createExpense(
+        tripId: tripId,
+        amountMinor: 1000,
+        currency: 'EUR',
+        baseAmountMinor: 1600,
+        fxRateToBase: 160,
+        fxRateDate: DateTime.utc(2030, 3, 28),
+        fxSource: FxSource.ecb,
+        fxProvisional: true,
+        category: ExpenseCategory.shopping,
+        date: DateTime(2030, 4, 2),
+        note: 'Libro',
+      ),
+    );
+  }
+
+  testWidgets('aprendo Spese il cambio provvisorio si aggiorna', (
+    tester,
+  ) async {
+    await prepare(tester, withExpenses: false);
+    await addProvisional(tester);
+    // All'avvio niente rete: l'app parte da un'altra scheda.
+    final source = _FakeSource();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          clockProvider.overrideWithValue(() => DateTime(2030, 4, 2, 9)),
+          fxRateSourceProvider.overrideWithValue(source),
+        ],
+        child: const TPlannerApp(),
+      ),
+    );
+    appRouter.go('/trips/$tripId/today');
+    await _settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+
+    // Torna la rete; si entra nella scheda Spese.
+    source.rate = 170;
+    appRouter.go('/trips/$tripId/expenses');
+    await _settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text(formatMoney(1700, 'JPY')), findsWidgets);
+    expect(find.text(formatMoney(1600, 'JPY')), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('tornando in primo piano il cambio provvisorio si aggiorna', (
+    tester,
+  ) async {
+    await prepare(tester, withExpenses: false);
+    await addProvisional(tester);
+    final source = _FakeSource();
+    await open(tester, source: source);
+    expect(find.text(formatMoney(1600, 'JPY')), findsWidgets);
+
+    // Torna la rete mentre l'app è in background.
+    source.rate = 170;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await _settle(tester);
+
+    expect(find.text(formatMoney(1700, 'JPY')), findsWidgets);
     await close(tester);
   });
 
