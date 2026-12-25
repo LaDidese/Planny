@@ -99,7 +99,7 @@ class TripShell extends ConsumerWidget {
       body: wide
           ? Row(
               children: [
-                _TripRail(
+                TripRail(
                   destinations: destinations,
                   selectedIndex: navigationShell.currentIndex,
                   onDestinationSelected: select,
@@ -122,8 +122,9 @@ class TripShell extends ConsumerWidget {
 /// Barra laterale M3 (iPad): le stesse schede della barra in basso, con
 /// etichette sempre visibili e l'indicatore `secondaryContainer` di M3 per
 /// quella attiva. Sfondo `surfaceContainer`, come la barra in basso.
-class _TripRail extends StatelessWidget {
-  const _TripRail({
+class TripRail extends StatelessWidget {
+  const TripRail({
+    super.key,
     required this.destinations,
     required this.selectedIndex,
     required this.onDestinationSelected,
@@ -136,12 +137,15 @@ class _TripRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     return ColoredBox(
       color: colors.surfaceContainer,
       // Su iPad in orizzontale la barra non finisce sotto l'angolo
-      // arrotondato dello schermo.
+      // arrotondato dello schermo. Si protegge solo dal suo lato (sinistro,
+      // o destro nelle lingue scritte da destra): l'altro è del contenuto.
       child: SafeArea(
-        right: false,
+        left: !rtl,
+        right: rtl,
         child: NavigationRail(
           backgroundColor: colors.surfaceContainer,
           labelType: NavigationRailLabelType.all,
