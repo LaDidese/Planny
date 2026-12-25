@@ -214,6 +214,7 @@ void main() {
 
     await repo.applyFreshRate(
       id,
+      expectedUpdatedAt: before.updatedAt,
       fxRateToBase: 0.0062,
       fxRateDate: DateTime.utc(2027, 4, 2),
       baseAmountMinor: 744,
@@ -227,4 +228,38 @@ void main() {
     expect(after.updatedAt.isAfter(before.updatedAt), isTrue);
     expect(after.amountMinor, before.amountMinor);
   });
+
+  test(
+    'applyFreshRate: se la spesa è cambiata nel frattempo non scrive',
+    () async {
+      final id = await add(date: DateTime(2027, 4, 2), provisional: true);
+      final read = (await repo.watchExpense(id).first)!;
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await repo.updateExpense(
+        id,
+        amountMinor: 2400,
+        currency: 'JPY',
+        baseAmountMinor: 1464,
+        fxRateToBase: 0.0061,
+        fxRateDate: DateTime.utc(2027, 4, 1),
+        fxSource: FxSource.ecb,
+        fxProvisional: true,
+        category: ExpenseCategory.food,
+        date: DateTime(2027, 4, 2),
+      );
+
+      final written = await repo.applyFreshRate(
+        id,
+        expectedUpdatedAt: read.updatedAt,
+        fxRateToBase: 0.0062,
+        fxRateDate: DateTime.utc(2027, 4, 2),
+        baseAmountMinor: 744,
+      );
+
+      expect(written, isFalse);
+      final e = (await repo.watchExpense(id).first)!;
+      expect(e.baseAmountMinor, 1464);
+      expect(e.fxProvisional, isTrue);
+    },
+  );
 }

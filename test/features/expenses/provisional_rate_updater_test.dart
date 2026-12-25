@@ -178,4 +178,36 @@ void main() {
     expect(await second, 1);
     expect(source.calls, hasLength(1));
   });
+
+  test(
+    'spesa modificata mentre si aspetta il cambio: non si sovrascrive',
+    () async {
+      final id = await add();
+      source.rate = 0.0062;
+      source.gate = Completer<void>();
+
+      final running = updater().run();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      // Intanto l'utente salva un altro importo con un cambio a mano.
+      await repo.updateExpense(
+        id,
+        amountMinor: 2400,
+        currency: 'JPY',
+        baseAmountMinor: 17,
+        fxRateToBase: 0.007,
+        fxRateDate: DateTime.utc(2030, 4, 3),
+        fxSource: FxSource.manual,
+        category: ExpenseCategory.food,
+        date: DateTime(2030, 4, 3),
+      );
+      source.gate!.complete();
+
+      expect(await running, 0);
+      final e = await get(id);
+      expect(e.amountMinor, 2400);
+      expect(e.baseAmountMinor, 17);
+      expect(e.fxRateToBase, 0.007);
+      expect(e.fxSource, FxSource.manual);
+    },
+  );
 }

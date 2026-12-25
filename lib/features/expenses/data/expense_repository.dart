@@ -111,21 +111,36 @@ class ExpenseRepository {
 
   /// Mette il cambio BCE definitivo su una spesa provvisoria e toglie il
   /// segno. Gli altri campi restano come sono.
-  Future<void> applyFreshRate(
+  ///
+  /// Scrive solo se la spesa è ancora quella letta ([expectedUpdatedAt]),
+  /// ancora provvisoria e non cancellata: se l'utente l'ha cambiata mentre si
+  /// aspettava il cambio, vince la sua versione. Restituisce true se ha
+  /// scritto.
+  Future<bool> applyFreshRate(
     String id, {
+    required DateTime expectedUpdatedAt,
     required double fxRateToBase,
     required DateTime fxRateDate,
     required int baseAmountMinor,
   }) async {
-    await (_db.update(_db.expenses)..where((e) => e.id.equals(id))).write(
-      ExpensesCompanion(
-        fxRateToBase: Value(fxRateToBase),
-        fxRateDate: Value(calendarDateUtc(fxRateDate)),
-        baseAmountMinor: Value(baseAmountMinor),
-        fxProvisional: const Value(false),
-        updatedAt: Value(nowUtc()),
-      ),
-    );
+    final rows =
+        await (_db.update(_db.expenses)..where(
+              (e) =>
+                  e.id.equals(id) &
+                  e.updatedAt.equals(expectedUpdatedAt) &
+                  e.fxProvisional.equals(true) &
+                  e.deletedAt.isNull(),
+            ))
+            .write(
+              ExpensesCompanion(
+                fxRateToBase: Value(fxRateToBase),
+                fxRateDate: Value(calendarDateUtc(fxRateDate)),
+                baseAmountMinor: Value(baseAmountMinor),
+                fxProvisional: const Value(false),
+                updatedAt: Value(nowUtc()),
+              ),
+            );
+    return rows > 0;
   }
 
   /// Cancellazione morbida: la riga resta, segnata come cancellata.

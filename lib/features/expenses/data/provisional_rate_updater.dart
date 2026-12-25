@@ -58,8 +58,10 @@ class ProvisionalRateUpdater {
           if (fetched == null || !fetched.fresh) break;
           quote = quotes[key] = fetched;
         }
-        await repo.applyFreshRate(
+        final written = await repo.applyFreshRate(
           expense.id,
+          // Cambiata nel frattempo dall'utente: si lascia la sua versione.
+          expectedUpdatedAt: expense.updatedAt,
           fxRateToBase: quote.rate,
           fxRateDate: quote.rateDate,
           baseAmountMinor: convertMinor(
@@ -69,7 +71,7 @@ class ProvisionalRateUpdater {
             rate: quote.rate,
           ),
         );
-        updated++;
+        if (written) updated++;
       }
       return updated;
     } catch (_) {
