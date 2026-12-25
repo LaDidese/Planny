@@ -343,6 +343,20 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     final rate = needsRate ? quote!.rate : 1.0;
     final source = needsRate ? quote!.source : FxSource.identity;
     final rateDate = needsRate ? quote!.rateDate : _date!;
+    final bool provisional;
+    if (!needsRate || quote!.source == FxSource.manual) {
+      provisional = false;
+    } else if (_tag == FxRateTag.kept) {
+      // Cambio salvato con la spesa e non richiesto di nuovo: resta com'era.
+      provisional = _original?.fxProvisional ?? false;
+    } else {
+      provisional = isProvisionalRate(
+        source: quote.source,
+        fresh: quote.fresh,
+        date: _date!,
+        today: ref.read(clockProvider)(),
+      );
+    }
     final baseAmount = convertMinor(
       amountMinor: amount,
       from: currency,
@@ -361,6 +375,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
           fxRateToBase: rate,
           fxRateDate: rateDate,
           fxSource: source,
+          fxProvisional: provisional,
           category: _category!,
           date: _date!,
           note: _noteController.text,
@@ -375,6 +390,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
           fxRateToBase: rate,
           fxRateDate: rateDate,
           fxSource: source,
+          fxProvisional: provisional,
           category: _category!,
           date: _date!,
           note: _noteController.text,

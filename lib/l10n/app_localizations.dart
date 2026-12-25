@@ -1525,6 +1525,12 @@ abstract class AppLocalizations {
   /// **'Inverti'**
   String get expenseRateSwap;
 
+  /// No description provided for @expenseRateProvisional.
+  ///
+  /// In it, this message translates to:
+  /// **'Cambio provvisorio'**
+  String get expenseRateProvisional;
+
   /// No description provided for @expenseRatePreview.
   ///
   /// In it, this message translates to:

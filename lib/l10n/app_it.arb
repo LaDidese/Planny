@@ -389,6 +389,7 @@
   "expenseRateInvalid": "Scrivi un numero maggiore di zero",
   "expenseRateUse": "Usa",
   "expenseRateSwap": "Inverti",
+  "expenseRateProvisional": "Cambio provvisorio",
   "expenseRatePreview": "{amount} ≈ {converted}",
   "@expenseRatePreview": { "placeholders": { "amount": { "type": "String" }, "converted": { "type": "String" } } },
   "expenseDelete": "Elimina spesa",

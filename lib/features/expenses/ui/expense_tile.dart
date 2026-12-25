@@ -43,6 +43,15 @@ class ExpenseTile extends StatelessWidget {
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
+      // Cambio di riserva: si aggiorna da solo quando c'è rete.
+      subtitle: expense.fxProvisional
+          ? Text(
+              AppLocalizations.of(context).expenseRateProvisional,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            )
+          : null,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

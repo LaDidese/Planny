@@ -91,6 +91,7 @@ void main() {
     String currency = 'EUR',
     double rate = 160,
     FxSource fxSource = FxSource.manual,
+    bool provisional = false,
     bool withReceipt = false,
   }) async {
     String? receipt;
@@ -107,6 +108,7 @@ void main() {
         fxRateToBase: rate,
         fxRateDate: DateTime.utc(2030, 4, 2),
         fxSource: fxSource,
+        fxProvisional: provisional,
         category: ExpenseCategory.transport,
         date: DateTime(2030, 4, 2),
         receiptFileName: receipt,
@@ -229,6 +231,7 @@ void main() {
     expect(e.baseAmountMinor, 2030);
     expect(e.fxRateToBase, 162.4);
     expect(e.fxSource, FxSource.ecb);
+    expect(e.fxProvisional, isFalse, reason: 'appena scaricato');
     await close(tester);
   });
 
@@ -260,6 +263,7 @@ void main() {
     expect(e.fxRateToBase, 161);
     expect(e.baseAmountMinor, 1610);
     expect(e.fxSource, FxSource.ecb);
+    expect(e.fxProvisional, isTrue, reason: 'ultimo salvato');
     await close(tester);
   });
 
@@ -303,6 +307,7 @@ void main() {
     expect(e.fxSource, FxSource.manual);
     expect(e.fxRateToBase, 160);
     expect(e.baseAmountMinor, 2000);
+    expect(e.fxProvisional, isFalse, reason: 'a mano');
     await close(tester);
   });
 
@@ -476,6 +481,54 @@ void main() {
     expect(e.fxRateToBase, 160);
     expect(e.baseAmountMinor, 3200);
     expect(source.calls, 0);
+    await close(tester);
+  });
+
+  testWidgets('modifica di una provvisoria cambiando l’importo: resta tale', (
+    tester,
+  ) async {
+    await prepare(tester);
+    final id = await addExpense(
+      tester,
+      fxSource: FxSource.ecb,
+      rate: 161,
+      provisional: true,
+    );
+    await open(tester, expenseId: id);
+
+    await tester.enterText(amountField(), '20');
+    await tapSave(tester);
+
+    final e = (await saved(tester)).single;
+    expect(e.fxRateToBase, 161);
+    expect(e.fxProvisional, isTrue);
+    expect(source.calls, 0);
+    await close(tester);
+  });
+
+  testWidgets('modifica di una provvisoria con il cambio a mano: definitiva', (
+    tester,
+  ) async {
+    await prepare(tester);
+    final id = await addExpense(
+      tester,
+      fxSource: FxSource.ecb,
+      rate: 161,
+      provisional: true,
+    );
+    await open(tester, expenseId: id);
+
+    await tester.tap(find.text('Correggi'));
+    await tester.pumpAndSettle();
+    await tester.enterText(rateField(), '165');
+    await tester.tap(find.text('Usa'));
+    await tester.pumpAndSettle();
+    await tapSave(tester);
+
+    final e = (await saved(tester)).single;
+    expect(e.fxSource, FxSource.manual);
+    expect(e.fxRateToBase, 165);
+    expect(e.fxProvisional, isFalse);
     await close(tester);
   });
 

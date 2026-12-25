@@ -56,7 +56,7 @@ Obiettivo: pubblicarla sull'App Store. Prima iOS, poi Android con lo stesso codi
 - `ChecklistCategory`: id, tripId, name, kind (`preparation` | `during`), position, sortMode (`due` | `manual`)
   - due per viaggio, fisse ("Preparazione viaggio" e "Durante il viaggio"); `name` contiene il valore di `kind`
 - `Expense`: id, tripId, amountMinor, currency, baseAmountMinor, fxRateToBase, fxRateDate,
-  fxSource (`identity` | `ecb` | `manual`), category (`food` | `transport` | `lodging` | `activities` | `shopping` | `other`),
+  fxSource (`identity` | `ecb` | `manual`), fxProvisional (cambio di riserva: si aggiorna da solo quando c'è rete), category (`food` | `transport` | `lodging` | `activities` | `shopping` | `other`),
   date, note?, receiptFileName? (relativo alla cartella `receipts/`), payerId? (vuoto finché non ci sono i gruppi)
   - importi interi in unità minori; il cambio è un `double` (un rapporto); convertito con `.round()`
 - `FxRate`: id, fromCurrency, toCurrency, rateDate, rate (cambi BCE salvati, uno per coppia e giorno: riserva offline)

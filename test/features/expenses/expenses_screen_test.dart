@@ -225,6 +225,7 @@ void main() {
 
     expect(find.text(formatMoney(1700, 'JPY')), findsWidgets);
     expect(find.text(formatMoney(1600, 'JPY')), findsNothing);
+    expect(find.text('Cambio provvisorio'), findsNothing);
     await close(tester);
   });
 
@@ -236,6 +237,7 @@ void main() {
     final source = _FakeSource();
     await open(tester, source: source);
     expect(find.text(formatMoney(1600, 'JPY')), findsWidgets);
+    expect(find.text('Cambio provvisorio'), findsOneWidget);
 
     // Torna la rete mentre l'app è in background.
     source.rate = 170;
@@ -248,6 +250,7 @@ void main() {
     await _settle(tester);
 
     expect(find.text(formatMoney(1700, 'JPY')), findsWidgets);
+    expect(find.text('Cambio provvisorio'), findsNothing);
     await close(tester);
   });
 

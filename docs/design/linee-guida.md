@@ -362,6 +362,11 @@ basso con i documenti (icona del tipo, titolo, "PDF"/"Immagine") per scegliere.
   il pulsante a icona dello scontrino (`receipt_long`, tooltip "Scontrino"),
   l'importo nella valuta del viaggio in `titleMedium` e, se la valuta è
   diversa, l'importo pagato sotto in `bodySmall` `onSurfaceVariant`.
+- **Cambio provvisorio** (salvato senza rete con l'ultimo cambio, o per un
+  giorno futuro): sottotitolo "Cambio provvisorio" in `bodySmall`
+  `onSurfaceVariant`. Sparisce da solo quando l'app riesce a scaricare il
+  cambio BCE di quel giorno (all'avvio, tornando in primo piano, aprendo la
+  scheda Spese). I cambi scritti a mano non sono mai provvisori.
 - FAB **esteso** "Nuova spesa" sempre visibile, anche a elenco vuoto
   (`AppLayout.fabLocation`); stato vuoto "Nessuna spesa" con una frase di aiuto.
 
