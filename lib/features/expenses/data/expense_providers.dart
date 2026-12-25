@@ -29,11 +29,13 @@ final expenseProvider = StreamProvider.family<Expense?, String>((ref, id) {
   return ref.watch(expenseRepositoryProvider).watchExpense(id);
 });
 
-/// Il repository dei cambi: servizio Frankfurter più cambi salvati.
+/// Il repository dei cambi: Frankfurter (BCE), Currency API (mercato) e
+/// cambi salvati.
 final fxRateRepositoryProvider = Provider<FxRateRepository>((ref) {
   return FxRateRepository(
     ref.watch(appDatabaseProvider),
     ref.watch(fxRateSourceProvider),
+    market: ref.watch(marketRateSourceProvider),
   );
 });
 

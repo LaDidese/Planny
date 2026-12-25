@@ -103,4 +103,117 @@ void main() {
       throwsA(isA<FxRateUnavailableException>()),
     );
   });
+
+  group('CurrencyApiSource', () {
+    const body =
+        '{"date":"2026-12-20","vnd":{"eur":0.000036,"jpy":0.0062,"zero":0}}';
+
+    test('giorno passato: chiede quel giorno, codici minuscoli', () async {
+      late Uri asked;
+      late Map<String, String> headers;
+      final source = CurrencyApiSource(
+        MockClient((request) async {
+          asked = request.url;
+          headers = request.headers;
+          return http.Response(body, 200);
+        }),
+        now: () => today,
+      );
+
+      final rate = await source.fetch(
+        from: 'VND',
+        to: 'EUR',
+        date: DateTime.utc(2026, 12, 20),
+      );
+
+      expect(rate.rate, 0.000036);
+      expect(rate.rateDate, DateTime.utc(2026, 12, 20));
+      expect(
+        asked.toString(),
+        'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2026-12-20'
+        '/v1/currencies/vnd.json',
+      );
+      expect(headers['User-Agent'], appUserAgent);
+    });
+
+    test('oggi e i giorni futuri chiedono "latest"', () async {
+      final urls = <String>[];
+      final source = CurrencyApiSource(
+        MockClient((request) async {
+          urls.add(request.url.toString());
+          return http.Response(body, 200);
+        }),
+        now: () => today,
+      );
+
+      await source.fetch(
+        from: 'VND',
+        to: 'EUR',
+        date: DateTime.utc(2026, 12, 25),
+      );
+      await source.fetch(
+        from: 'VND',
+        to: 'EUR',
+        date: DateTime.utc(2027, 1, 3),
+      );
+
+      expect(urls, everyElement(contains('currency-api@latest/')));
+    });
+
+    test('primo indirizzo giù: usa quello di riserva', () async {
+      final hosts = <String>[];
+      final source = CurrencyApiSource(
+        MockClient((request) async {
+          hosts.add(request.url.host);
+          if (request.url.host == 'cdn.jsdelivr.net') {
+            return http.Response('errore', 503);
+          }
+          return http.Response(body, 200);
+        }),
+        now: () => today,
+      );
+
+      final rate = await source.fetch(
+        from: 'VND',
+        to: 'JPY',
+        date: DateTime.utc(2026, 12, 20),
+      );
+
+      expect(rate.rate, 0.0062);
+      expect(hosts, ['cdn.jsdelivr.net', '2026-12-20.currency-api.pages.dev']);
+    });
+
+    test('tutti e due giù, o valuta assente o zero: non disponibile', () async {
+      final down = CurrencyApiSource(
+        MockClient((_) async => http.Response('errore', 500)),
+        now: () => today,
+      );
+      final ok = CurrencyApiSource(
+        MockClient((_) async => http.Response(body, 200)),
+        now: () => today,
+      );
+      final day = DateTime.utc(2026, 12, 20);
+
+      for (final call in [
+        () => down.fetch(from: 'VND', to: 'EUR', date: day),
+        () => ok.fetch(from: 'VND', to: 'THB', date: day),
+        () => ok.fetch(from: 'VND', to: 'ZERO', date: day),
+      ]) {
+        await expectLater(call(), throwsA(isA<FxRateUnavailableException>()));
+      }
+    });
+
+    test('tempo scaduto su tutti e due: non disponibile', () async {
+      final source = CurrencyApiSource(
+        MockClient((_) => Completer<http.Response>().future),
+        timeout: const Duration(milliseconds: 10),
+        now: () => today,
+      );
+
+      await expectLater(
+        source.fetch(from: 'VND', to: 'EUR', date: DateTime.utc(2026, 12, 20)),
+        throwsA(isA<FxRateUnavailableException>()),
+      );
+    });
+  });
 }

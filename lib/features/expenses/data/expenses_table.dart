@@ -11,7 +11,7 @@ enum ExpenseCategory { food, transport, lodging, activities, shopping, other }
 /// - `identity`: la spesa è già nella valuta del viaggio (cambio 1);
 /// - `ecb`: cambio della Banca Centrale Europea, scaricato o salvato;
 /// - `manual`: cambio scritto a mano.
-enum FxSource { identity, ecb, manual }
+enum FxSource { identity, ecb, manual, market }
 
 /// Spesa di un viaggio.
 ///

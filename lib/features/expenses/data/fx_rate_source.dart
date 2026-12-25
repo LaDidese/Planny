@@ -102,8 +102,99 @@ class FrankfurterSource implements FxRateSource {
       '${day.day.toString().padLeft(2, '0')}';
 }
 
+/// Cambi di mercato di Currency API (github.com/fawazahmed0/exchange-api,
+/// licenza CC0): più di 200 valute, per le coppie che la BCE non pubblica.
+/// Nella richiesta vanno solo il codice della valuta di partenza e la data.
+/// Ha due indirizzi: se il primo non risponde si prova il secondo.
+class CurrencyApiSource implements FxRateSource {
+  CurrencyApiSource(
+    this._client, {
+    this.timeout = const Duration(seconds: 5),
+    DateTime Function() now = DateTime.now,
+  }) : _clock = now;
+
+  final http.Client _client;
+
+  /// Tempo massimo per ciascun indirizzo.
+  final Duration timeout;
+  final DateTime Function() _clock;
+
+  @override
+  Future<FetchedRate> fetch({
+    required String from,
+    required String to,
+    required DateTime date,
+  }) async {
+    // Il cambio di oggi può non essere ancora pubblicato: come con
+    // Frankfurter, per oggi e il futuro si chiede l'ultimo.
+    final day = calendarDateUtc(date);
+    final today = calendarDateUtc(_clock());
+    final version = day.isBefore(today)
+        ? FrankfurterSource._isoDay(day)
+        : 'latest';
+    final code = from.toLowerCase();
+    final urls = [
+      Uri.parse(
+        'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@$version'
+        '/v1/currencies/$code.json',
+      ),
+      Uri.parse(
+        'https://$version.currency-api.pages.dev/v1/currencies/$code.json',
+      ),
+    ];
+    Object? lastError;
+    for (final url in urls) {
+      try {
+        return await _fetchFrom(url, from: code, to: to.toLowerCase());
+      } on FxRateUnavailableException catch (e) {
+        lastError = e;
+      }
+    }
+    throw FxRateUnavailableException('$lastError');
+  }
+
+  Future<FetchedRate> _fetchFrom(
+    Uri url, {
+    required String from,
+    required String to,
+  }) async {
+    try {
+      final response = await _client
+          .get(url, headers: {'User-Agent': appUserAgent})
+          .timeout(timeout);
+      if (response.statusCode != 200) {
+        throw FxRateUnavailableException('HTTP ${response.statusCode}');
+      }
+      final json =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      final rate = (json[from] as Map<String, dynamic>)[to];
+      if (rate is! num || rate <= 0) {
+        throw FxRateUnavailableException('nessun cambio per $to');
+      }
+      final published = DateTime.parse(json['date'] as String);
+      return FetchedRate(
+        rate: rate.toDouble(),
+        rateDate: calendarDateUtc(published),
+      );
+    } on FxRateUnavailableException {
+      rethrow;
+    } catch (e) {
+      // ClientException, tempo scaduto, JSON o tipi inattesi.
+      throw FxRateUnavailableException('$e');
+    }
+  }
+}
+
+/// Fonte dei cambi BCE.
 final fxRateSourceProvider = Provider<FxRateSource>((ref) {
   final client = http.Client();
   ref.onDispose(client.close);
   return FrankfurterSource(client);
+});
+
+/// Fonte dei cambi di mercato, per le valute che la BCE non pubblica.
+final marketRateSourceProvider = Provider<FxRateSource>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return CurrencyApiSource(client);
 });

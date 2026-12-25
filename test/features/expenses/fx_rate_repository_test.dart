@@ -192,4 +192,80 @@ void main() {
       }
     });
   });
+
+  group('cambi di mercato', () {
+    test('coppia BCE: solo la fonte BCE', () async {
+      final ecb = _FakeSource(
+        FetchedRate(rate: 0.0061, rateDate: DateTime.utc(2030, 4, 1)),
+      );
+      final market = _FakeSource(
+        FetchedRate(rate: 0.9, rateDate: DateTime.utc(2030, 4, 1)),
+      );
+      final q = await FxRateRepository(
+        db,
+        ecb,
+        market: market,
+      ).quote(from: 'JPY', to: 'EUR', date: DateTime(2030, 4, 1));
+      expect(q!.source, FxSource.ecb);
+      expect(q.rate, 0.0061);
+      expect(market.calls, 0);
+    });
+
+    test('valuta fuori dalla BCE: fonte di mercato, salvata', () async {
+      final ecb = _FakeSource();
+      final market = _FakeSource(
+        FetchedRate(rate: 0.000036, rateDate: DateTime.utc(2030, 4, 1)),
+      );
+      final q = await FxRateRepository(
+        db,
+        ecb,
+        market: market,
+      ).quote(from: 'VND', to: 'EUR', date: DateTime(2030, 4, 1));
+      expect(q!.source, FxSource.market);
+      expect(q.fresh, isTrue);
+      expect(q.rate, 0.000036);
+      expect(ecb.calls, 0);
+
+      // Poi offline: l'ultimo salvato, sempre di mercato.
+      final offline = await FxRateRepository(
+        db,
+        ecb,
+        market: _FakeSource(),
+      ).quote(from: 'VND', to: 'EUR', date: DateTime(2030, 4, 3));
+      expect(offline!.source, FxSource.market);
+      expect(offline.fresh, isFalse);
+      expect(offline.rate, 0.000036);
+    });
+
+    test('senza fonte di mercato: nessuna richiesta, cambio a mano', () async {
+      final ecb = _FakeSource();
+      final q = await FxRateRepository(
+        db,
+        ecb,
+      ).quote(from: 'VND', to: 'EUR', date: DateTime(2030, 4, 1));
+      expect(q, isNull);
+      expect(ecb.calls, 0);
+    });
+
+    test('isProvisionalRate: il mercato vale come la BCE', () {
+      expect(
+        isProvisionalRate(
+          source: FxSource.market,
+          fresh: false,
+          date: DateTime(2030, 4, 1),
+          today: DateTime(2030, 4, 2),
+        ),
+        isTrue,
+      );
+      expect(
+        isProvisionalRate(
+          source: FxSource.market,
+          fresh: true,
+          date: DateTime(2030, 4, 1),
+          today: DateTime(2030, 4, 2),
+        ),
+        isFalse,
+      );
+    });
+  });
 }
