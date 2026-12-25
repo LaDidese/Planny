@@ -73,6 +73,8 @@ class ExpenseSummaryCard extends StatelessWidget {
                   child: SizedBox(
                     height: 12,
                     child: Row(
+                      // Senza stretch i segmenti, vuoti, sarebbero alti 0.
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (final (i, c) in order.indexed) ...[
                           if (i > 0) const SizedBox(width: 2),

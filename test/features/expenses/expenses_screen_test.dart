@@ -137,6 +137,25 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('i segmenti della barra sono alti 12 e si vedono', (
+    tester,
+  ) async {
+    await prepare(tester);
+    await open(tester);
+
+    final segments = find.descendant(
+      of: find.byType(ExpenseSummaryCard),
+      matching: find.byType(ColoredBox),
+    );
+    expect(segments, findsNWidgets(2));
+    for (final element in segments.evaluate()) {
+      final size = tester.getSize(find.byWidget(element.widget));
+      expect(size.height, 12);
+      expect(size.width, greaterThan(0));
+    }
+    await close(tester);
+  });
+
   testWidgets('nessuna spesa: messaggio', (tester) async {
     await prepare(tester, withExpenses: false);
     await open(tester);
