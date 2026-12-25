@@ -18,11 +18,20 @@ class ReceiptViewerScreen extends ConsumerStatefulWidget {
   const ReceiptViewerScreen({
     super.key,
     required this.tripId,
-    required this.expenseId,
-  });
+    required String this.expenseId,
+  }) : fileName = null;
+
+  /// Uno scontrino non ancora salvato in una spesa (dal modulo): si mostra
+  /// direttamente il file [fileName] della cartella `receipts/`.
+  const ReceiptViewerScreen.file({
+    super.key,
+    required this.tripId,
+    required String this.fileName,
+  }) : expenseId = null;
 
   final String tripId;
-  final String expenseId;
+  final String? expenseId;
+  final String? fileName;
 
   @override
   ConsumerState<ReceiptViewerScreen> createState() =>
@@ -49,10 +58,14 @@ class _ReceiptViewerScreenState extends ConsumerState<ReceiptViewerScreen> {
       onHide: _brightness.reset,
       onShow: _brightness.setMax,
     );
-    ref.listenManual(expenseProvider(widget.expenseId), (_, next) {
-      final fileName = next.value?.receiptFileName;
-      if (fileName != null) _check(fileName);
-    }, fireImmediately: true);
+    if (widget.fileName case final fileName?) {
+      _check(fileName);
+    } else {
+      ref.listenManual(expenseProvider(widget.expenseId!), (_, next) {
+        final fileName = next.value?.receiptFileName;
+        if (fileName != null) _check(fileName);
+      }, fireImmediately: true);
+    }
   }
 
   @override
@@ -104,12 +117,15 @@ class _ReceiptViewerScreenState extends ConsumerState<ReceiptViewerScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final async = ref.watch(expenseProvider(widget.expenseId));
-    final Expense? expense = async.value;
-    final fileName = expense?.receiptFileName;
+    final expenseId = widget.expenseId;
+    final AsyncValue<Expense?>? async = expenseId == null
+        ? null
+        : ref.watch(expenseProvider(expenseId));
+    final fileName = widget.fileName ?? async?.value?.receiptFileName;
+    final loaded = async == null || async.hasValue;
 
     final Widget body;
-    if (!async.hasValue ||
+    if (!loaded ||
         (fileName != null && (_checkedName != fileName || _exists == null))) {
       body = const Center(child: CircularProgressIndicator());
     } else if (fileName == null || _exists != true || _unreadable) {

@@ -1,0 +1,250 @@
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/theme.dart';
+import '../../../core/money/money.dart';
+import '../../../l10n/app_localizations.dart';
+import '../data/expenses_table.dart';
+import '../data/fx_rate_repository.dart';
+
+/// Da dove viene il cambio mostrato nella riga.
+enum FxRateTag {
+  /// Appena arrivato dal servizio: "aggiornato".
+  fresh,
+
+  /// Salvato prima, usato senza rete: "ultimo salvato".
+  saved,
+
+  /// Salvato con la spesa che si sta modificando: nessuna scritta.
+  kept,
+}
+
+/// Scrive un cambio con al massimo 6 cifre significative, all'italiana
+/// (`162,4`, `0,0061`).
+String formatRate(double rate) {
+  final rounded = double.parse(rate.toStringAsPrecision(6));
+  return NumberFormat('#,##0.##########', 'it_IT').format(rounded);
+}
+
+/// La riga del cambio nel modulo di una spesa in un'altra valuta: importo
+/// convertito, cambio usato e da dove viene, e il pulsante per scriverlo a
+/// mano.
+class FxRateRow extends StatelessWidget {
+  const FxRateRow({
+    super.key,
+    required this.currency,
+    required this.baseCurrency,
+    required this.loading,
+    required this.quote,
+    required this.tag,
+    required this.converted,
+    required this.showError,
+    required this.onEditRate,
+  });
+
+  final String currency;
+  final String baseCurrency;
+
+  /// Si sta aspettando il cambio.
+  final bool loading;
+
+  /// Il cambio scelto (null: non c'è, va scritto a mano).
+  final FxQuote? quote;
+  final FxRateTag tag;
+
+  /// L'importo già convertito e scritto (`≈ 2.030 ¥`), o null.
+  final String? converted;
+
+  /// "Salva" è stato toccato senza un cambio: lo si dice in rosso.
+  final bool showError;
+  final VoidCallback onEditRate;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final quote = this.quote;
+
+    final List<Widget> lines;
+    final Widget? action;
+    if (loading) {
+      lines = [
+        Row(
+          children: [
+            const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 12),
+            Text(l10n.expenseRateLoading, style: theme.textTheme.bodyMedium),
+          ],
+        ),
+      ];
+      action = null;
+    } else if (quote == null) {
+      lines = [
+        Text(l10n.expenseRateMissing, style: theme.textTheme.bodyMedium),
+        if (showError)
+          Text(
+            l10n.expenseRateRequired,
+            style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
+          ),
+      ];
+      action = TextButton(
+        onPressed: onEditRate,
+        child: Text(l10n.expenseRateWrite),
+      );
+    } else {
+      final rateText = l10n.expenseRateLine(
+        currency,
+        formatRate(quote.rate),
+        baseCurrency,
+      );
+      final String detail;
+      if (quote.source == FxSource.manual) {
+        detail = '$rateText · ${l10n.expenseRateManual}';
+      } else {
+        final date = MaterialLocalizations.of(context).formatShortMonthDay(
+          DateTime(
+            quote.rateDate.year,
+            quote.rateDate.month,
+            quote.rateDate.day,
+          ),
+        );
+        final origin = switch (tag) {
+          FxRateTag.fresh => ' · ${l10n.expenseRateFresh}',
+          FxRateTag.saved => ' · ${l10n.expenseRateSaved}',
+          FxRateTag.kept => '',
+        };
+        detail = '$rateText · ${l10n.expenseRateEcb(date)}$origin';
+      }
+      lines = [
+        if (converted case final converted?)
+          Text(
+            l10n.expenseConverted(converted),
+            style: theme.textTheme.titleMedium,
+          ),
+        Text(
+          detail,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
+        ),
+      ];
+      action = TextButton(
+        onPressed: onEditRate,
+        child: Text(l10n.expenseRateFix),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppShapes.medium),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: lines,
+            ),
+          ),
+          ?action,
+        ],
+      ),
+    );
+  }
+}
+
+/// Dialogo per scrivere il cambio a mano: "1 EUR in JPY". Restituisce il
+/// cambio, o null se si annulla.
+Future<double?> showManualRateDialog(
+  BuildContext context, {
+  required String currency,
+  required String baseCurrency,
+  double? initial,
+}) {
+  return showDialog<double>(
+    context: context,
+    builder: (context) => _ManualRateDialog(
+      currency: currency,
+      baseCurrency: baseCurrency,
+      initial: initial,
+    ),
+  );
+}
+
+class _ManualRateDialog extends StatefulWidget {
+  const _ManualRateDialog({
+    required this.currency,
+    required this.baseCurrency,
+    required this.initial,
+  });
+
+  final String currency;
+  final String baseCurrency;
+  final double? initial;
+
+  @override
+  State<_ManualRateDialog> createState() => _ManualRateDialogState();
+}
+
+class _ManualRateDialogState extends State<_ManualRateDialog> {
+  // Senza punto delle migliaia: "28.000" si rileggerebbe come 28.
+  late final _controller = TextEditingController(
+    text: widget.initial == null
+        ? ''
+        : NumberFormat(
+            '0.##########',
+            'it_IT',
+          ).format(double.parse(widget.initial!.toStringAsPrecision(6))),
+  );
+  bool _invalid = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _use() {
+    final rate = parseRate(_controller.text);
+    if (rate == null) {
+      setState(() => _invalid = true);
+      return;
+    }
+    Navigator.of(context).pop(rate);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.expenseRateDialogTitle),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: l10n.expenseRateDialogLabel(
+            widget.currency,
+            widget.baseCurrency,
+          ),
+          errorText: _invalid ? l10n.expenseRateInvalid : null,
+        ),
+        onSubmitted: (_) => _use(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.formCancel),
+        ),
+        TextButton(onPressed: _use, child: Text(l10n.expenseRateUse)),
+      ],
+    );
+  }
+}

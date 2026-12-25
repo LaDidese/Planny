@@ -765,4 +765,114 @@ class AppLocalizationsIt extends AppLocalizations {
   String expensePercent(String category, int percent) {
     return '$category $percent%';
   }
+
+  @override
+  String get expenseAmount => 'Importo';
+
+  @override
+  String get expenseAmountInvalid => 'Scrivi un importo valido';
+
+  @override
+  String expenseCurrency(String code) {
+    return 'Valuta $code';
+  }
+
+  @override
+  String get expenseCategory => 'Categoria';
+
+  @override
+  String get expenseCategoryRequired => 'Scegli una categoria';
+
+  @override
+  String get expenseDate => 'Data';
+
+  @override
+  String get expenseNote => 'Nota';
+
+  @override
+  String get expenseReceiptAttach => 'Allega scontrino';
+
+  @override
+  String get expenseReceiptOpen => 'Apri';
+
+  @override
+  String get expenseReceiptReplace => 'Sostituisci';
+
+  @override
+  String get expenseReceiptRemove => 'Togli';
+
+  @override
+  String expenseConverted(String amount) {
+    return '≈ $amount';
+  }
+
+  @override
+  String get expenseRateLoading => 'Cerco il cambio…';
+
+  @override
+  String expenseRateLine(String from, String rate, String to) {
+    return '1 $from = $rate $to';
+  }
+
+  @override
+  String expenseRateEcb(String date) {
+    return 'BCE $date';
+  }
+
+  @override
+  String get expenseRateFresh => 'aggiornato';
+
+  @override
+  String get expenseRateSaved => 'ultimo salvato';
+
+  @override
+  String get expenseRateManual => 'manuale';
+
+  @override
+  String get expenseRateFix => 'Correggi';
+
+  @override
+  String get expenseRateMissing =>
+      'Nessun cambio disponibile offline: scrivilo tu';
+
+  @override
+  String get expenseRateWrite => 'Scrivi cambio';
+
+  @override
+  String get expenseRateRequired => 'Serve un cambio';
+
+  @override
+  String get expenseRateDialogTitle => 'Cambio';
+
+  @override
+  String expenseRateDialogLabel(String from, String to) {
+    return '1 $from in $to';
+  }
+
+  @override
+  String get expenseRateInvalid => 'Scrivi un numero maggiore di zero';
+
+  @override
+  String get expenseRateUse => 'Usa';
+
+  @override
+  String get expenseDelete => 'Elimina spesa';
+
+  @override
+  String get expenseDeleteConfirm => 'Eliminare questa spesa?';
+
+  @override
+  String get expenseNotFound => 'Questa spesa non esiste più';
+
+  @override
+  String get currencyPickerSearch => 'Cerca per nome o codice';
+
+  @override
+  String get currencyPickerSuggested => 'Suggerite';
+
+  @override
+  String get currencyPickerAll => 'Tutte le valute';
+
+  @override
+  String get currencyPickerManual => 'cambio manuale';
 }

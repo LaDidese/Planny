@@ -1,0 +1,463 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:tplanner/core/database/app_database.dart';
+import 'package:tplanner/core/utils/clock.dart';
+import 'package:tplanner/features/documents/data/document_file_store.dart';
+import 'package:tplanner/features/documents/data/document_source_picker.dart';
+import 'package:tplanner/features/expenses/data/expense_providers.dart';
+import 'package:tplanner/features/expenses/data/expense_repository.dart';
+import 'package:tplanner/features/expenses/data/expenses_table.dart';
+import 'package:tplanner/features/expenses/data/fx_rate_source.dart';
+import 'package:tplanner/features/expenses/data/receipt_files.dart';
+import 'package:tplanner/features/expenses/ui/expense_form_screen.dart';
+import 'package:tplanner/features/trips/data/trip_providers.dart';
+import 'package:tplanner/features/trips/data/trip_repository.dart';
+
+import '../../helpers/localized_app.dart';
+import '../documents/documents_test_helpers.dart';
+
+final _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+);
+
+/// Fonte dei cambi finta: risponde con [rate] (null = offline) e conta.
+class _FakeSource implements FxRateSource {
+  double? rate;
+  int calls = 0;
+
+  @override
+  Future<FetchedRate> fetch({
+    required String from,
+    required String to,
+    required DateTime date,
+  }) async {
+    calls++;
+    final r = rate;
+    if (r == null) throw const FxRateUnavailableException('offline');
+    return FetchedRate(rate: r, rateDate: DateTime.utc(2030, 4, 1));
+  }
+}
+
+void main() {
+  late AppDatabase db;
+  late Directory tmp;
+  late Directory base;
+  late DocumentFileStore store;
+  late _FakeSource source;
+  late FakeDocumentSourcePicker picker;
+  late String tripId;
+
+  setUp(() {
+    tmp = Directory.systemTemp.createTempSync('tplanner_expense_form_');
+    base = Directory('${tmp.path}/app')..createSync();
+    store = DocumentFileStore(() async => base, folder: 'receipts');
+    source = _FakeSource();
+    picker = FakeDocumentSourcePicker();
+  });
+
+  tearDown(() => tmp.deleteSync(recursive: true));
+
+  Directory receiptsDir() => Directory('${base.path}/receipts');
+
+  List<String> receiptFiles() => receiptsDir().existsSync()
+      ? [for (final f in receiptsDir().listSync()) f.path.split('/').last]
+      : [];
+
+  Future<void> prepare(WidgetTester tester) async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    db = AppDatabase(NativeDatabase.memory());
+    tripId = (await tester.runAsync(
+      () => TripRepository(db).createTrip(
+        title: 'Giappone 2030',
+        destination: 'Tokyo',
+        startDate: DateTime(2030, 4, 1),
+        endDate: DateTime(2030, 4, 14),
+        timeZone: 'Asia/Tokyo',
+        baseCurrency: 'JPY',
+      ),
+    ))!;
+  }
+
+  Future<String> addExpense(
+    WidgetTester tester, {
+    String currency = 'EUR',
+    double rate = 160,
+    FxSource fxSource = FxSource.manual,
+    bool withReceipt = false,
+  }) async {
+    String? receipt;
+    if (withReceipt) {
+      final path = writeSource(tmp, 'vecchio.png', _png);
+      receipt = await tester.runAsync(() => ReceiptFiles(store).import(path));
+    }
+    return (await tester.runAsync(
+      () => ExpenseRepository(db).createExpense(
+        tripId: tripId,
+        amountMinor: 1250,
+        currency: currency,
+        baseAmountMinor: 2000,
+        fxRateToBase: rate,
+        fxRateDate: DateTime.utc(2030, 4, 2),
+        fxSource: fxSource,
+        category: ExpenseCategory.transport,
+        date: DateTime(2030, 4, 2),
+        receiptFileName: receipt,
+      ),
+    ))!;
+  }
+
+  Future<void> open(WidgetTester tester, {String? expenseId}) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          clockProvider.overrideWithValue(() => DateTime(2030, 4, 2, 9)),
+          fxRateSourceProvider.overrideWithValue(source),
+          receiptFileStoreProvider.overrideWithValue(store),
+          documentSourcePickerProvider.overrideWithValue(picker),
+        ],
+        child: localizedApp(const Scaffold(body: Text('Pagina sotto'))),
+      ),
+    );
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                ExpenseFormScreen(tripId: tripId, expenseId: expenseId),
+          ),
+        );
+    await settleIo(tester);
+  }
+
+  Future<List<Expense>> saved(WidgetTester tester) async =>
+      (await tester.runAsync(() => db.select(db.expenses).get()))!;
+
+  Finder amountField() => find.byKey(const ValueKey('expense-amount'));
+
+  Future<void> tapSave(WidgetTester tester) async {
+    await tester.tap(
+      find.descendant(of: find.byType(AppBar), matching: find.text('Salva')),
+    );
+    await settleIo(tester);
+  }
+
+  Future<void> chooseCategory(WidgetTester tester, String label) async {
+    await tester.tap(find.widgetWithText(ChoiceChip, label));
+    await tester.pump();
+  }
+
+  Future<void> chooseCurrency(WidgetTester tester, String code) async {
+    await tester.tap(find.byKey(const ValueKey('expense-currency')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(TextField),
+      ),
+      code,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.ancestor(of: find.text(code), matching: find.byType(ListTile)).last,
+    );
+    await settleIo(tester);
+  }
+
+  Future<void> close(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await settleIo(tester);
+    await tester.runAsync(db.close);
+  }
+
+  testWidgets('nella valuta del viaggio: cambio 1, identity', (tester) async {
+    await prepare(tester);
+    await open(tester);
+
+    expect(find.text('Nuova spesa'), findsOneWidget);
+    await tester.enterText(amountField(), '1200');
+    await chooseCategory(tester, 'Cibo');
+    await tapSave(tester);
+
+    final e = (await saved(tester)).single;
+    expect(e.amountMinor, 1200);
+    expect(e.currency, 'JPY');
+    expect(e.baseAmountMinor, 1200);
+    expect(e.fxSource, FxSource.identity);
+    expect(e.category, ExpenseCategory.food);
+    // Viaggio in corso: la data proposta è oggi.
+    expect(e.date, DateTime.utc(2030, 4, 2));
+    expect(source.calls, 0);
+    expect(find.text('Pagina sotto'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('in euro con il servizio: "aggiornato", base convertita', (
+    tester,
+  ) async {
+    await prepare(tester);
+    source.rate = 162.4;
+    await open(tester);
+
+    await chooseCurrency(tester, 'EUR');
+    expect(find.textContaining('aggiornato'), findsOneWidget);
+    await tester.enterText(amountField(), '12,50');
+    await tester.pump();
+    expect(find.textContaining('2.030'), findsOneWidget);
+    await chooseCategory(tester, 'Trasporti');
+    await tapSave(tester);
+
+    final e = (await saved(tester)).single;
+    expect(e.currency, 'EUR');
+    expect(e.amountMinor, 1250);
+    expect(e.baseAmountMinor, 2030);
+    expect(e.fxRateToBase, 162.4);
+    expect(e.fxSource, FxSource.ecb);
+    await close(tester);
+  });
+
+  testWidgets('offline con un cambio salvato: "ultimo salvato"', (
+    tester,
+  ) async {
+    await prepare(tester);
+    await tester.runAsync(
+      () => db
+          .into(db.fxRates)
+          .insert(
+            FxRatesCompanion.insert(
+              fromCurrency: 'EUR',
+              toCurrency: 'JPY',
+              rateDate: DateTime.utc(2030, 3, 30),
+              rate: 161,
+            ),
+          ),
+    );
+    await open(tester);
+
+    await chooseCurrency(tester, 'EUR');
+    expect(find.textContaining('ultimo salvato'), findsOneWidget);
+    await tester.enterText(amountField(), '10');
+    await chooseCategory(tester, 'Cibo');
+    await tapSave(tester);
+
+    final e = (await saved(tester)).single;
+    expect(e.fxRateToBase, 161);
+    expect(e.baseAmountMinor, 1610);
+    expect(e.fxSource, FxSource.ecb);
+    await close(tester);
+  });
+
+  testWidgets('offline senza cambi: "Serve un cambio", poi cambio a mano', (
+    tester,
+  ) async {
+    await prepare(tester);
+    await open(tester);
+
+    await chooseCurrency(tester, 'EUR');
+    expect(
+      find.text('Nessun cambio disponibile offline: scrivilo tu'),
+      findsOneWidget,
+    );
+    await tester.enterText(amountField(), '12,50');
+    await chooseCategory(tester, 'Cibo');
+    await tapSave(tester);
+    expect(find.text('Serve un cambio'), findsOneWidget);
+    expect(await saved(tester), isEmpty);
+
+    await tester.tap(find.text('Scrivi cambio'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '160',
+    );
+    await tester.tap(find.text('Usa'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('manuale'), findsOneWidget);
+    await tapSave(tester);
+
+    final e = (await saved(tester)).single;
+    expect(e.fxSource, FxSource.manual);
+    expect(e.fxRateToBase, 160);
+    expect(e.baseAmountMinor, 2000);
+    await close(tester);
+  });
+
+  testWidgets('senza categoria: "Scegli una categoria", niente salvato', (
+    tester,
+  ) async {
+    await prepare(tester);
+    await open(tester);
+
+    await tester.enterText(amountField(), '1200');
+    await tapSave(tester);
+
+    expect(find.text('Scegli una categoria'), findsOneWidget);
+    expect(await saved(tester), isEmpty);
+    await close(tester);
+  });
+
+  testWidgets('importo non valido: errore sotto il campo', (tester) async {
+    await prepare(tester);
+    await open(tester);
+
+    await tester.enterText(amountField(), '12,5');
+    await chooseCategory(tester, 'Cibo');
+    await tapSave(tester);
+
+    expect(find.text('Scrivi un importo valido'), findsOneWidget);
+    expect(await saved(tester), isEmpty);
+    await close(tester);
+  });
+
+  testWidgets('modifica con cambio manuale: cambia solo l’importo', (
+    tester,
+  ) async {
+    await prepare(tester);
+    final id = await addExpense(tester);
+    source.rate = 170;
+    await open(tester, expenseId: id);
+
+    expect(find.text('Modifica spesa'), findsOneWidget);
+    expect(find.textContaining('manuale'), findsOneWidget);
+    await tester.enterText(amountField(), '20');
+    await tapSave(tester);
+
+    final e = (await saved(tester)).single;
+    expect(e.amountMinor, 2000);
+    expect(e.fxSource, FxSource.manual);
+    expect(e.fxRateToBase, 160);
+    expect(e.baseAmountMinor, 3200);
+    expect(source.calls, 0);
+    await close(tester);
+  });
+
+  testWidgets('modifica: cambiando valuta il cambio si richiede', (
+    tester,
+  ) async {
+    await prepare(tester);
+    final id = await addExpense(tester);
+    source.rate = 150;
+    await open(tester, expenseId: id);
+
+    await chooseCurrency(tester, 'USD');
+    expect(source.calls, 1);
+    await tapSave(tester);
+
+    final e = (await saved(tester)).single;
+    expect(e.currency, 'USD');
+    expect(e.fxSource, FxSource.ecb);
+    expect(e.fxRateToBase, 150);
+    await close(tester);
+  });
+
+  testWidgets('modifica: Elimina chiede conferma e toglie la spesa', (
+    tester,
+  ) async {
+    await prepare(tester);
+    final id = await addExpense(tester);
+    await open(tester, expenseId: id);
+
+    await tester.ensureVisible(find.text('Elimina spesa'));
+    await tester.tap(find.text('Elimina spesa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Elimina'));
+    await settleIo(tester);
+
+    expect((await saved(tester)).single.deletedAt, isNotNull);
+    expect(find.text('Pagina sotto'), findsOneWidget);
+    await close(tester);
+  });
+
+  group('scontrino', () {
+    Future<void> attach(WidgetTester tester, String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Da File'));
+      await settleIo(tester);
+    }
+
+    testWidgets('aggiunto e salvato: nome nella spesa, file presente', (
+      tester,
+    ) async {
+      await prepare(tester);
+      picker.file = writeSource(tmp, 'scontrino.png', _png);
+      await open(tester);
+
+      await tester.enterText(amountField(), '1200');
+      await chooseCategory(tester, 'Cibo');
+      await attach(tester, 'Allega scontrino');
+      await tapSave(tester);
+
+      final e = (await saved(tester)).single;
+      expect(e.receiptFileName, isNotNull);
+      expect(receiptFiles(), [e.receiptFileName]);
+      await close(tester);
+    });
+
+    testWidgets('sostituito e chiuso con la X: resta il vecchio', (
+      tester,
+    ) async {
+      await prepare(tester);
+      final id = await addExpense(tester, withReceipt: true);
+      final old = (await saved(tester)).single.receiptFileName!;
+      picker.file = writeSource(tmp, 'nuovo.png', _png);
+      await open(tester, expenseId: id);
+
+      await attach(tester, 'Sostituisci');
+      expect(receiptFiles(), hasLength(2));
+      await tester.tap(find.byTooltip('Chiudi'));
+      await settleIo(tester);
+
+      expect(receiptFiles(), [old]);
+      expect((await saved(tester)).single.receiptFileName, old);
+      await close(tester);
+    });
+
+    testWidgets('sostituito e salvato: il vecchio non c’è più', (tester) async {
+      await prepare(tester);
+      final id = await addExpense(tester, withReceipt: true);
+      final old = (await saved(tester)).single.receiptFileName!;
+      picker.file = writeSource(tmp, 'nuovo.png', _png);
+      await open(tester, expenseId: id);
+
+      await attach(tester, 'Sostituisci');
+      await tapSave(tester);
+
+      final now = (await saved(tester)).single.receiptFileName!;
+      expect(now, isNot(old));
+      expect(receiptFiles(), [now]);
+      await close(tester);
+    });
+
+    testWidgets('tolto e salvato: niente scontrino, file cancellato', (
+      tester,
+    ) async {
+      await prepare(tester);
+      final id = await addExpense(tester, withReceipt: true);
+      await open(tester, expenseId: id);
+
+      await tester.ensureVisible(find.text('Togli'));
+      await tester.tap(find.text('Togli'));
+      await tester.pump();
+      await tapSave(tester);
+
+      expect((await saved(tester)).single.receiptFileName, isNull);
+      expect(receiptFiles(), isEmpty);
+      await close(tester);
+    });
+  });
+}
