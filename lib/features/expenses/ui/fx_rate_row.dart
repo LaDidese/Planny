@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/money/amount_input_formatter.dart';
 import '../../../core/money/money.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/expenses_table.dart';
@@ -96,11 +97,15 @@ class FxRateRow extends StatelessWidget {
         child: Text(l10n.expenseRateWrite),
       );
     } else {
-      final rateText = l10n.expenseRateLine(
-        currency,
-        formatRate(quote.rate),
-        baseCurrency,
-      );
+      // Nel verso in cui il numero è almeno 1: "1 EUR = 27.000 VND" e non
+      // "1 VND = 0,000037 EUR".
+      final rateText = quote.rate >= 1
+          ? l10n.expenseRateLine(currency, formatRate(quote.rate), baseCurrency)
+          : l10n.expenseRateLine(
+              baseCurrency,
+              formatRate(1 / quote.rate),
+              currency,
+            );
       final String detail;
       if (quote.source == FxSource.manual) {
         detail = '$rateText · ${l10n.expenseRateManual}';
@@ -160,13 +165,18 @@ class FxRateRow extends StatelessWidget {
   }
 }
 
-/// Dialogo per scrivere il cambio a mano: "1 EUR in JPY". Restituisce il
-/// cambio, o null se si annulla.
+/// Dialogo per scrivere il cambio a mano. Si scrive nel verso che si
+/// preferisce ("1 EUR in VND" oppure "1 VND in EUR", con "Inverti"); parte dal
+/// verso in cui [initial] è almeno 1, o da "1 [baseCurrency] in [currency]"
+/// se non c'è un cambio. Con [amountMinor] mostra in diretta l'importo
+/// convertito. Restituisce il cambio come lo salva la spesa (quante unità di
+/// [baseCurrency] vale una unità di [currency]), o null se si annulla.
 Future<double?> showManualRateDialog(
   BuildContext context, {
   required String currency,
   required String baseCurrency,
   double? initial,
+  int? amountMinor,
 }) {
   return showDialog<double>(
     context: context,
@@ -174,6 +184,7 @@ Future<double?> showManualRateDialog(
       currency: currency,
       baseCurrency: baseCurrency,
       initial: initial,
+      amountMinor: amountMinor,
     ),
   );
 }
@@ -183,25 +194,32 @@ class _ManualRateDialog extends StatefulWidget {
     required this.currency,
     required this.baseCurrency,
     required this.initial,
+    required this.amountMinor,
   });
 
   final String currency;
   final String baseCurrency;
   final double? initial;
+  final int? amountMinor;
 
   @override
   State<_ManualRateDialog> createState() => _ManualRateDialogState();
 }
 
 class _ManualRateDialogState extends State<_ManualRateDialog> {
+  /// true: si scrive "1 [baseCurrency] = … [currency]".
+  late bool _baseFirst = widget.initial == null || widget.initial! < 1;
+
   // Senza punto delle migliaia: "28.000" si rileggerebbe come 28.
   late final _controller = TextEditingController(
     text: widget.initial == null
         ? ''
-        : NumberFormat(
-            '0.##########',
-            'it_IT',
-          ).format(double.parse(widget.initial!.toStringAsPrecision(6))),
+        : NumberFormat('0.##########', 'it_IT').format(
+            double.parse(
+              (_baseFirst ? 1 / widget.initial! : widget.initial!)
+                  .toStringAsPrecision(6),
+            ),
+          ),
   );
   bool _invalid = false;
 
@@ -211,8 +229,15 @@ class _ManualRateDialogState extends State<_ManualRateDialog> {
     super.dispose();
   }
 
+  /// Il cambio come lo salva la spesa, dal numero scritto; null se non valido.
+  double? get _rate {
+    final value = parseRate(_controller.text);
+    if (value == null) return null;
+    return _baseFirst ? 1 / value : value;
+  }
+
   void _use() {
-    final rate = parseRate(_controller.text);
+    final rate = _rate;
     if (rate == null) {
       setState(() => _invalid = true);
       return;
@@ -223,18 +248,42 @@ class _ManualRateDialogState extends State<_ManualRateDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final (from, to) = _baseFirst
+        ? (widget.baseCurrency, widget.currency)
+        : (widget.currency, widget.baseCurrency);
+    final rate = _rate;
+    final amount = widget.amountMinor;
+    final preview = rate == null || amount == null
+        ? null
+        : l10n.expenseRatePreview(
+            formatMoney(amount, widget.currency),
+            formatMoney(
+              convertMinor(
+                amountMinor: amount,
+                from: widget.currency,
+                to: widget.baseCurrency,
+                rate: rate,
+              ),
+              widget.baseCurrency,
+            ),
+          );
     return AlertDialog(
       title: Text(l10n.expenseRateDialogTitle),
       content: TextField(
         controller: _controller,
         autofocus: true,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: const [AmountInputFormatter(decimals: 10)],
+        onChanged: (_) => setState(() => _invalid = false),
         decoration: InputDecoration(
-          labelText: l10n.expenseRateDialogLabel(
-            widget.currency,
-            widget.baseCurrency,
-          ),
+          labelText: l10n.expenseRateDialogLabel(from, to),
+          helperText: preview,
           errorText: _invalid ? l10n.expenseRateInvalid : null,
+          suffixIcon: IconButton(
+            tooltip: l10n.expenseRateSwap,
+            icon: const Icon(Icons.swap_horiz),
+            onPressed: () => setState(() => _baseFirst = !_baseFirst),
+          ),
         ),
         onSubmitted: (_) => _use(),
       ),

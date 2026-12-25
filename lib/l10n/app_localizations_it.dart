@@ -856,6 +856,14 @@ class AppLocalizationsIt extends AppLocalizations {
   String get expenseRateUse => 'Usa';
 
   @override
+  String get expenseRateSwap => 'Inverti';
+
+  @override
+  String expenseRatePreview(String amount, String converted) {
+    return '$amount ≈ $converted';
+  }
+
+  @override
   String get expenseDelete => 'Elimina spesa';
 
   @override

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tplanner/core/database/app_database.dart';
+import 'package:tplanner/core/money/money.dart';
 import 'package:tplanner/core/utils/clock.dart';
 import 'package:tplanner/features/documents/data/document_file_store.dart';
 import 'package:tplanner/features/documents/data/document_source_picker.dart';
@@ -145,6 +146,11 @@ void main() {
 
   Finder amountField() => find.byKey(const ValueKey('expense-amount'));
 
+  Finder rateField() => find.descendant(
+    of: find.byType(AlertDialog),
+    matching: find.byType(TextField),
+  );
+
   Future<void> tapSave(WidgetTester tester) async {
     await tester.tap(
       find.descendant(of: find.byType(AppBar), matching: find.text('Salva')),
@@ -276,12 +282,17 @@ void main() {
 
     await tester.tap(find.text('Scrivi cambio'));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(TextField),
-      ),
-      '160',
+    // Senza un cambio noto si parte da "1 JPY in EUR": si inverte.
+    expect(find.text('1 JPY in EUR'), findsOneWidget);
+    await tester.tap(find.byTooltip('Inverti'));
+    await tester.pump();
+    expect(find.text('1 EUR in JPY'), findsOneWidget);
+    await tester.enterText(rateField(), '160');
+    await tester.pump();
+    // Anteprima in diretta: un errore di verso si vede subito.
+    expect(
+      find.text('${formatMoney(1250, 'EUR')} ≈ ${formatMoney(2000, 'JPY')}'),
+      findsOneWidget,
     );
     await tester.tap(find.text('Usa'));
     await tester.pumpAndSettle();
@@ -292,6 +303,75 @@ void main() {
     expect(e.fxSource, FxSource.manual);
     expect(e.fxRateToBase, 160);
     expect(e.baseAmountMinor, 2000);
+    await close(tester);
+  });
+
+  testWidgets('cambio a mano nell’altro verso: 1 JPY = 0,00625 EUR', (
+    tester,
+  ) async {
+    await prepare(tester);
+    await open(tester);
+
+    await chooseCurrency(tester, 'EUR');
+    await tester.enterText(amountField(), '12,50');
+    await chooseCategory(tester, 'Cibo');
+    await tester.tap(find.text('Scrivi cambio'));
+    await tester.pumpAndSettle();
+    await tester.enterText(rateField(), '0.00625');
+    await tester.pump();
+    expect(find.text('0,00625'), findsOneWidget, reason: 'punto → virgola');
+    await tester.tap(find.text('Usa'));
+    await tester.pumpAndSettle();
+    await tapSave(tester);
+
+    final e = (await saved(tester)).single;
+    expect(e.fxRateToBase, closeTo(160, 1e-9));
+    expect(e.baseAmountMinor, 2000);
+    await close(tester);
+  });
+
+  testWidgets('offline: il dialogo propone l’ultimo cambio scritto a mano', (
+    tester,
+  ) async {
+    await prepare(tester);
+    await addExpense(tester, currency: 'EUR', rate: 160);
+    await open(tester);
+
+    // La valuta proposta è quella dell'ultima spesa: EUR, offline.
+    await tester.tap(find.text('Scrivi cambio'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 EUR in JPY'), findsOneWidget);
+    expect(tester.widget<TextField>(rateField()).controller!.text, '160');
+    await close(tester);
+  });
+
+  testWidgets('Correggi: il cambio noto si mostra nel verso sopra 1', (
+    tester,
+  ) async {
+    await prepare(tester);
+    source.rate = 0.00625;
+    await open(tester);
+
+    await chooseCurrency(tester, 'EUR');
+    // 1 EUR = 0,00625 JPY sarebbe illeggibile: si mostra 1 JPY = 160 EUR.
+    expect(find.textContaining('1 JPY = 160 EUR'), findsOneWidget);
+    await tester.tap(find.text('Correggi'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 JPY in EUR'), findsOneWidget);
+    expect(tester.widget<TextField>(rateField()).controller!.text, '160');
+    await close(tester);
+  });
+
+  testWidgets('nel dialogo del cambio le lettere non entrano', (tester) async {
+    await prepare(tester);
+    await open(tester);
+
+    await chooseCurrency(tester, 'EUR');
+    await tester.tap(find.text('Scrivi cambio'));
+    await tester.pumpAndSettle();
+    await tester.enterText(rateField(), '1a6b0');
+    await tester.pump();
+    expect(find.text('160'), findsOneWidget);
     await close(tester);
   });
 
@@ -334,6 +414,13 @@ void main() {
       const TextInputType.numberWithOptions(decimal: true),
     );
 
+    // Yen, senza decimali: il punto è delle migliaia e sparisce.
+    await tester.enterText(amountField(), '1abc.2x00');
+    await tester.pump();
+    expect(find.text('1200'), findsOneWidget);
+
+    // Euro: il punto diventa la virgola dei decimali.
+    await chooseCurrency(tester, 'EUR');
     await tester.enterText(amountField(), '12abc.5x0');
     await tester.pump();
     expect(find.text('12,50'), findsOneWidget);

@@ -24,15 +24,17 @@ void main() {
     int amountMinor = 1200,
     required DateTime date,
     String? note,
+    double rate = 0.0061,
+    FxSource fxSource = FxSource.ecb,
   }) {
     return repo.createExpense(
       tripId: tripId,
       amountMinor: amountMinor,
       currency: currency,
       baseAmountMinor: 732,
-      fxRateToBase: 0.0061,
+      fxRateToBase: rate,
       fxRateDate: DateTime.utc(2027, 4, 1),
-      fxSource: FxSource.ecb,
+      fxSource: fxSource,
       category: ExpenseCategory.food,
       date: date,
       note: note,
@@ -140,4 +142,44 @@ void main() {
 
     expect((await repo.usedCurrencies('viaggio'))..sort(), ['EUR', 'JPY']);
   });
+
+  test(
+    'lastManualRate: ultimo cambio a mano per la valuta nel viaggio',
+    () async {
+      expect(await repo.lastManualRate('viaggio', 'VND'), isNull);
+      await add(
+        currency: 'VND',
+        date: DateTime(2027, 4, 1),
+        rate: 0.00004,
+        fxSource: FxSource.manual,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final last = await add(
+        currency: 'VND',
+        date: DateTime(2027, 4, 1),
+        rate: 0.00005,
+        fxSource: FxSource.manual,
+      );
+      // Un cambio BCE, un'altra valuta o un altro viaggio non contano.
+      await add(currency: 'VND', date: DateTime(2027, 4, 2));
+      await add(
+        currency: 'THB',
+        date: DateTime(2027, 4, 2),
+        rate: 0.03,
+        fxSource: FxSource.manual,
+      );
+      await add(
+        tripId: 'altro',
+        currency: 'VND',
+        date: DateTime(2027, 4, 2),
+        rate: 0.00009,
+        fxSource: FxSource.manual,
+      );
+
+      expect(await repo.lastManualRate('viaggio', 'VND'), 0.00005);
+
+      await repo.deleteExpense(last);
+      expect(await repo.lastManualRate('viaggio', 'VND'), 0.00004);
+    },
+  );
 }

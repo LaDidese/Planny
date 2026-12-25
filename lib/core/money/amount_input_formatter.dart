@@ -2,11 +2,17 @@ import 'package:flutter/services.dart';
 
 /// Lascia scrivere in un campo importo solo cifre e una virgola decimale.
 ///
-/// Lettere, spazi e simboli vengono scartati, anche se incollati. Il punto
-/// diventa virgola (la tastiera di iOS in inglese mostra il punto); una
-/// seconda virgola viene ignorata. Il cursore resta dove l'utente scriveva.
+/// Lettere, spazi e simboli vengono scartati, anche se incollati. Con
+/// [decimals] > 0 il punto diventa virgola (la tastiera di iOS in inglese
+/// mostra il punto); per le valute senza decimali (yen) il punto è quello
+/// delle migliaia e sparisce: `1.200` diventa `1200`. Una modifica che
+/// porterebbe a due virgole viene ignorata. Il cursore resta dove l'utente
+/// scriveva.
 class AmountInputFormatter extends TextInputFormatter {
-  const AmountInputFormatter();
+  const AmountInputFormatter({required this.decimals});
+
+  /// Decimali della valuta del campo.
+  final int decimals;
 
   @override
   TextEditingValue formatEditUpdate(
@@ -18,24 +24,26 @@ class AmountInputFormatter extends TextInputFormatter {
         ? newValue.selection.extentOffset
         : source.length;
     final out = StringBuffer();
-    var hasComma = false;
+    var commas = 0;
     var newCursor = 0;
     for (var i = 0; i < source.length; i++) {
       final char = source[i];
+      final code = char.codeUnitAt(0);
       String? kept;
-      if (char.codeUnitAt(0) >= 0x30 && char.codeUnitAt(0) <= 0x39) {
+      if (code >= 0x30 && code <= 0x39) {
         kept = char;
-      } else if ((char == ',' || char == '.') && !hasComma) {
+      } else if (char == ',' || (char == '.' && decimals > 0)) {
         kept = ',';
-        hasComma = true;
+        commas++;
       }
       if (kept == null) continue;
       out.write(kept);
       if (i < cursor) newCursor++;
     }
-    final text = out.toString();
+    // Due virgole: la modifica non ha senso, resta il testo di prima.
+    if (commas > 1) return oldValue;
     return TextEditingValue(
-      text: text,
+      text: out.toString(),
       selection: TextSelection.collapsed(offset: newCursor),
     );
   }

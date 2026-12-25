@@ -266,11 +266,16 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   }
 
   Future<void> _writeRate() async {
+    final currency = _currency!;
+    final initial =
+        _quote?.rate ?? await _repo.lastManualRate(widget.tripId, currency);
+    if (!mounted) return;
     final rate = await showManualRateDialog(
       context,
-      currency: _currency!,
+      currency: currency,
       baseCurrency: _baseCurrency,
-      initial: _quote?.rate,
+      initial: initial,
+      amountMinor: parseAmount(_amountController.text, currency),
     );
     if (rate == null || !mounted) return;
     // Una richiesta ancora in corso non deve sovrascrivere il cambio a mano.
@@ -480,7 +485,11 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      inputFormatters: const [AmountInputFormatter()],
+                      inputFormatters: [
+                        AmountInputFormatter(
+                          decimals: currencyDecimals(currency),
+                        ),
+                      ],
                       decoration: InputDecoration(
                         labelText: l10n.expenseAmount,
                       ),

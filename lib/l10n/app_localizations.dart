@@ -1519,6 +1519,18 @@ abstract class AppLocalizations {
   /// **'Usa'**
   String get expenseRateUse;
 
+  /// No description provided for @expenseRateSwap.
+  ///
+  /// In it, this message translates to:
+  /// **'Inverti'**
+  String get expenseRateSwap;
+
+  /// No description provided for @expenseRatePreview.
+  ///
+  /// In it, this message translates to:
+  /// **'{amount} ≈ {converted}'**
+  String expenseRatePreview(String amount, String converted);
+
   /// No description provided for @expenseDelete.
   ///
   /// In it, this message translates to:

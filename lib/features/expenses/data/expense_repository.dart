@@ -116,6 +116,22 @@ class ExpenseRepository {
     return (await query.getSingleOrNull())?.currency;
   }
 
+  /// Cambio dell'ultima spesa del viaggio in [currency] con il cambio scritto
+  /// a mano (la più recente creata, non cancellata), o null.
+  Future<double?> lastManualRate(String tripId, String currency) async {
+    final query = _db.select(_db.expenses)
+      ..where(
+        (e) =>
+            e.tripId.equals(tripId) &
+            e.currency.equals(currency) &
+            e.fxSource.equalsValue(FxSource.manual) &
+            e.deletedAt.isNull(),
+      )
+      ..orderBy([(e) => OrderingTerm.desc(e.createdAt)])
+      ..limit(1);
+    return (await query.getSingleOrNull())?.fxRateToBase;
+  }
+
   /// Valute distinte delle spese non cancellate del viaggio.
   Future<List<String>> usedCurrencies(String tripId) async {
     final query = _db.selectOnly(_db.expenses, distinct: true)

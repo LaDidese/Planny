@@ -367,7 +367,9 @@ basso con i documenti (icona del tipo, titolo, "PDF"/"Immagine") per scegliere.
 
 ### Modulo della spesa
 - Come ogni modulo (§ Moduli). In cima il campo **Importo** (tastiera numerica,
-  solo cifre e una virgola: il punto diventa virgola) con accanto il
+  solo cifre e una virgola; il punto diventa virgola, o sparisce nelle valute
+  senza decimali come lo yen: `1.200` → `1200`; la tastiera si chiude toccando
+  fuori o scorrendo) con accanto il
   `FilledButton.tonalIcon` della valuta ("JPY ▾", alto 56).
 - **Selettore delle valute**: foglio a tutta altezza con ricerca; "Suggerite"
   (valuta del viaggio, poi quelle usate) e "Tutte le valute"; a sinistra il
@@ -377,7 +379,12 @@ basso con i documenti (icona del tipo, titolo, "PDF"/"Immagine") per scegliere.
   "1 EUR = 162,4 JPY · BCE 1 apr · aggiornato / ultimo salvato / manuale" in
   `bodySmall` `onSurfaceVariant` e il `TextButton` "Correggi". Mentre cerca:
   "Cerco il cambio…". Offline senza cambi: frase e "Scrivi cambio"; salvando
-  senza cambio, "Serve un cambio" in `error`.
+  senza cambio, "Serve un cambio" in `error`. Il cambio si scrive sempre nel
+  verso in cui il numero è almeno 1 ("1 EUR = 27.000 VND").
+- **Dialogo del cambio a mano**: campo "1 EUR in VND" con il pulsante a icona
+  "Inverti" (`swap_horiz`) per scriverlo nell'altro verso, sotto l'anteprima in
+  diretta "50.000 ₫ ≈ 1,85 €"; parte dall'ultimo cambio scritto a mano per
+  quella valuta nel viaggio. Solo cifre e una virgola.
 - Categorie come `ChoiceChip` con icona, nessuna scelta all'inizio; poi data,
   nota (200 caratteri) e "Allega scontrino" (`OutlinedButton`); con lo
   scontrino, anteprima con "Apri", "Sostituisci", "Togli".

@@ -4,9 +4,9 @@ import 'package:tplanner/core/money/amount_input_formatter.dart';
 
 /// Applica il formatter come se l'utente avesse scritto [typed] in fondo a
 /// [old].
-TextEditingValue _type(String old, String typed) {
+TextEditingValue _type(String old, String typed, {int decimals = 2}) {
   final text = old + typed;
-  return const AmountInputFormatter().formatEditUpdate(
+  return AmountInputFormatter(decimals: decimals).formatEditUpdate(
     TextEditingValue(
       text: old,
       selection: TextSelection.collapsed(offset: old.length),
@@ -47,7 +47,7 @@ void main() {
   });
 
   test('il cursore resta dove scrivi', () {
-    final value = const AmountInputFormatter().formatEditUpdate(
+    final value = const AmountInputFormatter(decimals: 2).formatEditUpdate(
       const TextEditingValue(
         text: '1250',
         selection: TextSelection.collapsed(offset: 2),
@@ -59,5 +59,25 @@ void main() {
     );
     expect(value.text, '1250');
     expect(value.selection.baseOffset, 2);
+  });
+
+  test('valute senza decimali: il punto delle migliaia sparisce', () {
+    expect(_type('1', '.200', decimals: 0).text, '1200');
+    expect(_type('', '1.200', decimals: 0).text, '1200');
+  });
+
+  test('una virgola scritta prima di quella che c’è viene ignorata', () {
+    final value = const AmountInputFormatter(decimals: 2).formatEditUpdate(
+      const TextEditingValue(
+        text: '12,5',
+        selection: TextSelection.collapsed(offset: 1),
+      ),
+      const TextEditingValue(
+        text: '1,2,5',
+        selection: TextSelection.collapsed(offset: 2),
+      ),
+    );
+    expect(value.text, '12,5');
+    expect(value.selection.baseOffset, 1);
   });
 }
