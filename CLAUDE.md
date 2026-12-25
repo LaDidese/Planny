@@ -30,6 +30,7 @@ Obiettivo: pubblicarla sull'App Store. Prima iOS, poi Android con lo stesso codi
 | Aspetto | Material 3 Expressive (variante B), font Roboto Flex incluso nell'app (OFL, nessun pacchetto); regole in `docs/design/linee-guida.md` | scelto da Davide; funziona offline |
 | Mappe | `maplibre_gl` + stile OpenFreeMap Liberty (ricerca luoghi: Photon mentre si scrive, Nominatim con un tocco), iOS minimo 15.5 | tile gratuite, nessuna chiave API |
 | Meteo | radar della pioggia RainViewer (dietro l'interfaccia `RadarSource`) più il link "Apri in Windy" | gratis e senza chiave, ma **solo per uso personale**: da sostituire (es. Rainbow.ai) prima dell'App Store |
+| Cambi | BCE tramite Frankfurter (`api.frankfurter.dev`, dietro l'interfaccia `FxRateSource`), salvati in `fx_rates` per l'uso offline; valute fuori dalla BCE con cambio a mano | gratis, senza chiave, uso commerciale permesso |
 | Link esterni | `url_launcher` (Mappe di Apple per le indicazioni, Windy) | apre l'app giusta o Safari |
 
 ## Regole sui dati (servono per la sincronizzazione futura)
@@ -54,7 +55,11 @@ Obiettivo: pubblicarla sull'App Store. Prima iOS, poi Android con lo stesso codi
 - `ChecklistItem`: id, tripId, categoryId, title, dueDate?, assigneeId?, done, completedAt?, position
 - `ChecklistCategory`: id, tripId, name, kind (`preparation` | `during`), position, sortMode (`due` | `manual`)
   - due per viaggio, fisse ("Preparazione viaggio" e "Durante il viaggio"); `name` contiene il valore di `kind`
-- `Expense`: id, tripId, payerId, amountMinor, currency, fxRateToBase, category, date, note
+- `Expense`: id, tripId, amountMinor, currency, baseAmountMinor, fxRateToBase, fxRateDate,
+  fxSource (`identity` | `ecb` | `manual`), category (`food` | `transport` | `lodging` | `activities` | `shopping` | `other`),
+  date, note?, receiptFileName? (relativo alla cartella `receipts/`), payerId? (vuoto finché non ci sono i gruppi)
+  - importi interi in unità minori; il cambio è un `double` (un rapporto); convertito con `.round()`
+- `FxRate`: id, fromCurrency, toCurrency, rateDate, rate (cambi BCE salvati, uno per coppia e giorno: riserva offline)
 - `ExpenseShare`: expenseId, memberId, shareMinor
 - `Document`: id, tripId, title, kind (`pdf` | `image`),
   fileName (relativo alla cartella `documents/` dell'app, es. `<id>.pdf`), itemId? (voce dell'itinerario collegata), checklistItemId? (voce della checklist collegata), expiresAt? (non usato per ora)
