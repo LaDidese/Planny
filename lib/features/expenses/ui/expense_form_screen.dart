@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/money/amount_input_formatter.dart';
 import '../../../core/money/money.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/date_input.dart';
@@ -475,6 +476,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
+                      inputFormatters: const [AmountInputFormatter()],
                       decoration: InputDecoration(
                         labelText: l10n.expenseAmount,
                       ),

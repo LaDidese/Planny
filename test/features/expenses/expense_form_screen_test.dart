@@ -322,6 +322,24 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('importo: tastiera numerica e niente lettere', (tester) async {
+    await prepare(tester);
+    await open(tester);
+
+    final field = tester.widget<TextField>(
+      find.descendant(of: amountField(), matching: find.byType(TextField)),
+    );
+    expect(
+      field.keyboardType,
+      const TextInputType.numberWithOptions(decimal: true),
+    );
+
+    await tester.enterText(amountField(), '12abc.5x0');
+    await tester.pump();
+    expect(find.text('12,50'), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('modifica con cambio manuale: cambia solo l’importo', (
     tester,
   ) async {
