@@ -167,7 +167,7 @@ pulsante, quella attiva è "selezionata". È un widget nostro perché
 `NavigationBar` non permette l'etichetta accanto all'icona.
 
 **Su iPad** (finestra ≥ 600 px, `AppLayout.isWide`) la barra in basso diventa
-una **`NavigationRail` M3** a sinistra (`_TripRail` in `trip_shell.dart`):
+una **`NavigationRail` M3** a sinistra (`TripRail` in `trip_shell.dart`):
 sfondo `surfaceContainer`, etichette sempre visibili sotto l'icona e
 l'indicatore `secondaryContainer` di M3 per la scheda attiva. Le schede sono le
 stesse, perché la lista è una sola. Girando l'iPad o affiancando un'altra app
@@ -177,6 +177,21 @@ resta aperta la stessa scheda, nello stesso punto.
 Sempre **esteso** (icona + testo), `primary`, raggio 20, alto 64, in basso a
 destra, 16 px sopra la barra in basso. Tutto dal tema: basta
 `FloatingActionButton.extended`.
+
+**Ogni `Scaffold` con un FAB** imposta anche
+`floatingActionButtonLocation: AppLayout.fabLocation`: su iPad il pulsante
+sta in basso a destra **dentro la colonna da 840**, non nell'angolo dello
+schermo (su telefono è identico a `endFloat`).
+
+### Messaggio in basso (SnackBar)
+Galleggiante, raggio 28, dal tema. Su iPad è largo al massimo **672 px**
+(`AppLayout.maxSnackBarWidth`, impostato una volta sola in `app.dart`), così
+non copre la barra laterale.
+
+### Fondo delle pagine
+Una scheda del viaggio che scorre e mette il proprio `padding` in fondo aggiunge
+`MediaQuery.paddingOf(context).bottom`: su iPad non c'è la barra in basso a
+tenere lo spazio della linea di Home (su iPhone quel valore vale 0).
 
 ### Moduli
 - Si aprono a tutto schermo, con la **X** a sinistra (`RoundBackButton.close`,

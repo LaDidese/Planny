@@ -199,8 +199,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         // Ogni blocco ha i suoi margini ai lati (20 i titoli, 12 card e
         // blocchi di lista); tra i blocchi solo 8: su un iPhone SE radar e
         // Adesso devono entrare senza scorrere. Su iPad in più [side], per
-        // la colonna da 840.
-        padding: EdgeInsets.fromLTRB(side, 0, side, AppSpacing.page),
+        // la colonna da 840. In fondo anche lo spazio della linea di Home:
+        // su iPhone lo prende già la barra in basso (qui vale 0), su iPad
+        // la barra non c'è.
+        padding: EdgeInsets.fromLTRB(
+          side,
+          0,
+          side,
+          AppSpacing.page + MediaQuery.paddingOf(context).bottom,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 8,
