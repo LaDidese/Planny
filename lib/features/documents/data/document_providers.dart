@@ -10,7 +10,10 @@ import 'document_repository.dart';
 /// backup del telefono). Nei test la si sostituisce con una cartella
 /// temporanea.
 final documentFileStoreProvider = Provider<DocumentFileStore>((ref) {
-  return DocumentFileStore(getApplicationDocumentsDirectory);
+  return DocumentFileStore(
+    getApplicationDocumentsDirectory,
+    tempDir: getTemporaryDirectory,
+  );
 });
 
 /// Il repository dei documenti, sopra lo stesso database dei viaggi.

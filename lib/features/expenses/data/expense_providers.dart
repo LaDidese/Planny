@@ -56,6 +56,7 @@ final receiptFileStoreProvider = Provider<DocumentFileStore>((ref) {
   return DocumentFileStore(
     getApplicationDocumentsDirectory,
     folder: 'receipts',
+    tempDir: getTemporaryDirectory,
   );
 });
 

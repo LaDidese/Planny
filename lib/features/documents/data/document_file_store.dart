@@ -56,6 +56,7 @@ class DocumentFileStore {
     this._baseDir, {
     this.folder = 'documents',
     this._protect = protectFile,
+    this._tempDir,
   });
 
   final Future<Directory> Function() _baseDir;
@@ -63,6 +64,11 @@ class DocumentFileStore {
   /// Protegge la cartella e i file (passaporti, biglietti, scontrini):
   /// leggibili solo a telefono sbloccato. Nei test si passa un finto.
   final Future<void> Function(String path) _protect;
+
+  /// La cartella temporanea dell'app, dove i selettori di iOS copiano il
+  /// file scelto: dopo l'import quella copia si cancella, così il documento
+  /// non resta anche lì senza protezione. Senza (nei test) non si cancella.
+  final Future<Directory> Function()? _tempDir;
 
   /// Nome della sottocartella dei file, dentro [_baseDir].
   final String folder;
@@ -78,7 +84,26 @@ class DocumentFileStore {
   /// sistema ([FileSystemException]). La copia passa da un file temporaneo
   /// rinominato alla fine: se qualcosa va storto il file parziale si
   /// cancella e un file già presente con lo stesso nome resta intatto.
+  ///
+  /// Se [sourcePath] è la copia temporanea di un selettore, si cancella
+  /// quando il file è salvato o rifiutato (formato, dimensione). Se la copia
+  /// fallisce per altro resta, così si può riprovare.
   Future<String> import(String sourcePath, String id) async {
+    final String fileName;
+    try {
+      fileName = await _copyIn(sourcePath, id);
+    } on UnsupportedDocumentException {
+      await discardPickerCopy(sourcePath);
+      rethrow;
+    } on DocumentTooLargeException {
+      await discardPickerCopy(sourcePath);
+      rethrow;
+    }
+    await discardPickerCopy(sourcePath);
+    return fileName;
+  }
+
+  Future<String> _copyIn(String sourcePath, String id) async {
     if (documentKindForPath(sourcePath) == null) {
       throw UnsupportedDocumentException(sourcePath);
     }
@@ -101,6 +126,25 @@ class DocumentFileStore {
       rethrow;
     }
     return fileName;
+  }
+
+  /// Cancella [sourcePath] solo se sta dentro la cartella temporanea: un
+  /// file dell'utente altrove non si tocca mai. Un errore qui non conta.
+  /// Serve anche quando si chiude un modulo senza salvare il file scelto.
+  Future<void> discardPickerCopy(String sourcePath) async {
+    final tempDir = _tempDir;
+    if (tempDir == null) return;
+    try {
+      final temp = await (await tempDir()).resolveSymbolicLinks();
+      final source = File(sourcePath);
+      if (!await source.exists()) return;
+      final path = await source.resolveSymbolicLinks();
+      if (path.startsWith('$temp${Platform.pathSeparator}')) {
+        await source.delete();
+      }
+    } on FileSystemException {
+      // La copia resta: iOS svuota da solo la cartella temporanea.
+    }
   }
 
   /// Protegge la cartella e i file già salvati (per quelli di prima di
