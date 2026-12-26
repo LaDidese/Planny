@@ -95,6 +95,8 @@ Ogni funzionalità ha due sottocartelle:
 - App iOS `it.didone.planny`: `GoogleService-Info.plist` va **aggiunto al target Runner nel
   progetto Xcode** (non basta copiarlo in `ios/Runner/`). Senza, l'app parte senza account e
   la console di sviluppo stampa "Firebase non avviato: …".
+- Il file **non è in git** (`.gitignore`, il repository è pubblico): su un Mac nuovo va riscaricato
+  dalla console Firebase e messo in `ios/Runner/` (il progetto Xcode lo include già).
 
 ## Navigazione
 - Avvio: **I miei viaggi** (elenco, più il pulsante "Nuovo viaggio"); in alto a destra il pulsante **Account** (accesso facoltativo: l'app funziona anche senza). Alla prima apertura la **schermata iniziale** (Accedi, Crea account, Continua come ospite), ricordata nella tabella `app_settings`.
