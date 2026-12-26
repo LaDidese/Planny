@@ -94,7 +94,7 @@ Comportamento:
 - [ ] **Step 1:** test:
   - archivia: si torna all'elenco, il viaggio sta solo sotto "Archiviati (1)" (chiuso: il titolo non si vede finché non si tocca); "Annulla" nello snackbar lo rimette fra "In arrivo".
   - un viaggio archiviato in corso non è la card in evidenza; aperto dagli Archiviati, Impostazioni mostra "Ripristina viaggio" e ripristinarlo lo riporta nell'elenco normale.
-  - elimina: il dialogo dice "12 voci, 30 spese e 4 documenti" con i dati preparati; "Annulla" non cancella; "Elimina" torna a "I miei viaggi" (non "Viaggio non trovato"), il viaggio non c'è più, snackbar "Viaggio eliminato", e il file del documento non esiste più.
+  - elimina: con 2 voci, 3 spese (una con scontrino) e 1 documento il dialogo dice "2 voci, 3 spese e 1 documento"; "Annulla" non cancella; "Elimina" torna a "I miei viaggi" (non "Viaggio non trovato"), il viaggio non c'è più, snackbar "Viaggio eliminato", e il file del documento non esiste più.
 - [ ] **Step 2:** falliscono.
 - [ ] **Step 3:** implementare; aggiornare linee guida (sezione Impostazioni del viaggio ed elenco "Archiviati") e CLAUDE.md.
 - [ ] **Step 4:** verdi; suite; analyze; prova sul simulatore (Davide).
