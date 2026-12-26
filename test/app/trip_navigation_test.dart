@@ -351,6 +351,69 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await closing;
   });
+
+  testWidgets('su iPad il viaggio nasce da una riga e riempie la finestra', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1024, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final db = AppDatabase(NativeDatabase.memory());
+    final repo = TripRepository(db);
+    await tester.runAsync(
+      () => repo.createTrip(
+        title: 'Giappone 2027',
+        destination: 'Tokyo',
+        startDate: DateTime(2027, 4, 1),
+        endDate: DateTime(2027, 4, 15),
+        timeZone: 'Asia/Tokyo',
+        baseCurrency: 'JPY',
+      ),
+    );
+    // Il secondo viaggio non è in evidenza: sta fra le righe.
+    final rowTripId = (await tester.runAsync(
+      () => repo.createTrip(
+        title: 'Corea 2028',
+        destination: 'Seul',
+        startDate: DateTime(2028, 5, 1),
+        endDate: DateTime(2028, 5, 10),
+        timeZone: 'Asia/Seoul',
+        baseCurrency: 'KRW',
+      ),
+    ))!;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const TPlannerApp(),
+      ),
+    );
+    appRouter.go('/trips');
+    await _settle(tester);
+    final row = find.text('Corea 2028');
+    final rowTop = tester.getTopLeft(row).dy;
+    final box = find.byKey(const ValueKey('container-transform'));
+
+    await tester.tap(row);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    // Al primo fotogramma è ancora sulla riga.
+    expect(tester.getRect(box).top, closeTo(rowTop, 40));
+    await _settle(tester);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(box), const Rect.fromLTWH(0, 0, 1024, 768));
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(
+      appRouter.routerDelegate.currentConfiguration.uri.path,
+      '/trips/$rowTripId/today',
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    final closing = db.close();
+    await tester.pump(const Duration(seconds: 1));
+    await closing;
+  });
 }
 
 /// Lascia girare il database (I/O vero) e poi ridisegna lo schermo.

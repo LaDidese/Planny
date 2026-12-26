@@ -103,4 +103,123 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pagina'), findsOneWidget);
   });
+
+  test('una pagina che si chiude non cancella il riquadro di quella nuova', () {
+    const pageKey = ValueKey('/trips/x');
+    const other = TransitionOrigin(
+      rect: Rect.fromLTWH(0, 300, 300, 72),
+      radius: BorderRadius.all(Radius.circular(4)),
+      color: Colors.white,
+    );
+    TransitionOrigins.set('z', _origin);
+    expect(TransitionOrigins.forPage(pageKey, 'z'), same(_origin));
+    // Una pagina nuova con la stessa chiave nasce da un altro riquadro...
+    TransitionOrigins.set('z', other);
+    expect(TransitionOrigins.forPage(pageKey, 'z'), same(other));
+    // ...e la vecchia, finendo di chiudersi, dimentica solo il suo.
+    TransitionOrigins.forget(pageKey, _origin);
+    expect(TransitionOrigins.forPage(pageKey, 'z'), same(other));
+    TransitionOrigins.forget(pageKey, other);
+    expect(TransitionOrigins.forPage(pageKey, 'z'), isNull);
+  });
+
+  group('chiudendo segue il riquadro dove sta adesso', () {
+    final top = ValueNotifier<double>(100);
+    final shown = ValueNotifier<bool>(true);
+    setUp(() {
+      top.value = 100;
+      shown.value = true;
+    });
+
+    GoRouter router() => GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => Scaffold(
+            body: ValueListenableBuilder<bool>(
+              valueListenable: shown,
+              builder: (context, isShown, _) => ValueListenableBuilder<double>(
+                valueListenable: top,
+                builder: (context, y, _) => Stack(
+                  children: [
+                    if (isShown)
+                      Positioned(
+                        left: 20,
+                        top: y,
+                        width: 200,
+                        height: 80,
+                        child: Builder(
+                          builder: (cardContext) => GestureDetector(
+                            onTap: () {
+                              TransitionOrigins.set(
+                                'k',
+                                originOf(
+                                  cardContext,
+                                  radius: BorderRadius.circular(28),
+                                  color: Colors.indigo,
+                                ),
+                              );
+                              GoRouter.of(context).go('/p');
+                            },
+                            child: const ColoredBox(
+                              color: Colors.indigo,
+                              child: Text('Card'),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          routes: [
+            GoRoute(
+              path: 'p',
+              pageBuilder: (context, state) => containerTransformPage<void>(
+                key: state.pageKey,
+                origin: TransitionOrigins.forPage(state.pageKey, 'k'),
+                child: const Scaffold(body: Text('Pagina')),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    testWidgets('la card si è spostata: si richiude nel posto nuovo', (
+      tester,
+    ) async {
+      final r = router();
+      await tester.pumpWidget(_app(r));
+      await tester.tap(find.text('Card'));
+      await tester.pumpAndSettle();
+      top.value = 400;
+      await tester.pump();
+      r.pop();
+      await tester.pump();
+      await tester.pump(Durations.long2 * 0.95);
+      expect(tester.getRect(_box).center.dy, closeTo(440, 60));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('la card non c\'è più: la pagina sfuma a tutto schermo', (
+      tester,
+    ) async {
+      final r = router();
+      await tester.pumpWidget(_app(r));
+      await tester.tap(find.text('Card'));
+      await tester.pumpAndSettle();
+      shown.value = false;
+      await tester.pump();
+      r.pop();
+      await tester.pump();
+      await tester.pump(Durations.long2 * 0.7);
+      final full =
+          Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio;
+      expect(tester.getRect(_box), full);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

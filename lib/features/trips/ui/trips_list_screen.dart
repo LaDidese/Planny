@@ -414,6 +414,8 @@ class _TripRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    // Forma e colore del riquadro della riga nel suo blocco.
+    final block = ListBlockItemScope.maybeOf(context);
     final subtitle = [
       if (trip.destination.isNotEmpty) trip.destination,
       formatTripDates(context, trip.startDate, trip.endDate),
@@ -439,8 +441,6 @@ class _TripRow extends StatelessWidget {
       ),
       trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
       onTap: () {
-        // Forma e colore del riquadro della riga nel suo blocco.
-        final block = ListBlockItemScope.maybeOf(context);
         _openTrip(
           context,
           trip,

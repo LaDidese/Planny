@@ -30,7 +30,8 @@ class Swipeable extends StatelessWidget {
     this.confirmDismiss,
     this.onDismissed,
     this.borderRadius = BorderRadius.zero,
-  }) : super(key: key);
+  }) : assert(start != null || end != null, 'Serve almeno un\'azione.'),
+       super(key: key);
 
   final Widget child;
 
@@ -52,40 +53,45 @@ class Swipeable extends StatelessWidget {
     final radius = block?.borderRadius ?? borderRadius;
     final start = this.start;
     final end = this.end;
-    return ClipRRect(
-      borderRadius: radius,
-      child: Dismissible(
-        key: key!,
-        direction: switch ((start, end)) {
-          (null, _) => DismissDirection.endToStart,
-          (_, null) => DismissDirection.startToEnd,
-          _ => DismissDirection.horizontal,
-        },
-        background: start == null
-            ? null
-            : _SwipeBackground(
-                action: start,
-                alignment: AlignmentDirectional.centerStart,
-              ),
-        secondaryBackground: end == null
-            ? null
-            : _SwipeBackground(
-                action: end,
-                alignment: AlignmentDirectional.centerEnd,
-              ),
-        confirmDismiss: confirmDismiss,
-        onDismissed: onDismissed,
-        // Nel blocco il riquadro (colore e angoli) scorre con il contenuto:
-        // il Material del blocco resta sotto, coperto dallo sfondo.
-        child: block == null
-            ? child
-            : Material(
-                color: block.color,
-                shape: RoundedRectangleBorder(borderRadius: radius),
-                child: child,
-              ),
+    // Dismissible vuole `background` per la prima direzione: con la sola
+    // azione verso sinistra lo sfondo va lì.
+    final first = start ?? end!;
+    final dismissible = Dismissible(
+      key: key!,
+      direction: switch ((start, end)) {
+        (null, _) => DismissDirection.endToStart,
+        (_, null) => DismissDirection.startToEnd,
+        _ => DismissDirection.horizontal,
+      },
+      background: _SwipeBackground(
+        action: first,
+        alignment: start == null
+            ? AlignmentDirectional.centerEnd
+            : AlignmentDirectional.centerStart,
       ),
+      secondaryBackground: start == null || end == null
+          ? null
+          : _SwipeBackground(
+              action: end,
+              alignment: AlignmentDirectional.centerEnd,
+            ),
+      confirmDismiss: confirmDismiss,
+      onDismissed: onDismissed,
+      // Nel blocco il riquadro (colore e angoli) scorre con il contenuto:
+      // il Material del blocco resta sotto, coperto dallo sfondo.
+      child: block == null
+          ? child
+          : Material(
+              color: block.color,
+              shape: RoundedRectangleBorder(borderRadius: radius),
+              child: child,
+            ),
     );
+    // Nel blocco ritaglia già il suo Material, con gli stessi angoli: un
+    // secondo ritaglio lascerebbe un alone del colore del blocco. Senza
+    // angoli non serve ritagliare.
+    if (block != null || radius == BorderRadius.zero) return dismissible;
+    return ClipRRect(borderRadius: radius, child: dismissible);
   }
 }
 

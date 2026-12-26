@@ -71,19 +71,25 @@ void main() {
         (material.shape! as RoundedRectangleBorder).borderRadius,
         ListBlock.borderRadiusFor(index, count),
       );
-      // Sotto, lo sfondo dell'azione con la stessa forma.
-      final clip = tester.widget<ClipRRect>(
-        find
-            .ancestor(
-              of: find.ancestor(
-                of: find.text(title),
-                matching: find.byType(Dismissible),
-              ),
-              matching: find.byType(ClipRRect),
-            )
-            .first,
+      // Sotto, lo sfondo dell'azione: lo ritaglia il Material del blocco
+      // con i suoi angoli, una volta sola (nessun ClipRRect in più, che
+      // lascerebbe un alone del colore del blocco agli angoli).
+      final dismissible = find.ancestor(
+        of: find.text(title),
+        matching: find.byType(Dismissible),
       );
-      expect(clip.borderRadius, ListBlock.borderRadiusFor(index, count));
+      expect(
+        find.ancestor(of: dismissible, matching: find.byType(ClipRRect)),
+        findsNothing,
+      );
+      final block = tester.widget<Material>(
+        find.ancestor(of: dismissible, matching: find.byType(Material)).first,
+      );
+      expect(block.clipBehavior, Clip.antiAlias);
+      expect(
+        (block.shape! as RoundedRectangleBorder).borderRadius,
+        ListBlock.borderRadiusFor(index, count),
+      );
       expect(find.byIcon(Icons.archive_outlined), findsOneWidget);
 
       await gesture.up();
@@ -122,5 +128,82 @@ void main() {
     );
     await gesture.up();
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('fuori da un blocco e senza angoli non ritaglia', (tester) async {
+    await tester.pumpWidget(
+      themedApp(
+        Swipeable(
+          key: const ValueKey('r'),
+          start: _archive,
+          child: const SizedBox(height: 60, child: Text('Riga')),
+        ),
+      ),
+    );
+    expect(find.byType(ClipRRect), findsNothing);
+  });
+
+  testWidgets('con la sola azione verso sinistra funziona', (tester) async {
+    await tester.pumpWidget(
+      themedApp(
+        Swipeable(
+          key: const ValueKey('r'),
+          end: const SwipeAction(
+            color: Colors.red,
+            iconColor: Colors.white,
+            icon: Icons.delete_outline,
+          ),
+          confirmDismiss: (_) async => false,
+          child: const SizedBox(height: 60, child: Text('Riga')),
+        ),
+      ),
+    );
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Riga')),
+    );
+    await gesture.moveBy(const Offset(-20, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-100, 0));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('se l\'azione non toglie la riga, la riga torna al suo posto', (
+    tester,
+  ) async {
+    var confirmed = 0;
+    var dismissed = 0;
+    await tester.pumpWidget(
+      themedApp(
+        Padding(
+          padding: const EdgeInsets.all(AppSpacing.block),
+          child: ListBlock(
+            children: [
+              Swipeable(
+                key: const ValueKey('v'),
+                start: _archive,
+                // Come la spunta della checklist: cambia lo stato e basta.
+                confirmDismiss: (_) async {
+                  confirmed++;
+                  return false;
+                },
+                onDismissed: (_) => dismissed++,
+                child: const ListTile(title: Text('Voce')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final before = tester.getTopLeft(find.text('Voce'));
+    await tester.fling(find.text('Voce'), const Offset(400, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(confirmed, 1);
+    expect(dismissed, 0);
+    expect(tester.getTopLeft(find.text('Voce')), before);
+    expect(tester.takeException(), isNull);
   });
 }

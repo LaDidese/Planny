@@ -11,11 +11,18 @@ class TransitionOrigin {
     required this.rect,
     required this.radius,
     required this.color,
+    this.measure,
   });
 
+  /// Dove stava il riquadro al tocco.
   final Rect rect;
   final BorderRadius radius;
   final Color color;
+
+  /// Dove sta il riquadro adesso; null se non c'è più (es. il viaggio è
+  /// stato eliminato o è passato in un'altra sezione). Chiudendo la pagina
+  /// si richiude lì; se manca, la pagina sfuma.
+  final Rect? Function()? measure;
 }
 
 /// Registro dei riquadri toccati, per chiave (es. `trip:<id>`).
@@ -44,13 +51,25 @@ abstract final class TransitionOrigins {
     }
     return _byPage[pageKey];
   }
+
+  /// La pagina [pageKey] nata da [origin] si è chiusa: il registro dimentica
+  /// il suo riquadro, ma solo se è ancora quello (una pagina nuova con la
+  /// stessa chiave può già averne uno suo).
+  static void forget(LocalKey pageKey, TransitionOrigin? origin) {
+    if (identical(_byPage[pageKey], origin)) _byPage.remove(pageKey);
+  }
 }
 
 /// Quando la pagina si chiude, il registro dimentica il suo riquadro.
 class _ForgetOrigin extends StatefulWidget {
-  const _ForgetOrigin({required this.pageKey, required this.child});
+  const _ForgetOrigin({
+    required this.pageKey,
+    required this.origin,
+    required this.child,
+  });
 
   final LocalKey pageKey;
+  final TransitionOrigin? origin;
   final Widget child;
 
   @override
@@ -60,7 +79,7 @@ class _ForgetOrigin extends StatefulWidget {
 class _ForgetOriginState extends State<_ForgetOrigin> {
   @override
   void dispose() {
-    TransitionOrigins._byPage.remove(widget.pageKey);
+    TransitionOrigins.forget(widget.pageKey, widget.origin);
     super.dispose();
   }
 
@@ -117,11 +136,18 @@ TransitionOrigin originOf(
   required BorderRadius radius,
   required Color color,
 }) {
-  final box = context.findRenderObject()! as RenderBox;
+  Rect? measure() {
+    if (!context.mounted) return null;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
   return TransitionOrigin(
-    rect: box.localToGlobal(Offset.zero) & box.size,
+    rect: measure()!,
     radius: radius,
     color: color,
+    measure: measure,
   );
 }
 
@@ -143,7 +169,7 @@ Page<T> containerTransformPage<T>({
     key: key,
     transitionDuration: duration,
     reverseTransitionDuration: duration,
-    child: _ForgetOrigin(pageKey: key, child: child),
+    child: _ForgetOrigin(pageKey: key, origin: origin, child: child),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       if (!animated) {
         return FadeTransition(
@@ -201,21 +227,41 @@ class _ContainerTransform extends StatelessWidget {
           builder: (context, page) {
             final t = progress.value;
             final done = animation.status == AnimationStatus.completed;
+            // Chiudendo: il riquadro dove sta adesso (la lista sotto può
+            // essere cambiata); se non c'è più, la pagina sfuma intera.
+            var target = origin.rect;
+            var gone = false;
+            if (animation.status == AnimationStatus.reverse &&
+                origin.measure != null) {
+              final now = origin.measure!();
+              if (now == null) {
+                gone = true;
+              } else {
+                target = now;
+              }
+            }
             return Stack(
               children: [
                 Positioned.fromRect(
                   key: const ValueKey('container-transform'),
-                  rect: Rect.lerp(origin.rect, full, t)!,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.lerp(
-                      origin.radius,
-                      BorderRadius.zero,
-                      t,
-                    )!,
-                    clipBehavior: done ? Clip.none : Clip.antiAlias,
-                    child: ColoredBox(
-                      color: Color.lerp(origin.color, surface, t)!,
-                      child: page,
+                  rect: gone ? full : Rect.lerp(target, full, t)!,
+                  child: Opacity(
+                    opacity: gone ? t : 1,
+                    child: ClipRRect(
+                      borderRadius: gone
+                          ? BorderRadius.zero
+                          : BorderRadius.lerp(
+                              origin.radius,
+                              BorderRadius.zero,
+                              t,
+                            )!,
+                      clipBehavior: done || gone ? Clip.none : Clip.antiAlias,
+                      child: ColoredBox(
+                        color: gone
+                            ? surface
+                            : Color.lerp(origin.color, surface, t)!,
+                        child: page,
+                      ),
                     ),
                   ),
                 ),
