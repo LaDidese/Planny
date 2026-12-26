@@ -21,7 +21,7 @@ class SwipeAction {
 /// sotto compare il colore dell'azione con la stessa forma. Dentro un
 /// [ListBlockItem] prende da lì forma e colore del riquadro; fuori (es. la
 /// card in evidenza) usa [borderRadius] e muove [child] così com'è.
-class Swipeable extends StatelessWidget {
+class Swipeable extends StatefulWidget {
   const Swipeable({
     required Key key,
     required this.child,
@@ -48,55 +48,88 @@ class Swipeable extends StatelessWidget {
   final BorderRadius borderRadius;
 
   @override
+  State<Swipeable> createState() => _SwipeableState();
+}
+
+class _SwipeableState extends State<Swipeable> {
+  /// Verso dove si sta trascinando; null a riposo.
+  final _dragging = ValueNotifier<DismissDirection?>(null);
+
+  @override
+  void dispose() {
+    _dragging.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final block = ListBlockItemScope.maybeOf(context);
-    final radius = block?.borderRadius ?? borderRadius;
-    final start = this.start;
-    final end = this.end;
-    // Dismissible vuole `background` per la prima direzione: con la sola
-    // azione verso sinistra lo sfondo va lì.
-    final first = start ?? end!;
+    final radius = block?.borderRadius ?? widget.borderRadius;
+    final start = widget.start;
+    final end = widget.end;
     final dismissible = Dismissible(
-      key: key!,
+      key: widget.key!,
       direction: switch ((start, end)) {
         (null, _) => DismissDirection.endToStart,
         (_, null) => DismissDirection.startToEnd,
         _ => DismissDirection.horizontal,
       },
-      background: _SwipeBackground(
-        action: first,
-        alignment: start == null
-            ? AlignmentDirectional.centerEnd
-            : AlignmentDirectional.centerStart,
-      ),
-      secondaryBackground: start == null || end == null
-          ? null
-          : _SwipeBackground(
-              action: end,
-              alignment: AlignmentDirectional.centerEnd,
-            ),
-      confirmDismiss: confirmDismiss,
-      onDismissed: onDismissed,
-      // Nel blocco il riquadro (colore e angoli) scorre con il contenuto:
-      // il Material del blocco resta sotto, coperto dallo sfondo.
+      // Lo sfondo non lo disegna Dismissible: colorerebbe solo la striscia
+      // scoperta, rettangolare, e sotto gli angoli tondi del riquadro che
+      // scorre si vedrebbe il bianco della pagina. Lo disegniamo sotto
+      // tutto il riquadro (qui sotto, nello Stack).
+      onUpdate: (details) =>
+          _dragging.value = details.progress == 0 ? null : details.direction,
+      confirmDismiss: widget.confirmDismiss,
+      onDismissed: widget.onDismissed,
+      // Nel blocco il riquadro (colore e angoli) scorre con il contenuto.
       child: block == null
-          ? child
+          ? widget.child
           : Material(
               color: block.color,
               shape: RoundedRectangleBorder(borderRadius: radius),
-              child: child,
+              child: widget.child,
             ),
+    );
+    final swipe = Stack(
+      children: [
+        Positioned.fill(
+          child: ValueListenableBuilder<DismissDirection?>(
+            valueListenable: _dragging,
+            builder: (context, direction, _) {
+              final action = switch (direction) {
+                DismissDirection.startToEnd => start,
+                DismissDirection.endToStart => end,
+                _ => null,
+              };
+              if (action == null) return const SizedBox.shrink();
+              return _SwipeBackground(
+                key: const ValueKey('swipe-background'),
+                action: action,
+                alignment: direction == DismissDirection.startToEnd
+                    ? AlignmentDirectional.centerStart
+                    : AlignmentDirectional.centerEnd,
+              );
+            },
+          ),
+        ),
+        dismissible,
+      ],
     );
     // Nel blocco ritaglia già il suo Material, con gli stessi angoli: un
     // secondo ritaglio lascerebbe un alone del colore del blocco. Senza
     // angoli non serve ritagliare.
-    if (block != null || radius == BorderRadius.zero) return dismissible;
-    return ClipRRect(borderRadius: radius, child: dismissible);
+    if (block != null || radius == BorderRadius.zero) return swipe;
+    return ClipRRect(borderRadius: radius, child: swipe);
   }
 }
 
 class _SwipeBackground extends StatelessWidget {
-  const _SwipeBackground({required this.action, required this.alignment});
+  const _SwipeBackground({
+    super.key,
+    required this.action,
+    required this.alignment,
+  });
 
   final SwipeAction action;
   final AlignmentGeometry alignment;

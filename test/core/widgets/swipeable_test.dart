@@ -206,4 +206,63 @@ void main() {
     expect(tester.getTopLeft(find.text('Voce')), before);
     expect(tester.takeException(), isNull);
   });
+
+  for (final (name, dx, icon) in [
+    ('verso destra', 120.0, Icons.archive_outlined),
+    ('verso sinistra', -120.0, Icons.delete_outline),
+  ]) {
+    testWidgets('card: il colore sta sotto tutta la card ($name)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themedApp(
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Swipeable(
+              key: const ValueKey('card'),
+              start: _archive,
+              end: const SwipeAction(
+                color: Colors.red,
+                iconColor: Colors.white,
+                icon: Icons.delete_outline,
+              ),
+              borderRadius: BorderRadius.circular(AppShapes.extraLarge),
+              confirmDismiss: (_) async => false,
+              child: const Material(
+                color: Colors.indigo,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(
+                    Radius.circular(AppShapes.extraLarge),
+                  ),
+                ),
+                child: SizedBox(height: 120, child: Text('Card')),
+              ),
+            ),
+          ),
+        ),
+      );
+      final whole = tester.getRect(find.byType(Swipeable));
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Card')),
+      );
+      await gesture.moveBy(Offset(dx.sign * 20, 0));
+      await tester.pump();
+      await gesture.moveBy(Offset(dx - dx.sign * 20, 0));
+      await tester.pump();
+
+      // Lo sfondo copre tutta la card, anche sotto gli angoli tondi che
+      // scorrono (Dismissible colorerebbe solo la striscia scoperta).
+      final background = find.byKey(const ValueKey('swipe-background'));
+      expect(tester.getRect(background), whole);
+      expect(
+        find.descendant(of: background, matching: find.byIcon(icon)),
+        findsOneWidget,
+      );
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      // A riposo niente sfondo sotto la card.
+      expect(background, findsNothing);
+    });
+  }
 }
