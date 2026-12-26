@@ -1,5 +1,5 @@
 name: tplanner
-description: "TPlanner: pianifica e vivi un viaggio, da solo o in gruppo."
+description: "Planny: pianifica e vivi un viaggio, da solo o in gruppo."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

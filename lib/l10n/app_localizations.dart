@@ -94,7 +94,7 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In it, this message translates to:
-  /// **'TPlanner'**
+  /// **'Planny'**
   String get appTitle;
 
   /// No description provided for @tripsTitle.

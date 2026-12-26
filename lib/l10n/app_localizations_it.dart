@@ -10,7 +10,7 @@ class AppLocalizationsIt extends AppLocalizations {
   AppLocalizationsIt([String locale = 'it']) : super(locale);
 
   @override
-  String get appTitle => 'TPlanner';
+  String get appTitle => 'Planny';
 
   @override
   String get tripsTitle => 'I miei viaggi';

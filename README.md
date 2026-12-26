@@ -1,4 +1,4 @@
-# tplanner
+# Planny
 
 A new Flutter project.
 

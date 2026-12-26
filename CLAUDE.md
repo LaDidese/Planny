@@ -1,7 +1,7 @@
-# TPlanner — istruzioni di progetto per Claude
+# Planny — istruzioni di progetto per Claude
 
 ## Cos'è
-TPlanner è un'app per pianificare e vivere un viaggio, da soli o in gruppo.
+Planny (prima TPlanner) è un'app per pianificare e vivere un viaggio, da soli o in gruppo.
 Deve funzionare **sia online sia offline**. Nasce dal sito "Yuki Mori Gang"
 del viaggio in Giappone, ma l'app è **generica**: va bene per qualsiasi viaggio.
 Obiettivo: pubblicarla sull'App Store. Prima iOS, poi Android con lo stesso codice.
@@ -92,7 +92,7 @@ Ogni funzionalità ha due sottocartelle:
 ## Configurazione di Firebase (una volta)
 - Console Firebase: progetto con server in Europa; **Authentication → Email/Password attivo**
   (senza, l'accesso risponde "Qualcosa è andato storto"); template delle email in italiano.
-- App iOS `it.didone.tplanner`: `GoogleService-Info.plist` va **aggiunto al target Runner nel
+- App iOS `it.didone.planny`: `GoogleService-Info.plist` va **aggiunto al target Runner nel
   progetto Xcode** (non basta copiarlo in `ios/Runner/`). Senza, l'app parte senza account e
   la console di sviluppo stampa "Firebase non avviato: …".
 

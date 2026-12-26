@@ -74,6 +74,7 @@ void main() {
   ) async {
     await pumpApp(tester, FakeAuthService());
 
+    expect(find.text('Planny'), findsOneWidget);
     expect(welcome(), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Accedi'), findsOneWidget);
     expect(find.text('Crea account'), findsOneWidget);
