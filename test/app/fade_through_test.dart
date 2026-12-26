@@ -125,4 +125,34 @@ void main() {
     expect(_opacity(tester, 'B'), 1);
     expect(find.text('A 0'), findsNothing);
   });
+
+  testWidgets('i pulsanti delle schede nascoste non disturbano le pagine', (
+    tester,
+  ) async {
+    Widget tab(String name) => Scaffold(
+      body: Text(name),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () {},
+        child: const Icon(Icons.add),
+      ),
+    );
+    final navigator = GlobalKey<NavigatorState>();
+    Widget app(int index) => MaterialApp(
+      navigatorKey: navigator,
+      home: FadeThroughBranches(
+        currentIndex: index,
+        children: [tab('A'), tab('B')],
+      ),
+    );
+    await tester.pumpWidget(app(0));
+    await tester.pumpWidget(app(1));
+    await tester.pumpAndSettle();
+    // Una pagina nuova sopra: Flutter cerca gli "Hero" della pagina sotto.
+    navigator.currentState!.push(
+      MaterialPageRoute<void>(builder: (_) => const Text('Pagina')),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Pagina'), findsOneWidget);
+  });
 }

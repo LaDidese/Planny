@@ -98,22 +98,28 @@ class _FadeThroughBranchesState extends State<FadeThroughBranches>
               offstage: i != current && i != previous,
               child: TickerMode(
                 enabled: i == current,
-                child: IgnorePointer(
-                  ignoring: i != current,
-                  child: ExcludeSemantics(
-                    excluding: i != current,
-                    child: FadeTransition(
-                      opacity: i == previous
-                          ? (_reduceMotion ? _reducedOut : _outOpacity)
-                          : i == current && previous != null
-                          ? (_reduceMotion ? _reducedIn : _inOpacity)
-                          : _one,
-                      child: ScaleTransition(
-                        scale:
-                            i == current && previous != null && !_reduceMotion
-                            ? _inScale
+                // Solo la scheda visibile partecipa alle animazioni tra le
+                // pagine: i pulsanti "Nuovo…" delle altre hanno lo stesso
+                // "Hero" e Flutter si fermerebbe con un errore.
+                child: HeroMode(
+                  enabled: i == current,
+                  child: IgnorePointer(
+                    ignoring: i != current,
+                    child: ExcludeSemantics(
+                      excluding: i != current,
+                      child: FadeTransition(
+                        opacity: i == previous
+                            ? (_reduceMotion ? _reducedOut : _outOpacity)
+                            : i == current && previous != null
+                            ? (_reduceMotion ? _reducedIn : _inOpacity)
                             : _one,
-                        child: widget.children[i],
+                        child: ScaleTransition(
+                          scale:
+                              i == current && previous != null && !_reduceMotion
+                              ? _inScale
+                              : _one,
+                          child: widget.children[i],
+                        ),
                       ),
                     ),
                   ),
