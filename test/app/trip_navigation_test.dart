@@ -10,7 +10,10 @@ import 'package:tplanner/app/router.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/widgets/app_navigation_bar.dart';
 import 'package:tplanner/core/widgets/round_back_button.dart';
+import 'package:tplanner/features/expenses/ui/expenses_screen.dart';
 import 'package:tplanner/features/itinerary/data/itinerary_repository.dart';
+import 'package:tplanner/features/itinerary/ui/itinerary_screen.dart';
+import 'package:tplanner/features/today/ui/today_screen.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/features/trips/data/trip_repository.dart';
 
@@ -210,6 +213,58 @@ void main() {
     expect(appRouter.routerDelegate.currentConfiguration.uri.path, '/trips');
     expect(find.text('Viaggio eliminato'), findsOneWidget);
     expect(find.text('Viaggio di prova'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    final closing = db.close();
+    await tester.pump(const Duration(seconds: 1));
+    await closing;
+  });
+
+  testWidgets('cambiando scheda ognuna tiene la sua pagina aperta', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final db = AppDatabase(NativeDatabase.memory());
+    final tripId = (await tester.runAsync(
+      () => TripRepository(db).createTrip(
+        title: 'Giappone 2027',
+        destination: 'Tokyo',
+        startDate: DateTime(2027, 4, 1),
+        endDate: DateTime(2027, 4, 15),
+        timeZone: 'Asia/Tokyo',
+        baseCurrency: 'JPY',
+      ),
+    ))!;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const TPlannerApp(),
+      ),
+    );
+    appRouter.go('/trips/$tripId/itinerary');
+    await _settle(tester);
+
+    // Cambio veloce: Spese, Oggi, di nuovo Itinerario.
+    await tester.tap(find.text('Spese'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.text('Oggi'));
+    await _settle(tester);
+    await tester.tap(find.text('Itinerario'));
+    await _settle(tester);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      appRouter.routerDelegate.currentConfiguration.uri.path,
+      '/trips/$tripId/itinerary',
+    );
+    // Le schede già aperte restano montate (fuori scena), con il loro stato.
+    expect(find.byType(ExpensesScreen, skipOffstage: false), findsOneWidget);
+    expect(find.byType(TodayScreen, skipOffstage: false), findsOneWidget);
+    expect(find.byType(ExpensesScreen), findsNothing);
+    expect(find.byType(ItineraryScreen), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     final closing = db.close();
