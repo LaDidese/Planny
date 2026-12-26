@@ -1,6 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/app/theme.dart';
+
 /// Il riquadro da cui nasce una pagina: posizione sullo schermo, angoli e
 /// colore.
 @immutable
@@ -68,6 +70,46 @@ class _ForgetOriginState extends State<_ForgetOrigin> {
 
 /// Chiave del riquadro da cui si apre il viaggio [tripId].
 String tripOriginKey(String tripId) => 'trip:$tripId';
+
+/// Chiave del riquadro da cui si apre il modulo all'indirizzo [path].
+String fabOriginKey(String path) => 'fab:${Uri.parse(path).path}';
+
+/// Registra il pulsante "Nuovo…" di [fabContext] (il contesto del pulsante
+/// stesso, es. da un `Builder`) come riquadro da cui nasce il modulo
+/// all'indirizzo [location]: angoli e colore dal tema dei pulsanti.
+void setFabOrigin(BuildContext fabContext, String location) {
+  final theme = Theme.of(fabContext);
+  TransitionOrigins.set(
+    fabOriginKey(location),
+    originOf(
+      fabContext,
+      radius: const BorderRadius.all(Radius.circular(AppShapes.fab)),
+      color:
+          theme.floatingActionButtonTheme.backgroundColor ??
+          theme.colorScheme.primaryContainer,
+    ),
+  );
+}
+
+/// Rotta di un modulo: se si apre dal pulsante "Nuovo…" nasce da lì
+/// (container transform); aperto in un altro modo resta la pagina di
+/// sempre, con lo scorrimento di iOS.
+GoRouterPageBuilder fabForm(GoRouterWidgetBuilder builder) => (context, state) {
+  final child = builder(context, state);
+  final origin = TransitionOrigins.forPage(
+    state.pageKey,
+    fabOriginKey(state.uri.path),
+  );
+  if (origin == null) {
+    return MaterialPage<void>(key: state.pageKey, child: child);
+  }
+  return containerTransformPage<void>(
+    key: state.pageKey,
+    origin: origin,
+    reduceMotion: MediaQuery.disableAnimationsOf(context),
+    child: child,
+  );
+};
 
 /// Il riquadro di [context] (il suo widget) sullo schermo.
 TransitionOrigin originOf(

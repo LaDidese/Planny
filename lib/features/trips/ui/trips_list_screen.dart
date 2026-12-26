@@ -103,10 +103,16 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
       ),
       // Su iPad dentro la colonna da 840, in basso a destra.
       floatingActionButtonLocation: AppLayout.fabLocation,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.go('/trips/new'),
-        icon: const Icon(Icons.add),
-        label: Text(l10n.tripsNew),
+      floatingActionButton: Builder(
+        // Il contesto del pulsante: da qui nasce il modulo.
+        builder: (fabContext) => FloatingActionButton.extended(
+          onPressed: () {
+            setFabOrigin(fabContext, '/trips/new');
+            context.go('/trips/new');
+          },
+          icon: const Icon(Icons.add),
+          label: Text(l10n.tripsNew),
+        ),
       ),
     );
   }

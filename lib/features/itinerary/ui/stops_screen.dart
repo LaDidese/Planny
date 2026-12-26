@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/app/container_transform.dart';
 import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/database/app_database.dart';
@@ -74,10 +75,16 @@ class StopsScreen extends ConsumerWidget {
       ),
       // Su iPad dentro la colonna da 840, in basso a destra.
       floatingActionButtonLocation: AppLayout.fabLocation,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.go('$base/new'),
-        icon: const Icon(Icons.add_location_alt_outlined),
-        label: Text(l10n.stopsNew),
+      floatingActionButton: Builder(
+        // Il contesto del pulsante: da qui nasce il modulo.
+        builder: (fabContext) => FloatingActionButton.extended(
+          onPressed: () {
+            setFabOrigin(fabContext, '$base/new');
+            context.go('$base/new');
+          },
+          icon: const Icon(Icons.add_location_alt_outlined),
+          label: Text(l10n.stopsNew),
+        ),
       ),
     );
   }

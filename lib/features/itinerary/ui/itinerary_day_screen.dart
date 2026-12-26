@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/app/container_transform.dart';
 import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/database/app_database.dart';
@@ -131,12 +132,19 @@ class _ItineraryDayScreenState extends ConsumerState<ItineraryDayScreen> {
       ),
       // Su iPad dentro la colonna da 840, in basso a destra.
       floatingActionButtonLocation: AppLayout.fabLocation,
-      floatingActionButton: FloatingActionButton.extended(
-        // push: il modulo si apre sopra questa pagina e, chiuso, torna qui.
-        onPressed: () =>
-            context.push('$_base/items/new?date=${formatDayParam(day.date)}'),
-        icon: const Icon(Icons.add),
-        label: Text(l10n.itineraryNewItem),
+      floatingActionButton: Builder(
+        // Il contesto del pulsante: da qui nasce il modulo.
+        builder: (fabContext) => FloatingActionButton.extended(
+          // push: il modulo si apre sopra questa pagina e, chiuso, torna qui.
+          onPressed: () {
+            final location =
+                '$_base/items/new?date=${formatDayParam(day.date)}';
+            setFabOrigin(fabContext, location);
+            context.push(location);
+          },
+          icon: const Icon(Icons.add),
+          label: Text(l10n.itineraryNewItem),
+        ),
       ),
       body: Column(
         children: [

@@ -96,7 +96,7 @@ final appRouter = GoRouter(
       routes: [
         GoRoute(
           path: 'new',
-          builder: (context, state) => const TripFormScreen(),
+          pageBuilder: fabForm((context, state) => const TripFormScreen()),
         ),
         // Il parametro :tripId sta su un livello a sé, sopra la barra in
         // basso. go_router vuole che le schede abbiano un indirizzo di
@@ -197,9 +197,11 @@ final _todayRoutes = <RouteBase>[
   GoRoute(
     path: 'items/new',
     parentNavigatorKey: rootNavigatorKey,
-    builder: (context, state) => ItemFormScreen(
-      tripId: state.pathParameters['tripId']!,
-      initialDate: parseDayParam(state.uri.queryParameters['date']),
+    pageBuilder: fabForm(
+      (context, state) => ItemFormScreen(
+        tripId: state.pathParameters['tripId']!,
+        initialDate: parseDayParam(state.uri.queryParameters['date']),
+      ),
     ),
   ),
   GoRoute(
@@ -236,9 +238,11 @@ final _checklistRoutes = <RouteBase>[
   GoRoute(
     path: 'items/new',
     parentNavigatorKey: rootNavigatorKey,
-    builder: (context, state) => ChecklistItemFormScreen(
-      tripId: state.pathParameters['tripId']!,
-      categoryId: state.uri.queryParameters['category'],
+    pageBuilder: fabForm(
+      (context, state) => ChecklistItemFormScreen(
+        tripId: state.pathParameters['tripId']!,
+        categoryId: state.uri.queryParameters['category'],
+      ),
     ),
   ),
   GoRoute(
@@ -266,9 +270,11 @@ final _itineraryRoutes = <RouteBase>[
   GoRoute(
     path: 'items/new',
     parentNavigatorKey: rootNavigatorKey,
-    builder: (context, state) => ItemFormScreen(
-      tripId: state.pathParameters['tripId']!,
-      initialDate: parseDayParam(state.uri.queryParameters['date']),
+    pageBuilder: fabForm(
+      (context, state) => ItemFormScreen(
+        tripId: state.pathParameters['tripId']!,
+        initialDate: parseDayParam(state.uri.queryParameters['date']),
+      ),
     ),
   ),
   GoRoute(
@@ -289,8 +295,10 @@ final _itineraryRoutes = <RouteBase>[
       GoRoute(
         path: 'new',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) =>
-            StopFormScreen(tripId: state.pathParameters['tripId']!),
+        pageBuilder: fabForm(
+          (context, state) =>
+              StopFormScreen(tripId: state.pathParameters['tripId']!),
+        ),
       ),
       GoRoute(
         path: ':stopId',
@@ -309,8 +317,10 @@ final _expensesRoutes = <RouteBase>[
   GoRoute(
     path: 'new',
     parentNavigatorKey: rootNavigatorKey,
-    builder: (context, state) =>
-        ExpenseFormScreen(tripId: state.pathParameters['tripId']!),
+    pageBuilder: fabForm(
+      (context, state) =>
+          ExpenseFormScreen(tripId: state.pathParameters['tripId']!),
+    ),
   ),
   GoRoute(
     path: ':expenseId',
@@ -364,7 +374,7 @@ List<RouteBase> _documentRoutes(String tab, {String prefix = ''}) => [
   GoRoute(
     path: '${prefix}new',
     parentNavigatorKey: rootNavigatorKey,
-    builder: (context, state) {
+    pageBuilder: fabForm((context, state) {
       final picked = state.extra is PickedDocument
           ? state.extra! as PickedDocument
           : null;
@@ -375,7 +385,7 @@ List<RouteBase> _documentRoutes(String tab, {String prefix = ''}) => [
         initialItemId: state.uri.queryParameters['item'],
         initialChecklistItemId: state.uri.queryParameters['checklistItem'],
       );
-    },
+    }),
   ),
   GoRoute(
     path: '$prefix:documentId',
