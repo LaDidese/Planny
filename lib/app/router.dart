@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/features/account/ui/account_screen.dart';
 import 'package:tplanner/features/checklist/ui/checklist_item_form_screen.dart';
 import 'package:tplanner/features/checklist/ui/checklist_screen.dart';
 import 'package:tplanner/core/utils/dates.dart';
@@ -81,6 +82,11 @@ final appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: '/trips',
   routes: [
+    // Account (dal pulsante in I miei viaggi).
+    GoRoute(
+      path: '/account',
+      builder: (context, state) => const AccountScreen(),
+    ),
     GoRoute(
       path: '/trips',
       builder: (context, state) => const TripsListScreen(),

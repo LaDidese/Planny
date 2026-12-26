@@ -1722,6 +1722,156 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'cambio di mercato'**
   String get currencyPickerMarket;
+
+  /// No description provided for @accountTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Account'**
+  String get accountTitle;
+
+  /// No description provided for @accountSignIn.
+  ///
+  /// In it, this message translates to:
+  /// **'Accedi'**
+  String get accountSignIn;
+
+  /// No description provided for @accountRegister.
+  ///
+  /// In it, this message translates to:
+  /// **'Registrati'**
+  String get accountRegister;
+
+  /// No description provided for @accountCreate.
+  ///
+  /// In it, this message translates to:
+  /// **'Crea account'**
+  String get accountCreate;
+
+  /// No description provided for @accountName.
+  ///
+  /// In it, this message translates to:
+  /// **'Nome'**
+  String get accountName;
+
+  /// No description provided for @accountNameHelper.
+  ///
+  /// In it, this message translates to:
+  /// **'Come ti vedranno gli altri'**
+  String get accountNameHelper;
+
+  /// No description provided for @accountNameRequired.
+  ///
+  /// In it, this message translates to:
+  /// **'Scrivi il tuo nome'**
+  String get accountNameRequired;
+
+  /// No description provided for @accountEmail.
+  ///
+  /// In it, this message translates to:
+  /// **'Email'**
+  String get accountEmail;
+
+  /// No description provided for @accountPassword.
+  ///
+  /// In it, this message translates to:
+  /// **'Password'**
+  String get accountPassword;
+
+  /// No description provided for @accountPasswordHelper.
+  ///
+  /// In it, this message translates to:
+  /// **'Almeno 8 caratteri'**
+  String get accountPasswordHelper;
+
+  /// No description provided for @accountPasswordRequired.
+  ///
+  /// In it, this message translates to:
+  /// **'Scrivi la password'**
+  String get accountPasswordRequired;
+
+  /// No description provided for @accountForgot.
+  ///
+  /// In it, this message translates to:
+  /// **'Password dimenticata?'**
+  String get accountForgot;
+
+  /// No description provided for @accountToRegister.
+  ///
+  /// In it, this message translates to:
+  /// **'Non hai un account? Registrati'**
+  String get accountToRegister;
+
+  /// No description provided for @accountToSignIn.
+  ///
+  /// In it, this message translates to:
+  /// **'Hai già un account? Accedi'**
+  String get accountToSignIn;
+
+  /// No description provided for @accountSend.
+  ///
+  /// In it, this message translates to:
+  /// **'Invia'**
+  String get accountSend;
+
+  /// No description provided for @accountResetSent.
+  ///
+  /// In it, this message translates to:
+  /// **'Ti abbiamo mandato un\'email per reimpostare la password'**
+  String get accountResetSent;
+
+  /// No description provided for @accountIntro.
+  ///
+  /// In it, this message translates to:
+  /// **'Con un account potrai condividere i viaggi con altre persone. I viaggi restano su questo telefono anche senza.'**
+  String get accountIntro;
+
+  /// No description provided for @accountErrorWrongCredentials.
+  ///
+  /// In it, this message translates to:
+  /// **'Email o password non corretti'**
+  String get accountErrorWrongCredentials;
+
+  /// No description provided for @accountErrorEmailInUse.
+  ///
+  /// In it, this message translates to:
+  /// **'Questa email è già registrata'**
+  String get accountErrorEmailInUse;
+
+  /// No description provided for @accountErrorInvalidEmail.
+  ///
+  /// In it, this message translates to:
+  /// **'Email non valida'**
+  String get accountErrorInvalidEmail;
+
+  /// No description provided for @accountErrorWeakPassword.
+  ///
+  /// In it, this message translates to:
+  /// **'La password deve avere almeno 8 caratteri'**
+  String get accountErrorWeakPassword;
+
+  /// No description provided for @accountErrorNetwork.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna connessione: riprova più tardi'**
+  String get accountErrorNetwork;
+
+  /// No description provided for @accountErrorTooMany.
+  ///
+  /// In it, this message translates to:
+  /// **'Troppi tentativi: riprova più tardi'**
+  String get accountErrorTooMany;
+
+  /// No description provided for @accountErrorUnavailable.
+  ///
+  /// In it, this message translates to:
+  /// **'Account non disponibile su questa versione dell\'app'**
+  String get accountErrorUnavailable;
+
+  /// No description provided for @accountErrorUnknown.
+  ///
+  /// In it, this message translates to:
+  /// **'Qualcosa è andato storto: riprova'**
+  String get accountErrorUnknown;
 }
 
 class _AppLocalizationsDelegate

@@ -1020,4 +1020,83 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get currencyPickerMarket => 'cambio di mercato';
+
+  @override
+  String get accountTitle => 'Account';
+
+  @override
+  String get accountSignIn => 'Accedi';
+
+  @override
+  String get accountRegister => 'Registrati';
+
+  @override
+  String get accountCreate => 'Crea account';
+
+  @override
+  String get accountName => 'Nome';
+
+  @override
+  String get accountNameHelper => 'Come ti vedranno gli altri';
+
+  @override
+  String get accountNameRequired => 'Scrivi il tuo nome';
+
+  @override
+  String get accountEmail => 'Email';
+
+  @override
+  String get accountPassword => 'Password';
+
+  @override
+  String get accountPasswordHelper => 'Almeno 8 caratteri';
+
+  @override
+  String get accountPasswordRequired => 'Scrivi la password';
+
+  @override
+  String get accountForgot => 'Password dimenticata?';
+
+  @override
+  String get accountToRegister => 'Non hai un account? Registrati';
+
+  @override
+  String get accountToSignIn => 'Hai già un account? Accedi';
+
+  @override
+  String get accountSend => 'Invia';
+
+  @override
+  String get accountResetSent =>
+      'Ti abbiamo mandato un\'email per reimpostare la password';
+
+  @override
+  String get accountIntro =>
+      'Con un account potrai condividere i viaggi con altre persone. I viaggi restano su questo telefono anche senza.';
+
+  @override
+  String get accountErrorWrongCredentials => 'Email o password non corretti';
+
+  @override
+  String get accountErrorEmailInUse => 'Questa email è già registrata';
+
+  @override
+  String get accountErrorInvalidEmail => 'Email non valida';
+
+  @override
+  String get accountErrorWeakPassword =>
+      'La password deve avere almeno 8 caratteri';
+
+  @override
+  String get accountErrorNetwork => 'Nessuna connessione: riprova più tardi';
+
+  @override
+  String get accountErrorTooMany => 'Troppi tentativi: riprova più tardi';
+
+  @override
+  String get accountErrorUnavailable =>
+      'Account non disponibile su questa versione dell\'app';
+
+  @override
+  String get accountErrorUnknown => 'Qualcosa è andato storto: riprova';
 }
