@@ -26,7 +26,7 @@ String authErrorText(AppLocalizations l10n, AuthError error) => switch (error) {
 };
 
 /// Pagina "Account" (da I miei viaggi): senza accesso i moduli Accedi e
-/// Registrati; con l'accesso nome ed email.
+/// Registrati; con l'accesso nome ed email, modifica nome, esci ed elimina.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
@@ -82,25 +82,232 @@ class _Message extends StatelessWidget {
   }
 }
 
-/// Con l'accesso: chi sei.
-class _SignedIn extends StatelessWidget {
+/// Con l'accesso: chi sei, poi modifica nome, esci, elimina account.
+class _SignedIn extends ConsumerWidget {
   const _SignedIn({required this.user});
 
   final AppUser user;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final error = Theme.of(context).colorScheme.error;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.block),
-      child: ListBlock(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ListTile(
-            leading: AccountInitial(name: user.displayName),
-            title: Text(user.displayName),
-            subtitle: Text(user.email),
+          ListBlock(
+            children: [
+              ListTile(
+                leading: AccountInitial(name: user.displayName),
+                title: Text(user.displayName),
+                subtitle: Text(user.email),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.cardGap),
+          ListBlock(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: Text(l10n.accountEditName),
+                onTap: () => _editName(context, ref),
+              ),
+              ListTile(
+                leading: const Icon(Icons.logout),
+                title: Text(l10n.accountSignOut),
+                onTap: () => _signOut(context, ref),
+              ),
+              ListTile(
+                leading: Icon(Icons.delete_outline, color: error),
+                title: Text(l10n.accountDelete, style: TextStyle(color: error)),
+                onTap: () => _delete(context, ref),
+              ),
+            ],
           ),
         ],
       ),
+    );
+  }
+
+  /// Esegue [action]; se fallisce lo dice con un messaggio in basso.
+  static Future<void> _run(
+    BuildContext context,
+    Future<void> Function() action, {
+    String? done,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    String? text = done;
+    try {
+      await action();
+    } on AuthException catch (e) {
+      text = authErrorText(l10n, e.error);
+    }
+    if (text == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _editName(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final auth = ref.read(authServiceProvider);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => _TextDialog(
+        title: l10n.accountEditName,
+        label: l10n.accountName,
+        initial: user.displayName,
+        confirm: l10n.formSave,
+        capitalization: TextCapitalization.words,
+      ),
+    );
+    if (name == null || !context.mounted) return;
+    await _run(context, () => auth.updateName(name));
+  }
+
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final auth = ref.read(authServiceProvider);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.accountSignOutTitle),
+        content: Text(l10n.accountTripsStay),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.formCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.accountSignOut),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    await _run(context, auth.signOut);
+  }
+
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final auth = ref.read(authServiceProvider);
+    final password = await showDialog<String>(
+      context: context,
+      builder: (context) => _TextDialog(
+        title: l10n.accountDeleteTitle,
+        messages: [l10n.accountDeleteMessage, l10n.accountTripsStay],
+        label: l10n.accountDeletePassword,
+        confirm: l10n.formDelete,
+        destructive: true,
+        obscure: true,
+      ),
+    );
+    if (password == null || !context.mounted) return;
+    await _run(
+      context,
+      () => auth.deleteAccount(password: password),
+      done: l10n.accountDeleted,
+    );
+  }
+}
+
+/// Dialogo con un campo di testo: restituisce il testo o null.
+class _TextDialog extends StatefulWidget {
+  const _TextDialog({
+    required this.title,
+    required this.label,
+    required this.confirm,
+    this.messages = const [],
+    this.initial = '',
+    this.destructive = false,
+    this.obscure = false,
+    this.capitalization = TextCapitalization.none,
+  });
+
+  final String title;
+
+  /// Paragrafi sopra il campo.
+  final List<String> messages;
+  final String label;
+  final String initial;
+  final String confirm;
+
+  /// Pulsante pieno rosso (elimina).
+  final bool destructive;
+  final bool obscure;
+  final TextCapitalization capitalization;
+
+  @override
+  State<_TextDialog> createState() => _TextDialogState();
+}
+
+class _TextDialogState extends State<_TextDialog> {
+  late final _text = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final m in widget.messages) ...[
+            Text(m),
+            const SizedBox(height: 12),
+          ],
+          TextField(
+            controller: _text,
+            autofocus: true,
+            obscureText: widget.obscure,
+            autocorrect: !widget.obscure,
+            enableSuggestions: !widget.obscure,
+            textCapitalization: widget.capitalization,
+            autofillHints: widget.obscure
+                ? const [AutofillHints.password]
+                : null,
+            decoration: InputDecoration(labelText: widget.label),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.formCancel),
+        ),
+        ListenableBuilder(
+          listenable: _text,
+          builder: (context, _) {
+            final ready = _text.text.trim().isNotEmpty;
+            void done() => Navigator.of(context).pop(_text.text);
+            return widget.destructive
+                ? FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.error,
+                      foregroundColor: colors.onError,
+                    ),
+                    onPressed: ready ? done : null,
+                    child: Text(widget.confirm),
+                  )
+                : TextButton(
+                    onPressed: ready ? done : null,
+                    child: Text(widget.confirm),
+                  );
+          },
+        ),
+      ],
     );
   }
 }

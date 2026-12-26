@@ -456,5 +456,14 @@
   "accountErrorNetwork": "Nessuna connessione: riprova più tardi",
   "accountErrorTooMany": "Troppi tentativi: riprova più tardi",
   "accountErrorUnavailable": "Account non disponibile su questa versione dell'app",
-  "accountErrorUnknown": "Qualcosa è andato storto: riprova"
+  "accountErrorUnknown": "Qualcosa è andato storto: riprova",
+  "accountEditName": "Modifica nome",
+  "accountSignOut": "Esci",
+  "accountSignOutTitle": "Uscire dall'account?",
+  "accountTripsStay": "I viaggi restano su questo telefono.",
+  "accountDelete": "Elimina account",
+  "accountDeleteTitle": "Eliminare l'account?",
+  "accountDeleteMessage": "L'account sparisce e non si può recuperare.",
+  "accountDeletePassword": "Scrivi la password per confermare",
+  "accountDeleted": "Account eliminato"
 }

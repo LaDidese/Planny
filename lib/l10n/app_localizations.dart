@@ -1872,6 +1872,60 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Qualcosa è andato storto: riprova'**
   String get accountErrorUnknown;
+
+  /// No description provided for @accountEditName.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifica nome'**
+  String get accountEditName;
+
+  /// No description provided for @accountSignOut.
+  ///
+  /// In it, this message translates to:
+  /// **'Esci'**
+  String get accountSignOut;
+
+  /// No description provided for @accountSignOutTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Uscire dall\'account?'**
+  String get accountSignOutTitle;
+
+  /// No description provided for @accountTripsStay.
+  ///
+  /// In it, this message translates to:
+  /// **'I viaggi restano su questo telefono.'**
+  String get accountTripsStay;
+
+  /// No description provided for @accountDelete.
+  ///
+  /// In it, this message translates to:
+  /// **'Elimina account'**
+  String get accountDelete;
+
+  /// No description provided for @accountDeleteTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Eliminare l\'account?'**
+  String get accountDeleteTitle;
+
+  /// No description provided for @accountDeleteMessage.
+  ///
+  /// In it, this message translates to:
+  /// **'L\'account sparisce e non si può recuperare.'**
+  String get accountDeleteMessage;
+
+  /// No description provided for @accountDeletePassword.
+  ///
+  /// In it, this message translates to:
+  /// **'Scrivi la password per confermare'**
+  String get accountDeletePassword;
+
+  /// No description provided for @accountDeleted.
+  ///
+  /// In it, this message translates to:
+  /// **'Account eliminato'**
+  String get accountDeleted;
 }
 
 class _AppLocalizationsDelegate

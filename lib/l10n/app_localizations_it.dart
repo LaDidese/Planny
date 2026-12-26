@@ -1099,4 +1099,32 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get accountErrorUnknown => 'Qualcosa è andato storto: riprova';
+
+  @override
+  String get accountEditName => 'Modifica nome';
+
+  @override
+  String get accountSignOut => 'Esci';
+
+  @override
+  String get accountSignOutTitle => 'Uscire dall\'account?';
+
+  @override
+  String get accountTripsStay => 'I viaggi restano su questo telefono.';
+
+  @override
+  String get accountDelete => 'Elimina account';
+
+  @override
+  String get accountDeleteTitle => 'Eliminare l\'account?';
+
+  @override
+  String get accountDeleteMessage =>
+      'L\'account sparisce e non si può recuperare.';
+
+  @override
+  String get accountDeletePassword => 'Scrivi la password per confermare';
+
+  @override
+  String get accountDeleted => 'Account eliminato';
 }

@@ -229,4 +229,108 @@ void main() {
     expect(find.byType(TextFormField), findsNothing);
     await closeDatabase(tester, db.close);
   });
+
+  group('con l\'accesso', () {
+    Finder inDialog(String text) => find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text(text),
+    );
+
+    Future<FakeAuthService> signedIn(WidgetTester tester) async {
+      final auth = FakeAuthService(signedIn: _davide);
+      await open(tester, auth);
+      return auth;
+    }
+
+    testWidgets('modifica nome', (tester) async {
+      final auth = await signedIn(tester);
+
+      await tester.tap(find.text('Modifica nome'));
+      await settle(tester);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'Davide D.',
+      );
+      await tester.tap(inDialog('Salva'));
+      await settle(tester);
+
+      expect(auth.currentUser?.displayName, 'Davide D.');
+      expect(find.text('Davide D.'), findsOneWidget);
+      await closeDatabase(tester, db.close);
+    });
+
+    testWidgets('esci: Annulla resta dentro, Esci torna ad Accedi', (
+      tester,
+    ) async {
+      final auth = await signedIn(tester);
+
+      await tester.tap(find.text('Esci'));
+      await settle(tester);
+      expect(find.text("Uscire dall'account?"), findsOneWidget);
+      expect(inDialog('I viaggi restano su questo telefono.'), findsOneWidget);
+      await tester.tap(inDialog('Annulla'));
+      await settle(tester);
+      expect(auth.currentUser, isNotNull);
+
+      await tester.tap(find.text('Esci'));
+      await settle(tester);
+      await tester.tap(inDialog('Esci'));
+      await settle(tester);
+      expect(auth.currentUser, isNull);
+      expect(find.widgetWithText(FilledButton, 'Accedi'), findsOneWidget);
+      await closeDatabase(tester, db.close);
+    });
+
+    testWidgets('elimina con password sbagliata: errore, account resta', (
+      tester,
+    ) async {
+      final auth = await signedIn(tester);
+
+      await tester.tap(find.text('Elimina account'));
+      await settle(tester);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'sbagliata',
+      );
+      await tester.pump();
+      await tester.tap(inDialog('Elimina'));
+      await settle(tester);
+
+      expect(find.text('Email o password non corretti'), findsOneWidget);
+      expect(auth.hasAccount('davide@esempio.it'), isTrue);
+      expect(auth.currentUser, isNotNull);
+      await closeDatabase(tester, db.close);
+    });
+
+    testWidgets('elimina con la password giusta: torna ad Accedi', (
+      tester,
+    ) async {
+      final auth = await signedIn(tester);
+
+      await tester.tap(find.text('Elimina account'));
+      await settle(tester);
+      expect(inDialog('I viaggi restano su questo telefono.'), findsOneWidget);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'password1',
+      );
+      await tester.pump();
+      await tester.tap(inDialog('Elimina'));
+      await settle(tester);
+
+      expect(auth.hasAccount('davide@esempio.it'), isFalse);
+      expect(auth.currentUser, isNull);
+      expect(find.widgetWithText(FilledButton, 'Accedi'), findsOneWidget);
+      await closeDatabase(tester, db.close);
+    });
+  });
 }

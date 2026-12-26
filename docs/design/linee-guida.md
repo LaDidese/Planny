@@ -227,6 +227,10 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
 ### Pagina iniziale
 - Titolo grande "I miei viaggi" (`PageTitle`) sotto la barra di stato; scorre con
   il contenuto, nessuna barra in alto.
+- A destra del titolo il pulsante **Account** (`IconButton`, tooltip
+  "Account"): senza accesso `account_circle_outlined` da 32; con l'accesso
+  l'iniziale del nome in un cerchio `primaryContainer`/`onPrimaryContainer`
+  (`AccountInitial`, raggio 16).
 - Sezioni **"In arrivo"** (anche i viaggi in corso) e **"Passati"**, con
   `SectionHeader.inBlock` (la lista ha 12 ai lati: il testo resta a 20 come
   il titolo grande).
@@ -257,6 +261,26 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
   azioni sulla riga ("Archivia viaggio" / "Ripristina viaggio", "Elimina
   viaggio").
 - Pagina "Altro": `PageTitle` e le voci in un `ListBlock`.
+
+### Account
+- Pagina dal pulsante in I miei viaggi: `RoundBackButton`, `PageTitle`
+  "Account", colonna da 840 su iPad.
+- **Senza accesso:** una riga `bodyMedium` `onSurfaceVariant` (a cosa serve
+  l'account), poi i campi del modulo (testo a 20 dal bordo come il titolo),
+  `FilledButton` largo alto 48 ("Accedi" / "Crea account"), sotto i
+  `TextButton` "Password dimenticata?" e "Non hai un account? Registrati" /
+  "Hai già un account? Accedi". Errore di Firebase sopra il pulsante in
+  `error` (`liveRegion` per VoiceOver); i campi restano compilati. Mentre
+  si aspetta, i pulsanti sono spenti.
+- **Registrati:** nome (aiuto "Come ti vedranno gli altri"), email, password
+  (aiuto "Almeno 8 caratteri").
+- **Con l'accesso:** un `ListBlock` con `AccountInitial`, nome ed email; un
+  secondo con "Modifica nome" (`edit_outlined`), "Esci" (`logout`) ed
+  "Elimina account" (`delete_outline`, testo e icona in `error`). Esci ed
+  Elimina chiedono conferma e dicono "I viaggi restano su questo telefono.";
+  Elimina vuole la password, con `FilledButton` `error`/`onError`.
+- Senza configurazione di Firebase: solo il messaggio "Account non
+  disponibile su questa versione dell'app".
 
 ### Impostazioni del viaggio
 - Da Altro → "Impostazioni del viaggio" (`settings_outlined`, freccia a
@@ -695,5 +719,6 @@ Icona grande (64) in `primary`, una frase in `bodyLarge` che dice cosa fare
 | Barra "completata" con Allega e Annulla | `lib/features/checklist/ui/checklist_done_bar.dart` |
 | Spese: soldi (decimali, conversione, formato), elenco valute | `lib/core/money/` (`money.dart`, `currencies.dart`, `amount_input_formatter.dart`) |
 | Spese: stile delle categorie, riepilogo, riga, modulo, riga del cambio, selettore valute, scontrino | `lib/features/expenses/ui/` |
+| Pagina Account, pulsante Account, iniziale del nome | `lib/features/account/ui/` (`account_screen.dart`, `account_button.dart`) |
 | I miei viaggi (sezione Archiviati), Altro, Impostazioni del viaggio, modulo del viaggio | `lib/features/trips/ui/` (`trips_list_screen.dart`, `trip_more_screen.dart`, `trip_settings_screen.dart`, `trip_form_screen.dart`) |
 | Pagina Oggi, card Adesso, Dopo, Da fare oggi e Preparazione viaggio, radar | `lib/features/today/ui/` |
