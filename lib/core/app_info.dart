@@ -2,6 +2,6 @@
 /// cambi, radar). Questi servizi pubblici chiedono un User-Agent
 /// riconoscibile. Deve restare uguale a `version` di `pubspec.yaml`
 /// (senza il numero di build): lo controlla test/core/app_info_test.dart.
-const appVersion = '0.11.2';
+const appVersion = '0.11.3';
 
 const appUserAgent = 'Planny/$appVersion (app di viaggio)';
