@@ -10,6 +10,7 @@ import 'package:tplanner/core/utils/clock.dart';
 import 'package:tplanner/core/utils/dates.dart';
 import 'package:tplanner/core/widgets/icon_square.dart';
 import 'package:tplanner/core/widgets/list_block.dart';
+import 'package:tplanner/app/container_transform.dart';
 import 'package:tplanner/core/widgets/page_title.dart';
 import 'package:tplanner/core/widgets/swipeable.dart';
 import 'package:tplanner/core/widgets/pill_label.dart';
@@ -263,8 +264,20 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
   }
 }
 
-void _openTrip(BuildContext context, Trip trip) =>
-    context.go('/trips/${trip.id}/today');
+/// Apre il viaggio: la sua pagina nasce dal riquadro di [context] (la
+/// card o la riga), con i suoi angoli e il suo colore.
+void _openTrip(
+  BuildContext context,
+  Trip trip, {
+  required BorderRadius radius,
+  required Color color,
+}) {
+  TransitionOrigins.set(
+    tripOriginKey(trip.id),
+    originOf(context, radius: radius, color: color),
+  );
+  context.go('/trips/${trip.id}/today');
+}
 
 /// La card grande del prossimo viaggio (o di quello in corso).
 class _FeaturedTripCard extends StatelessWidget {
@@ -296,7 +309,12 @@ class _FeaturedTripCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _openTrip(context, trip),
+        onTap: () => _openTrip(
+          context,
+          trip,
+          radius: const BorderRadius.all(Radius.circular(AppShapes.extraLarge)),
+          color: colors.primary,
+        ),
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -414,7 +432,16 @@ class _TripRow extends StatelessWidget {
         ),
       ),
       trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
-      onTap: () => _openTrip(context, trip),
+      onTap: () {
+        // Forma e colore del riquadro della riga nel suo blocco.
+        final block = ListBlockItemScope.maybeOf(context);
+        _openTrip(
+          context,
+          trip,
+          radius: block?.borderRadius ?? BorderRadius.zero,
+          color: block?.color ?? ListBlock.colorOf(context),
+        );
+      },
     );
   }
 }

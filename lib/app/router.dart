@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 
+import 'package:tplanner/app/container_transform.dart';
 import 'package:tplanner/app/fade_through_branches.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -114,10 +115,23 @@ final appRouter = GoRouter(
             // Le schermate di un viaggio stanno "sopra" l'elenco:
             // la freccia indietro (o lo swipe su iOS) riporta all'elenco.
             StatefulShellRoute(
-              builder: (context, state, navigationShell) => TripShell(
-                tripId: state.pathParameters['tripId']!,
-                navigationShell: navigationShell,
-              ),
+              // Aperto da I miei viaggi: la pagina nasce dal riquadro
+              // toccato (container transform); da un link, dissolvenza.
+              pageBuilder: (context, state, navigationShell) {
+                final tripId = state.pathParameters['tripId']!;
+                return containerTransformPage<void>(
+                  key: state.pageKey,
+                  origin: TransitionOrigins.forPage(
+                    state.pageKey,
+                    tripOriginKey(tripId),
+                  ),
+                  reduceMotion: MediaQuery.disableAnimationsOf(context),
+                  child: TripShell(
+                    tripId: tripId,
+                    navigationShell: navigationShell,
+                  ),
+                );
+              },
               // Cambiando scheda: dissolvenza "fade through" di M3.
               navigatorContainerBuilder: (context, navigationShell, children) =>
                   FadeThroughBranches(
