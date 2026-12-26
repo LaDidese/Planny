@@ -89,6 +89,13 @@ Ogni funzionalità ha due sottocartelle:
 - `data/`: tabelle, repository e provider;
 - `ui/`: schermate e widget.
 
+## Configurazione di Firebase (una volta)
+- Console Firebase: progetto con server in Europa; **Authentication → Email/Password attivo**
+  (senza, l'accesso risponde "Qualcosa è andato storto"); template delle email in italiano.
+- App iOS `it.didone.tplanner`: `GoogleService-Info.plist` va **aggiunto al target Runner nel
+  progetto Xcode** (non basta copiarlo in `ios/Runner/`). Senza, l'app parte senza account e
+  la console di sviluppo stampa "Firebase non avviato: …".
+
 ## Navigazione
 - Avvio: **I miei viaggi** (elenco, più il pulsante "Nuovo viaggio"); in alto a destra il pulsante **Account** (accesso facoltativo: l'app funziona anche senza). Alla prima apertura la **schermata iniziale** (Accedi, Crea account, Continua come ospite), ricordata nella tabella `app_settings`.
 - Dentro un viaggio, barra in basso con: **Oggi · Itinerario · Checklist · Spese · Altro**.

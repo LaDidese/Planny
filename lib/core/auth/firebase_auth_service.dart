@@ -4,7 +4,10 @@ import 'package:tplanner/core/auth/auth_service.dart';
 
 /// [AuthService] con Firebase Authentication (email e password).
 class FirebaseAuthService implements AuthService {
-  FirebaseAuthService(this._auth);
+  FirebaseAuthService(this._auth) {
+    // Le email di Firebase (password dimenticata) in italiano.
+    _auth.setLanguageCode('it');
+  }
 
   final FirebaseAuth _auth;
 
@@ -55,9 +58,11 @@ class FirebaseAuthService implements AuthService {
       email: email.trim(),
       password: password,
     );
-    final user = credential.user!;
-    await user.updateDisplayName(name.trim());
-    await user.reload();
+    // Da qui l'account esiste: se il nome non si salva (rete persa) la
+    // registrazione è comunque riuscita, e la pagina Account chiede il nome.
+    try {
+      await credential.user!.updateDisplayName(name.trim());
+    } catch (_) {}
   });
 
   @override
@@ -72,9 +77,9 @@ class FirebaseAuthService implements AuthService {
 
   @override
   Future<void> updateName(String name) => _guard(() async {
-    final user = _auth.currentUser!;
-    await user.updateDisplayName(name.trim());
-    await user.reload();
+    // updateDisplayName avvisa già userChanges: niente reload, che senza
+    // rete darebbe un errore anche con il nome salvato.
+    await _auth.currentUser!.updateDisplayName(name.trim());
   });
 
   @override

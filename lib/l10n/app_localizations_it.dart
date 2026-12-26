@@ -1141,4 +1141,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get welcomeGuestHint => 'Potrai accedere più tardi da I miei viaggi.';
+
+  @override
+  String get accountAddName => 'Aggiungi il tuo nome';
 }

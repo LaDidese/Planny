@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -38,7 +39,11 @@ void main() {
     }
   }
 
-  Future<void> pumpApp(WidgetTester tester, AuthService auth) async {
+  Future<void> pumpApp(
+    WidgetTester tester,
+    AuthService auth, {
+    List<Override> extra = const [],
+  }) async {
     appRouter.go('/trips');
     await tester.pumpWidget(
       ProviderScope(
@@ -47,6 +52,7 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
           authServiceProvider.overrideWithValue(auth),
+          ...extra,
         ],
         child: const TPlannerApp(),
       ),
@@ -144,6 +150,23 @@ void main() {
 
     expect(find.text('I miei viaggi'), findsOneWidget);
     expect(welcome(), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('se la scelta non si legge, l\'app si apre lo stesso', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      FakeAuthService(),
+      extra: [
+        welcomeDoneProvider.overrideWith(
+          (ref) => Stream<bool>.error(StateError('database')),
+        ),
+      ],
+    );
+
+    expect(find.text('I miei viaggi'), findsOneWidget);
     await close(tester);
   });
 }

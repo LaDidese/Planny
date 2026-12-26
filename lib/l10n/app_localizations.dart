@@ -1950,6 +1950,12 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Potrai accedere più tardi da I miei viaggi.'**
   String get welcomeGuestHint;
+
+  /// No description provided for @accountAddName.
+  ///
+  /// In it, this message translates to:
+  /// **'Aggiungi il tuo nome'**
+  String get accountAddName;
 }
 
 class _AppLocalizationsDelegate

@@ -31,6 +31,9 @@ class WelcomeGate extends ConsumerWidget {
     final user = ref.watch(currentUserProvider);
     final done = ref.watch(welcomeDoneProvider);
     if (user.value != null || done.value == true) return child;
+    // L'account è facoltativo: se non si riesce a leggere la scelta (o chi
+    // ha fatto l'accesso), si entra nell'app invece di restare bloccati.
+    if (user.hasError || done.hasError) return child;
     if (!user.hasValue || !done.hasValue) {
       // Un attimo, mentre si legge il database: solo lo sfondo.
       return ColoredBox(color: Theme.of(context).colorScheme.surface);

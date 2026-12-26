@@ -333,4 +333,41 @@ void main() {
       await closeDatabase(tester, db.close);
     });
   });
+
+  testWidgets('registrati, nome non salvato: "Aggiungi il tuo nome"', (
+    tester,
+  ) async {
+    final auth = FakeAuthService()..failNameAfterRegister = true;
+    await open(tester, auth);
+    await tester.tap(find.text('Non hai un account? Registrati'));
+    await settle(tester);
+
+    await fill(tester, 'Nome', 'Davide');
+    await fill(tester, 'Email', 'davide@esempio.it');
+    await fill(tester, 'Password', '12345678');
+    await tapButton(tester, 'Crea account');
+
+    // L'account c'è: niente errore, ma si chiede il nome.
+    expect(auth.currentUser?.displayName, '');
+    expect(find.text('Aggiungi il tuo nome'), findsOneWidget);
+    await tester.tap(find.text('Aggiungi il tuo nome'));
+    await settle(tester);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Davide',
+    );
+    await tester.pump();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Salva'),
+      ),
+    );
+    await settle(tester);
+    expect(auth.currentUser?.displayName, 'Davide');
+    await closeDatabase(tester, db.close);
+  });
 }

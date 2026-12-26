@@ -21,6 +21,9 @@ class FakeAuthService implements AuthService {
   /// Attesa prima di rispondere (per provare i doppi tocchi).
   Duration delay = Duration.zero;
 
+  /// Come Firebase senza rete dopo la creazione: l'account c'è, il nome no.
+  bool failNameAfterRegister = false;
+
   /// La prossima azione fallisce con [error].
   void failNext(AuthError error) => _failNext = error;
 
@@ -71,11 +74,14 @@ class FakeAuthService implements AuthService {
     if (_accounts.containsKey(key)) {
       throw const AuthException(AuthError.emailInUse);
     }
-    final user = AppUser(
-      uid: 'uid-${_accounts.length + 1}',
-      email: key,
-      displayName: name.trim(),
-    );
+    // Come Firebase: prima l'account senza nome, poi il nome.
+    final uid = 'uid-${_accounts.length + 1}';
+    final unnamed = AppUser(uid: uid, email: key, displayName: '');
+    _accounts[key] = (password: password, user: unnamed);
+    _set(unnamed);
+    if (failNameAfterRegister) return;
+    await Future<void>.delayed(Duration.zero);
+    final user = AppUser(uid: uid, email: key, displayName: name.trim());
     _accounts[key] = (password: password, user: user);
     _set(user);
   }

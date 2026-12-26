@@ -99,11 +99,21 @@ class _SignedIn extends ConsumerWidget {
         children: [
           ListBlock(
             children: [
-              ListTile(
-                leading: AccountInitial(name: user.displayName),
-                title: Text(user.displayName),
-                subtitle: Text(user.email),
-              ),
+              // Senza nome (non salvato alla registrazione): lo si chiede.
+              if (user.displayName.trim().isEmpty)
+                ListTile(
+                  leading: AccountInitial(name: user.displayName),
+                  title: Text(l10n.accountAddName),
+                  subtitle: Text(user.email),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _editName(context, ref),
+                )
+              else
+                ListTile(
+                  leading: AccountInitial(name: user.displayName),
+                  title: Text(user.displayName),
+                  subtitle: Text(user.email),
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.cardGap),

@@ -22,8 +22,11 @@ Future<void> main() async {
         FirebaseAuthService(FirebaseAuth.instance),
       ),
     );
-  } catch (_) {
-    // Resta UnavailableAuthService: la pagina Account lo dice.
+  } catch (e) {
+    // Resta UnavailableAuthService: la pagina Account lo dice. Il motivo
+    // si vede nella console di sviluppo (es. il file di configurazione
+    // non è nel progetto Xcode).
+    debugPrint('Firebase non avviato: $e');
   }
   // ProviderScope è il "contenitore" di tutti i provider di Riverpod:
   // deve avvolgere l'intera app.
