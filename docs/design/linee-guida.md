@@ -26,6 +26,19 @@ codice o si aggiorna questo file, mai "a occhio" in una sola schermata.
    scorre, `ContentInsets` per gli elenchi (i margini vanno nel `padding`
    dell'elenco, così si scorre anche dai lati). Restano a tutto schermo la
    mappa del viaggio, "Scegli sulla mappa" e il visualizzatore di documenti.
+6. **Regola dei dettagli** (decisa da Davide il 26/12/2026, vale per ciò che
+   c'è e per ciò che si farà): *ciò che si muove si muove intero, e ciò che
+   compare sotto o intorno ha la stessa forma*. Stessi angoli, nessun residuo
+   di un altro colore, niente spigoli dove l'elemento è arrotondato. In
+   pratica:
+   - una riga che scorre (`Swipeable`) muove tutto il suo riquadro, sfondo
+     compreso; sotto, il colore dell'azione ha gli angoli della riga;
+   - una copia che si trascina ha gli angoli della riga da cui nasce;
+   - ciò che ha angoli tondi ritaglia il contenuto (`clipBehavior:
+     Clip.antiAlias`, `ClipRRect`): l'onda del tocco, le immagini e le mappe
+     non escono dagli angoli;
+   - una pagina che nasce da un riquadro parte dai suoi angoli e dal suo
+     colore (§7b).
 
 ## 2. Colore
 
@@ -128,7 +141,7 @@ sopra i componenti Material.
 
 | Widget | Cosa fa |
 |---|---|
-| `ListBlock(children: [...])` | Blocco di lista: raggi 20/6, 2 px di stacco, colore `ListBlock.colorOf`. Per liste "pigre" o riordinabili `ListBlockItem(index:, count:, child:)` |
+| `ListBlock(children: [...])` | Blocco di lista: raggi 20/4 (`AppShapes.listOuter` / `listInner`), 2 px di stacco, colore `ListBlock.colorOf`. Per liste "pigre" o riordinabili `ListBlockItem(index:, count:, child:)` |
 | `ActionButtonGroup(actions: [ButtonGroupAction(...)])` | Pulsanti uniti con azioni ("Biglietto \| Indicazioni"), tonali o con i colori passati |
 | `ChoiceButtonGroup<T>(choices:, selected:, onChanged:)` | Pulsanti uniti a scelta singola, al posto del `SegmentedButton`; per VoiceOver quello scelto è "selezionato" |
 | `PageTitle('Checklist')` | Titolo grande della pagina, sotto la barra, scorre con il contenuto |
@@ -138,6 +151,7 @@ sopra i componenti Material.
 | `AppTheme.datePickerBuilder` | Da passare come `builder:` a ogni `showDatePicker` / `showDateRangePicker`: i campi da tastiera hanno il bordo (con i campi pieni del tema sparirebbero nella finestra) |
 | `AppNavigationBar` | Barra in basso (sotto) |
 | `RoundBackButton()` / `RoundBackButton.close()` | Indietro tondo 48 px su `surfaceContainer`; la X dei moduli |
+| `Swipeable(key:, start:, end:, ...)` | Riga che si fa scorrere (`SwipeAction`: colore, icona). Dentro un `ListBlockItem` scorre un riquadro con il colore e gli angoli del blocco; fuori (card) usa `borderRadius` |
 
 Spunte: la **`Checkbox` quadrata di Material**, non cerchi disegnati a mano.
 
@@ -251,7 +265,8 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
   (dal più recente). Un viaggio archiviato non è mai la card in evidenza né
   fra In arrivo o Passati. C'è solo se c'è almeno un archiviato.
 - **Scorrimento come le chat di WhatsApp** su ogni viaggio (righe e card in
-  evidenza, che ha lo sfondo con gli stessi angoli da 28): verso destra
+  evidenza; con `Swipeable` scorre il riquadro intero e lo sfondo ha gli
+  stessi angoli, 20/4 nel blocco e 28 per la card): verso destra
   **archivia** (sfondo `secondary`, icona `archive_outlined` in `onSecondary`;
   negli Archiviati **ripristina**, `unarchive_outlined`), verso sinistra
   **elimina** (sfondo `error`, `delete_outline` in `onError`) dopo il dialogo
@@ -696,8 +711,31 @@ Icona grande (64) in `primary`, una frase in `bodyLarge` che dice cosa fare
   `Curves.easeInOutCubicEmphasized` con `Durations.long2` (500).
 - **Qualcosa che entra o esce dallo schermo:** `Easing.emphasizedDecelerate`
   (400) quando entra, `Easing.emphasizedAccelerate` (200) quando esce.
-- Il passaggio tra le schermate resta quello di iOS, che scorre da destra e si
-  chiude trascinando dal bordo, perché su iPhone è quello che ci si aspetta.
+- **Passaggi tra le pagine** (decisi con Davide il 26/12/2026):
+  - **aprire un viaggio** dalla card in evidenza o da una riga di I miei
+    viaggi: *container transform*: il riquadro toccato si allarga fino alla
+    pagina (angoli da quelli del riquadro a 0, colore dal suo a `surface`),
+    `Durations.long2` con `Curves.easeInOutCubicEmphasized`; tornando si
+    richiude nello stesso riquadro. Niente gesto dal bordo: si torna con ←;
+  - **aprire un modulo dal FAB** ("Nuovo…"): container transform dal pulsante
+    (raggio `AppShapes.fab`, colore del FAB), stessa durata e curva; chiudendo
+    con la X torna pulsante. Lo stesso modulo aperto in un altro modo usa lo
+    scorrimento di iOS;
+  - **cambiare scheda** (barra in basso o laterale): *fade through*: in
+    `Durations.medium2` l'uscente sfuma nel primo 30 % (90 ms), l'entrante
+    compare nel resto (210 ms) da scala 0,92 a 1; ogni scheda resta montata
+    con il suo stato;
+  - **ogni altra pagina**: lo scorrimento di iOS, che scorre da destra e si
+    chiude trascinando dal bordo, perché su iPhone è quello che ci si aspetta;
+  - **"Riduci movimento"** (`MediaQuery.disableAnimationsOf`): niente
+    container transform né fade through, solo una dissolvenza di
+    `Durations.short2` con `Easing.standard`. Da un link diretto (nessun
+    riquadro da cui partire) la pagina entra con la stessa dissolvenza.
+- Come si fa: chi apre registra il riquadro (`TransitionOrigins.set`,
+  `originOf`, `setFabOrigin` da un `Builder` intorno al FAB); la rotta usa
+  `containerTransformPage` o `fabForm`. Le schede usano `FadeThroughBranches`
+  nel `navigatorContainerBuilder`, con `HeroMode` spento sulle schede
+  nascoste (i loro FAB hanno lo stesso Hero).
 
 ## 8. Accessibilità e tema scuro
 
@@ -721,6 +759,8 @@ Icona grande (64) in `primary`, una frase in `bodyLarge` che dice cosa fare
 |---|---|
 | Seme, `ColorScheme`, font, pesi, temi dei componenti (FAB, campi, chip, dialog, fogli, barra in basso con Annulla, pulsanti a icona) | `lib/app/theme.dart` |
 | Raggi e spazi come costanti (`AppShapes`, `AppSpacing`) | `lib/app/theme.dart` |
+| Passaggi tra le pagine: container transform e registro dei riquadri, fade through tra le schede | `lib/app/container_transform.dart`, `lib/app/fade_through_branches.dart` |
+| Riga che si fa scorrere (`Swipeable`, `SwipeAction`) | `lib/core/widgets/swipeable.dart` |
 | Layout adattivo: soglia 600, larghezza 840 (`AppLayout`), `ContentWidth`, `ContentInsets` | `lib/core/widgets/content_width.dart` |
 | Font Roboto Flex e licenza | `assets/fonts/` |
 | Blocco di lista, gruppi di pulsanti, titoli, barra in basso, pulsante indietro | `lib/core/widgets/` (`list_block.dart`, `button_group.dart`, `page_title.dart`, `app_navigation_bar.dart`, `round_back_button.dart`) |

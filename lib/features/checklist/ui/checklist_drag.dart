@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/database/app_database.dart';
+import 'package:tplanner/core/widgets/list_block.dart';
 
 /// Una voce da fare che si solleva tenendola premuta e si lascia su
 /// un'altra voce o su una categoria ([ChecklistSectionDropTarget]).
@@ -75,6 +76,10 @@ class _ChecklistDraggableItemState extends State<ChecklistDraggableItem> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    // La copia che segue il dito ha gli angoli della riga nel suo blocco.
+    final radius =
+        ListBlockItemScope.maybeOf(context)?.borderRadius ??
+        BorderRadius.circular(AppShapes.small);
     final draggable = LongPressDraggable<ChecklistItem>(
       data: widget.item,
       dragAnchorStrategy: _anchor,
@@ -88,7 +93,7 @@ class _ChecklistDraggableItemState extends State<ChecklistDraggableItem> {
             child: Material(
               elevation: 6,
               color: colors.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(AppShapes.small),
+              borderRadius: radius,
               clipBehavior: Clip.antiAlias,
               child: widget.child,
             ),
