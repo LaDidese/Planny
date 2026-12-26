@@ -10,7 +10,10 @@ import 'package:tplanner/app/router.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/widgets/app_navigation_bar.dart';
 import 'package:tplanner/core/widgets/round_back_button.dart';
+import 'package:tplanner/features/expenses/ui/expenses_screen.dart';
 import 'package:tplanner/features/itinerary/data/itinerary_repository.dart';
+import 'package:tplanner/features/itinerary/ui/itinerary_screen.dart';
+import 'package:tplanner/features/today/ui/today_screen.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/features/trips/data/trip_repository.dart';
 
@@ -210,6 +213,201 @@ void main() {
     expect(appRouter.routerDelegate.currentConfiguration.uri.path, '/trips');
     expect(find.text('Viaggio eliminato'), findsOneWidget);
     expect(find.text('Viaggio di prova'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    final closing = db.close();
+    await tester.pump(const Duration(seconds: 1));
+    await closing;
+  });
+
+  testWidgets('cambiando scheda ognuna tiene la sua pagina aperta', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final db = AppDatabase(NativeDatabase.memory());
+    final tripId = (await tester.runAsync(
+      () => TripRepository(db).createTrip(
+        title: 'Giappone 2027',
+        destination: 'Tokyo',
+        startDate: DateTime(2027, 4, 1),
+        endDate: DateTime(2027, 4, 15),
+        timeZone: 'Asia/Tokyo',
+        baseCurrency: 'JPY',
+      ),
+    ))!;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const TPlannerApp(),
+      ),
+    );
+    appRouter.go('/trips/$tripId/itinerary');
+    await _settle(tester);
+
+    // Cambio veloce: Spese, Oggi, di nuovo Itinerario.
+    await tester.tap(find.text('Spese'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.text('Oggi'));
+    await _settle(tester);
+    await tester.tap(find.text('Itinerario'));
+    await _settle(tester);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      appRouter.routerDelegate.currentConfiguration.uri.path,
+      '/trips/$tripId/itinerary',
+    );
+    // Le schede già aperte restano montate (fuori scena), con il loro stato.
+    expect(find.byType(ExpensesScreen, skipOffstage: false), findsOneWidget);
+    expect(find.byType(TodayScreen, skipOffstage: false), findsOneWidget);
+    expect(find.byType(ExpensesScreen), findsNothing);
+    expect(find.byType(ItineraryScreen), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    final closing = db.close();
+    await tester.pump(const Duration(seconds: 1));
+    await closing;
+  });
+
+  testWidgets('il viaggio nasce dalla card in evidenza e ci torna', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final db = AppDatabase(NativeDatabase.memory());
+    final tripId = (await tester.runAsync(
+      () => TripRepository(db).createTrip(
+        title: 'Giappone 2027',
+        destination: 'Tokyo',
+        startDate: DateTime(2027, 4, 1),
+        endDate: DateTime(2027, 4, 15),
+        timeZone: 'Asia/Tokyo',
+        baseCurrency: 'JPY',
+      ),
+    ))!;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const TPlannerApp(),
+      ),
+    );
+    appRouter.go('/trips');
+    await _settle(tester);
+    const full = Rect.fromLTWH(0, 0, 390, 844);
+    final card = find.byKey(const ValueKey('featured-trip-card'));
+    final cardRect = tester.getRect(card);
+    final box = find.byKey(const ValueKey('container-transform'));
+
+    await tester.tap(card);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    // A metà: più grande della card, più piccolo dello schermo.
+    final mid = tester.getRect(box);
+    expect(mid.width, greaterThanOrEqualTo(cardRect.width));
+    expect(mid.height, inExclusiveRange(cardRect.height, full.height));
+    await _settle(tester);
+    await tester.pumpAndSettle();
+    expect(
+      appRouter.routerDelegate.currentConfiguration.uri.path,
+      '/trips/$tripId/today',
+    );
+    expect(tester.getRect(box), full);
+
+    // Cambiando scheda la pagina non rinasce dalla card.
+    await tester.tap(find.text('Spese'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getRect(box), full);
+    await _settle(tester);
+    await tester.pumpAndSettle();
+
+    // Indietro: si richiude verso la card.
+    await tester.tap(find.byType(RoundBackButton).hitTestable());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(tester.getRect(box).height, lessThan(full.height * 0.6));
+    await tester.pumpAndSettle();
+    expect(appRouter.routerDelegate.currentConfiguration.uri.path, '/trips');
+
+    // Riaperto subito: nessun errore.
+    await tester.tap(card);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await _settle(tester);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      appRouter.routerDelegate.currentConfiguration.uri.path,
+      '/trips/$tripId/today',
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    final closing = db.close();
+    await tester.pump(const Duration(seconds: 1));
+    await closing;
+  });
+
+  testWidgets('su iPad il viaggio nasce da una riga e riempie la finestra', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1024, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final db = AppDatabase(NativeDatabase.memory());
+    final repo = TripRepository(db);
+    await tester.runAsync(
+      () => repo.createTrip(
+        title: 'Giappone 2027',
+        destination: 'Tokyo',
+        startDate: DateTime(2027, 4, 1),
+        endDate: DateTime(2027, 4, 15),
+        timeZone: 'Asia/Tokyo',
+        baseCurrency: 'JPY',
+      ),
+    );
+    // Il secondo viaggio non è in evidenza: sta fra le righe.
+    final rowTripId = (await tester.runAsync(
+      () => repo.createTrip(
+        title: 'Corea 2028',
+        destination: 'Seul',
+        startDate: DateTime(2028, 5, 1),
+        endDate: DateTime(2028, 5, 10),
+        timeZone: 'Asia/Seoul',
+        baseCurrency: 'KRW',
+      ),
+    ))!;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const TPlannerApp(),
+      ),
+    );
+    appRouter.go('/trips');
+    await _settle(tester);
+    final row = find.text('Corea 2028');
+    final rowTop = tester.getTopLeft(row).dy;
+    final box = find.byKey(const ValueKey('container-transform'));
+
+    await tester.tap(row);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    // Al primo fotogramma è ancora sulla riga.
+    expect(tester.getRect(box).top, closeTo(rowTop, 40));
+    await _settle(tester);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(box), const Rect.fromLTWH(0, 0, 1024, 768));
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(
+      appRouter.routerDelegate.currentConfiguration.uri.path,
+      '/trips/$rowTripId/today',
+    );
+    expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox());
     final closing = db.close();

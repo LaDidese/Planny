@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tplanner/core/database/app_database.dart';
+import 'package:tplanner/core/widgets/swipeable.dart';
 import 'package:tplanner/features/checklist/ui/checklist_checkbox.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
 
@@ -55,20 +56,18 @@ class ChecklistItemRow extends StatelessWidget {
     // della data così come sono, quindi mostra il giorno giusto.
     final dueColor = overdue ? colors.error : colors.onSurfaceVariant;
 
-    return Dismissible(
+    return Swipeable(
       key: ValueKey(item.id),
       // Destra: spunta (sfondo primary). Sinistra: elimina (sfondo error).
-      background: _SwipeBackground(
+      start: SwipeAction(
         color: colors.primary,
         iconColor: colors.onPrimary,
         icon: item.done ? Icons.undo : Icons.check,
-        alignment: AlignmentDirectional.centerStart,
       ),
-      secondaryBackground: _SwipeBackground(
+      end: SwipeAction(
         color: colors.error,
         iconColor: colors.onError,
         icon: Icons.delete_outline,
-        alignment: AlignmentDirectional.centerEnd,
       ),
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.startToEnd) {
@@ -150,35 +149,6 @@ class ChecklistItemRow extends StatelessWidget {
                 ],
               ),
         onTap: onTap,
-      ),
-    );
-  }
-}
-
-/// Lo sfondo colorato che compare facendo scorrere una voce.
-class _SwipeBackground extends StatelessWidget {
-  const _SwipeBackground({
-    required this.color,
-    required this.iconColor,
-    required this.icon,
-    required this.alignment,
-  });
-
-  final Color color;
-  final Color iconColor;
-  final IconData icon;
-  final AlignmentGeometry alignment;
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: color,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Align(
-          alignment: alignment,
-          child: Icon(icon, color: iconColor),
-        ),
       ),
     );
   }

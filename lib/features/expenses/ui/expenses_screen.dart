@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/app/container_transform.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/money/money.dart';
 import 'package:tplanner/core/utils/clock.dart';
@@ -113,10 +114,16 @@ class ExpensesScreen extends ConsumerWidget {
       child: Scaffold(
         // Su iPad dentro la colonna da 840, in basso a destra.
         floatingActionButtonLocation: AppLayout.fabLocation,
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => context.push('$_base/new'),
-          icon: const Icon(Icons.add),
-          label: Text(l10n.expensesNew),
+        floatingActionButton: Builder(
+          // Il contesto del pulsante: da qui nasce il modulo.
+          builder: (fabContext) => FloatingActionButton.extended(
+            onPressed: () {
+              setFabOrigin(fabContext, '$_base/new');
+              context.push('$_base/new');
+            },
+            icon: const Icon(Icons.add),
+            label: Text(l10n.expensesNew),
+          ),
         ),
         body: body,
       ),

@@ -210,6 +210,8 @@ abstract final class AppTheme {
         shape: rounded(AppShapes.extraLarge),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
+        // Il contenuto (anche l'onda del tocco) resta dentro gli angoli.
+        clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(AppShapes.extraLarge),

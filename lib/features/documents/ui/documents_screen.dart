@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/app/container_transform.dart';
 import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/database/app_database.dart';
@@ -107,9 +108,14 @@ class DocumentsScreen extends ConsumerWidget {
 
   String get _base => '/trips/$tripId/more/documents';
 
-  Future<void> _add(BuildContext context) async {
+  /// [fabContext]: il pulsante "Aggiungi", da cui nasce il modulo (null
+  /// dallo stato vuoto: pagina normale).
+  Future<void> _add(BuildContext context, [BuildContext? fabContext]) async {
     final picked = await showAddDocumentSheet(context);
     if (picked == null || !context.mounted) return;
+    if (fabContext != null && fabContext.mounted) {
+      setFabOrigin(fabContext, '$_base/new');
+    }
     // Il percorso passa come `extra`, mai nell'indirizzo: è un dato
     // personale.
     await context.push('$_base/new', extra: picked);
@@ -185,10 +191,13 @@ class DocumentsScreen extends ConsumerWidget {
       // Su iPad dentro la colonna da 840, in basso a destra.
       floatingActionButtonLocation: AppLayout.fabLocation,
       floatingActionButton: hasDocuments
-          ? FloatingActionButton.extended(
-              onPressed: () => _add(context),
-              icon: const Icon(Icons.add),
-              label: Text(l10n.documentsAdd),
+          ? Builder(
+              // Il contesto del pulsante: da qui nasce il modulo.
+              builder: (fabContext) => FloatingActionButton.extended(
+                onPressed: () => _add(context, fabContext),
+                icon: const Icon(Icons.add),
+                label: Text(l10n.documentsAdd),
+              ),
             )
           : null,
     );

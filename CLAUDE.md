@@ -119,6 +119,9 @@ Ogni funzionalità ha due sottocartelle:
 - **Design: tutto ciò che si crea o si modifica segue Material Design 3** (componenti, colori dai
   ruoli del `ColorScheme`, scala tipografica, forme, spazi, movimento). Regola decisa da Davide il
   13/12/2026. Le regole pratiche sono in `docs/design/linee-guida.md`.
+- **Regola dei dettagli** (26/12/2026): ciò che si muove si muove intero, e ciò che compare
+  sotto o intorno ha la stessa forma (stessi angoli, nessun residuo di colore). Vale anche per
+  le schermate già fatte; animazioni tra le pagine in `docs/design/linee-guida.md` §7b.
 - Esegui `flutter analyze` e `dart format .` prima di dire che un passo è finito.
 - Aggiungi test per la logica: calcolo dei saldi, conversione di valuta, date.
 - Non aggiungere pacchetti senza spiegare perché servono e chiedere conferma.

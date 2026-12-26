@@ -91,8 +91,33 @@ class ListBlockItem extends StatelessWidget {
           borderRadius: ListBlock.borderRadiusFor(index, count),
         ),
         clipBehavior: Clip.antiAlias,
-        child: child,
+        child: ListBlockItemScope(
+          borderRadius: ListBlock.borderRadiusFor(index, count),
+          color: ListBlock.colorOf(context),
+          child: child,
+        ),
       ),
     );
   }
+}
+
+/// Forma e colore del [ListBlockItem] intorno: li usa [Swipeable] per far
+/// scorrere un riquadro uguale.
+class ListBlockItemScope extends InheritedWidget {
+  const ListBlockItemScope({
+    super.key,
+    required this.borderRadius,
+    required this.color,
+    required super.child,
+  });
+
+  final BorderRadius borderRadius;
+  final Color color;
+
+  static ListBlockItemScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ListBlockItemScope>();
+
+  @override
+  bool updateShouldNotify(ListBlockItemScope oldWidget) =>
+      borderRadius != oldWidget.borderRadius || color != oldWidget.color;
 }
