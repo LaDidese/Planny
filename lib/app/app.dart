@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tplanner/app/router.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/widgets/content_width.dart';
+import 'package:tplanner/features/account/ui/welcome_screen.dart';
 import 'package:tplanner/features/expenses/data/expense_providers.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
 
@@ -68,10 +69,11 @@ class _TPlannerAppState extends ConsumerState<TPlannerApp> {
       // esterno, che comprende la barra laterale: senza un limite sarebbe
       // largo quanto tutta la finestra. Qui sotto il tema è già quello
       // giusto (chiaro, scuro o ad alto contrasto).
+      // Alla prima apertura, al posto dell'app, la schermata iniziale.
       builder: (context, child) {
-        if (child == null || !AppLayout.isWide(context)) {
-          return child ?? const SizedBox.shrink();
-        }
+        if (child == null) return const SizedBox.shrink();
+        child = WelcomeGate(child: child);
+        if (!AppLayout.isWide(context)) return child;
         final theme = Theme.of(context);
         return Theme(
           data: theme.copyWith(

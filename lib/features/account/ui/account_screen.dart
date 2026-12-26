@@ -50,7 +50,7 @@ class AccountScreen extends ConsumerWidget {
             else
               switch (user) {
                 AsyncData(value: final AppUser u) => _SignedIn(user: u),
-                AsyncData() => const _AuthForm(),
+                AsyncData() => const AuthForm(),
                 AsyncError() => _Message(l10n.accountErrorUnknown),
                 _ => const Padding(
                   padding: EdgeInsets.all(32),
@@ -340,20 +340,23 @@ class AccountInitial extends StatelessWidget {
   }
 }
 
-/// Modulo "Accedi", che diventa "Registrati" con il link sotto.
-class _AuthForm extends ConsumerStatefulWidget {
-  const _AuthForm();
+/// Modulo "Accedi", che diventa "Registrati" con il link sotto (anche
+/// nella schermata iniziale). [register] sceglie da quale si parte.
+class AuthForm extends ConsumerStatefulWidget {
+  const AuthForm({super.key, this.register = false});
+
+  final bool register;
 
   @override
-  ConsumerState<_AuthForm> createState() => _AuthFormState();
+  ConsumerState<AuthForm> createState() => _AuthFormState();
 }
 
-class _AuthFormState extends ConsumerState<_AuthForm> {
+class _AuthFormState extends ConsumerState<AuthForm> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _register = false;
+  late bool _register = widget.register;
 
   /// Vero mentre si aspetta Firebase: il pulsante è spento (un solo invio).
   bool _busy = false;

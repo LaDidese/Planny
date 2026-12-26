@@ -8,6 +8,7 @@ import '../../features/expenses/data/fx_rates_table.dart';
 import '../../features/itinerary/data/itinerary_items_table.dart';
 import '../../features/itinerary/data/stops_table.dart';
 import '../../features/trips/data/trips_table.dart';
+import '../settings/app_settings_table.dart';
 // Servono al codice generato, che usa newId() e nowUtc() come valori di default.
 import '../utils/dates.dart';
 import '../utils/ids.dart';
@@ -30,6 +31,7 @@ part 'app_database.g.dart';
     Documents,
     Expenses,
     FxRates,
+    AppSettings,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -46,9 +48,10 @@ class AppDatabase extends _$AppDatabase {
   /// 7. `kind` sulle categorie: ogni viaggio ha le due categorie fisse;
   /// 8. tabelle `expenses` e `fx_rates` (pagina Spese);
   /// 9. `fx_provisional` sulle spese (cambio da aggiornare quando c'è rete);
-  /// 10. `archived_at` sui viaggi (sezione "Archiviati").
+  /// 10. `archived_at` sui viaggi (sezione "Archiviati");
+  /// 11. tabella `app_settings` (schermata iniziale già vista).
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   /// Come passare da una versione all'altra senza perdere i dati.
   ///
@@ -129,6 +132,11 @@ class AppDatabase extends _$AppDatabase {
         // colonna dell'archivio, vuota (nessun viaggio archiviato).
         if (from < 10) {
           await m.addColumn(trips, trips.archivedAt);
+        }
+        // Impostazioni dell'app: tabella nuova, vuota (la schermata
+        // iniziale compare a chi ha già l'app, una volta).
+        if (from < 11) {
+          await m.createTable(appSettings);
         }
       });
     },

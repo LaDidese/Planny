@@ -1926,6 +1926,30 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Account eliminato'**
   String get accountDeleted;
+
+  /// No description provided for @welcomeText.
+  ///
+  /// In it, this message translates to:
+  /// **'Itinerario, checklist, documenti e spese del viaggio, anche senza internet.'**
+  String get welcomeText;
+
+  /// No description provided for @welcomeAccount.
+  ///
+  /// In it, this message translates to:
+  /// **'Con un account potrai condividere i viaggi con chi viaggia con te.'**
+  String get welcomeAccount;
+
+  /// No description provided for @welcomeGuest.
+  ///
+  /// In it, this message translates to:
+  /// **'Continua come ospite'**
+  String get welcomeGuest;
+
+  /// No description provided for @welcomeGuestHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Potrai accedere più tardi da I miei viaggi.'**
+  String get welcomeGuestHint;
 }
 
 class _AppLocalizationsDelegate

@@ -90,7 +90,7 @@ Ogni funzionalità ha due sottocartelle:
 - `ui/`: schermate e widget.
 
 ## Navigazione
-- Avvio: **I miei viaggi** (elenco, più il pulsante "Nuovo viaggio"); in alto a destra il pulsante **Account** (accesso facoltativo: l'app funziona anche senza).
+- Avvio: **I miei viaggi** (elenco, più il pulsante "Nuovo viaggio"); in alto a destra il pulsante **Account** (accesso facoltativo: l'app funziona anche senza). Alla prima apertura la **schermata iniziale** (Accedi, Crea account, Continua come ospite), ricordata nella tabella `app_settings`.
 - Dentro un viaggio, barra in basso con: **Oggi · Itinerario · Checklist · Spese · Altro**.
   In "Altro" ci sono documenti, proposte (più avanti) e impostazioni del viaggio (modifica, archivia, elimina).
 

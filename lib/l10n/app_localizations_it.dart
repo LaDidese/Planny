@@ -1127,4 +1127,18 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get accountDeleted => 'Account eliminato';
+
+  @override
+  String get welcomeText =>
+      'Itinerario, checklist, documenti e spese del viaggio, anche senza internet.';
+
+  @override
+  String get welcomeAccount =>
+      'Con un account potrai condividere i viaggi con chi viaggia con te.';
+
+  @override
+  String get welcomeGuest => 'Continua come ospite';
+
+  @override
+  String get welcomeGuestHint => 'Potrai accedere più tardi da I miei viaggi.';
 }

@@ -17,6 +17,7 @@ import 'generated/schema_v7.dart' as v7;
 import 'generated/schema_v8.dart' as v8;
 import 'generated/schema_v9.dart' as v9;
 import 'generated/schema_v10.dart' as v10;
+import 'generated/schema_v11.dart' as v11;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -51,7 +52,7 @@ void main() {
   // Migrazione con dati: un viaggio salvato con la versione 1 deve
   // esserci ancora, identico, dopo il passaggio alla versione 2.
   // Le nuove tabelle partono vuote.
-  test('da v1 a v10 i viaggi esistenti restano intatti', () async {
+  test('da v1 a v11 i viaggi esistenti restano intatti', () async {
     const trip = (
       id: '0b6f6f0e-3c1a-4d2e-9f3a-1a2b3c4d5e6f',
       createdAt: '2026-12-01T10:00:00.000Z',
@@ -66,9 +67,9 @@ void main() {
 
     await verifier.testWithDataIntegrity(
       oldVersion: 1,
-      newVersion: 10,
+      newVersion: 11,
       createOld: v1.DatabaseAtV1.new,
-      createNew: v10.DatabaseAtV10.new,
+      createNew: v11.DatabaseAtV11.new,
       openTestedDatabase: AppDatabase.new,
       createItems: (batch, oldDb) {
         batch.insert(
@@ -88,7 +89,7 @@ void main() {
       },
       validateItems: (newDb) async {
         expect(await newDb.select(newDb.trips).get(), [
-          v10.TripsData(
+          v11.TripsData(
             id: trip.id,
             createdAt: trip.createdAt,
             updatedAt: trip.updatedAt,
@@ -108,7 +109,7 @@ void main() {
 
   // Migrazione v2 -> v7 (passa dalla 3): i viaggi esistenti (non
   // cancellati) ricevono subito le due categorie fisse, e nient'altro.
-  test('da v2 a v10 i viaggi attivi ricevono le due categorie fisse', () async {
+  test('da v2 a v11 i viaggi attivi ricevono le due categorie fisse', () async {
     const liveId = '0b6f6f0e-3c1a-4d2e-9f3a-1a2b3c4d5e6f';
     const deletedId = '1c7a7a1f-4d2b-4e3f-8a4b-2b3c4d5e6f70';
 
@@ -127,9 +128,9 @@ void main() {
 
     await verifier.testWithDataIntegrity(
       oldVersion: 2,
-      newVersion: 10,
+      newVersion: 11,
       createOld: v2.DatabaseAtV2.new,
-      createNew: v10.DatabaseAtV10.new,
+      createNew: v11.DatabaseAtV11.new,
       openTestedDatabase: AppDatabase.new,
       createItems: (batch, oldDb) {
         batch.insert(oldDb.trips, trip(liveId));
@@ -157,7 +158,7 @@ void main() {
   // Migrazione v6 -> v7: le categorie libere diventano le due fisse. Tutte
   // le voci non cancellate finiscono in "Preparazione viaggio" nell'ordine
   // di prima; le vecchie categorie restano, cancellate (morbido).
-  test('da v6 a v10 le voci passano nella categoria di preparazione', () async {
+  test('da v6 a v11 le voci passano nella categoria di preparazione', () async {
     const tripA = '0b6f6f0e-3c1a-4d2e-9f3a-1a2b3c4d5e6f';
     const tripB = '1c7a7a1f-4d2b-4e3f-8a4b-2b3c4d5e6f70';
     const prenotare = '2d8b8b2a-5e3c-4f40-9b5c-3c4d5e6f7081';
@@ -214,9 +215,9 @@ void main() {
 
     await verifier.testWithDataIntegrity(
       oldVersion: 6,
-      newVersion: 10,
+      newVersion: 11,
       createOld: v6.DatabaseAtV6.new,
-      createNew: v10.DatabaseAtV10.new,
+      createNew: v11.DatabaseAtV11.new,
       openTestedDatabase: AppDatabase.new,
       createItems: (batch, oldDb) {
         batch.insert(oldDb.trips, trip(tripA));
@@ -257,7 +258,7 @@ void main() {
         );
       },
       validateItems: (newDb) async {
-        Future<List<v10.ChecklistCategoriesData>> liveCategories(
+        Future<List<v11.ChecklistCategoriesData>> liveCategories(
           String tripId,
         ) =>
             (newDb.select(newDb.checklistCategories)
@@ -320,7 +321,7 @@ void main() {
   // fallire lo spostamento delle voci), il database deve restare alla v6
   // com'era, senza la colonna `kind`: al riavvio la migrazione riparte.
   test(
-    'da v6 a v10 una migrazione interrotta non lascia nulla a metà',
+    'da v6 a v11 una migrazione interrotta non lascia nulla a metà',
     () async {
       const tripId = '0b6f6f0e-3c1a-4d2e-9f3a-1a2b3c4d5e6f';
       const catId = '2d8b8b2a-5e3c-4f40-9b5c-3c4d5e6f7081';
@@ -373,14 +374,14 @@ void main() {
       // Riparato il guasto, la migrazione riparte da capo e va a buon fine.
       raw.execute('DROP TRIGGER guasto');
       final db = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 10);
+      await verifier.migrateAndValidate(db, 11);
       final item = (await db.select(db.checklistItems).get()).single;
       final preparation = (await (db.select(
         db.checklistCategories,
       )..where((c) => c.deletedAt.isNull())).get()).first;
       expect(item.categoryId, preparation.id);
       await db.close();
-      expect(userVersion(), 10);
+      expect(userVersion(), 11);
     },
   );
 
@@ -388,7 +389,7 @@ void main() {
   // nell'ordine di creazione (v4), poi passano in "Preparazione viaggio"
   // in quell'ordine, categoria per categoria (v7).
   test(
-    'da v3 a v10 le voci restano in ordine di creazione, in preparazione',
+    'da v3 a v11 le voci restano in ordine di creazione, in preparazione',
     () async {
       const tripId = '0b6f6f0e-3c1a-4d2e-9f3a-1a2b3c4d5e6f';
       const catA = '2d8b8b2a-5e3c-4f40-9b5c-3c4d5e6f7081';
@@ -417,9 +418,9 @@ void main() {
 
       await verifier.testWithDataIntegrity(
         oldVersion: 3,
-        newVersion: 10,
+        newVersion: 11,
         createOld: v3.DatabaseAtV3.new,
-        createNew: v10.DatabaseAtV10.new,
+        createNew: v11.DatabaseAtV11.new,
         openTestedDatabase: AppDatabase.new,
         createItems: (batch, oldDb) {
           batch.insert(
@@ -485,16 +486,16 @@ void main() {
   // documenti, vuota e già con il collegamento alla checklist; viaggi e
   // voci dell'itinerario restano identici; la voce della checklist resta
   // uguale ma passa nella categoria fissa di preparazione (v7).
-  test('da v4 a v10 i dati esistenti restano intatti', () async {
+  test('da v4 a v11 i dati esistenti restano intatti', () async {
     const tripId = '0b6f6f0e-3c1a-4d2e-9f3a-1a2b3c4d5e6f';
     const catId = '2d8b8b2a-5e3c-4f40-9b5c-3c4d5e6f7081';
     const stamp = '2026-12-01T10:00:00.000Z';
 
     await verifier.testWithDataIntegrity(
       oldVersion: 4,
-      newVersion: 10,
+      newVersion: 11,
       createOld: v4.DatabaseAtV4.new,
-      createNew: v10.DatabaseAtV10.new,
+      createNew: v11.DatabaseAtV11.new,
       openTestedDatabase: AppDatabase.new,
       createItems: (batch, oldDb) {
         batch.insert(
@@ -588,16 +589,16 @@ void main() {
   // Migrazione v5 -> v7 (passa dalla 6): i documenti esistenti restano
   // identici e la nuova colonna del collegamento alla checklist è null.
   test(
-    'da v5 a v10 i documenti restano intatti, checklistItemId null',
+    'da v5 a v11 i documenti restano intatti, checklistItemId null',
     () async {
       const tripId = '0b6f6f0e-3c1a-4d2e-9f3a-1a2b3c4d5e6f';
       const stamp = '2026-12-01T10:00:00.000Z';
 
       await verifier.testWithDataIntegrity(
         oldVersion: 5,
-        newVersion: 10,
+        newVersion: 11,
         createOld: v5.DatabaseAtV5.new,
-        createNew: v10.DatabaseAtV10.new,
+        createNew: v11.DatabaseAtV11.new,
         openTestedDatabase: AppDatabase.new,
         createItems: (batch, oldDb) {
           batch.insert(
@@ -645,15 +646,15 @@ void main() {
   // Migrazione v7 -> v9 (passa dalla 8): arrivano le tabelle delle spese e
   // dei cambi (già con il segno del cambio provvisorio),
   // vuote; il viaggio esistente resta identico.
-  test('da v7 a v10 il viaggio resta, spese e cambi partono vuoti', () async {
+  test('da v7 a v11 il viaggio resta, spese e cambi partono vuoti', () async {
     const tripId = '0b6f6f0e-3c1a-4d2e-9f3a-1a2b3c4d5e6f';
     const stamp = '2026-12-01T10:00:00.000Z';
 
     await verifier.testWithDataIntegrity(
       oldVersion: 7,
-      newVersion: 10,
+      newVersion: 11,
       createOld: v7.DatabaseAtV7.new,
-      createNew: v10.DatabaseAtV10.new,
+      createNew: v11.DatabaseAtV11.new,
       openTestedDatabase: AppDatabase.new,
       createItems: (batch, oldDb) {
         batch.insert(
@@ -684,16 +685,16 @@ void main() {
 
   // Migrazione v8 -> v9: le spese ricevono il segno del cambio provvisorio,
   // spento per quelle che c'erano già.
-  test('da v8 a v10 le spese restano, con il cambio non provvisorio', () async {
+  test('da v8 a v11 le spese restano, con il cambio non provvisorio', () async {
     const tripId = '0b6f6f0e-3c1a-4d2e-9f3a-1a2b3c4d5e6f';
     const expenseId = '6c1e2f3a-4b5d-4e6f-8a9b-0c1d2e3f4a5b';
     const stamp = '2026-12-01T10:00:00.000Z';
 
     await verifier.testWithDataIntegrity(
       oldVersion: 8,
-      newVersion: 10,
+      newVersion: 11,
       createOld: v8.DatabaseAtV8.new,
-      createNew: v10.DatabaseAtV10.new,
+      createNew: v11.DatabaseAtV11.new,
       openTestedDatabase: AppDatabase.new,
       createItems: (batch, oldDb) {
         batch.insert(
@@ -738,15 +739,15 @@ void main() {
     );
   });
 
-  test('da v9 a v10 i viaggi restano, non archiviati', () async {
+  test('da v9 a v11 i viaggi restano, non archiviati', () async {
     const tripId = '0b6f6f0e-3c1a-4d2e-9f3a-1a2b3c4d5e6f';
     const stamp = '2026-12-01T10:00:00.000Z';
 
     await verifier.testWithDataIntegrity(
       oldVersion: 9,
-      newVersion: 10,
+      newVersion: 11,
       createOld: v9.DatabaseAtV9.new,
-      createNew: v10.DatabaseAtV10.new,
+      createNew: v11.DatabaseAtV11.new,
       openTestedDatabase: AppDatabase.new,
       createItems: (batch, oldDb) {
         batch.insert(
@@ -769,6 +770,40 @@ void main() {
         expect(trip.id, tripId);
         expect(trip.title, 'Giappone 2027');
         expect(trip.archivedAt, null);
+      },
+    );
+  });
+
+  test('da v10 a v11 i viaggi restano, impostazioni vuote', () async {
+    const tripId = '0b6f6f0e-3c1a-4d2e-9f3a-1a2b3c4d5e6f';
+    const stamp = '2026-12-01T10:00:00.000Z';
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 10,
+      newVersion: 11,
+      createOld: v10.DatabaseAtV10.new,
+      createNew: v11.DatabaseAtV11.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insert(
+          oldDb.trips,
+          v10.TripsData(
+            id: tripId,
+            createdAt: stamp,
+            updatedAt: stamp,
+            title: 'Giappone 2027',
+            destination: 'Tokyo',
+            startDate: '2027-04-01T00:00:00.000Z',
+            endDate: '2027-04-15T00:00:00.000Z',
+            timeZone: 'Asia/Tokyo',
+            baseCurrency: 'EUR',
+          ),
+        );
+      },
+      validateItems: (newDb) async {
+        final trip = (await newDb.select(newDb.trips).get()).single;
+        expect(trip.title, 'Giappone 2027');
+        expect(await newDb.select(newDb.appSettings).get(), isEmpty);
       },
     );
   });

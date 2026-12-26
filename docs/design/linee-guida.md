@@ -262,6 +262,19 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
   viaggio").
 - Pagina "Altro": `PageTitle` e le voci in un `ListBlock`.
 
+### Schermata iniziale
+- Solo alla prima apertura (finché non si sceglie "ospite" o si fa
+  l'accesso; uscire dopo non la fa tornare). Senza Firebase non c'è.
+- Senza barra in alto; colonna larga al massimo 480, centrata, margine 24.
+- Quadrato 72 `primaryContainer` (raggio 28) con `luggage_outlined` 36 in
+  `onPrimaryContainer`; nome dell'app in `displaySmall`; due righe
+  `bodyLarge` (la seconda in `onSurfaceVariant`).
+- Pulsanti larghi alti 48, a 12 l'uno dall'altro: **Accedi** `FilledButton`,
+  **Crea account** `FilledButton.tonal`, **Continua come ospite**
+  `TextButton`; sotto, in `bodySmall` `onSurfaceVariant`, dove accedere dopo.
+- Accedi / Crea account aprono il modulo della pagina Account
+  (`RoundBackButton`, `PageTitle` "Account").
+
 ### Account
 - Pagina dal pulsante in I miei viaggi: `RoundBackButton`, `PageTitle`
   "Account", colonna da 840 su iPad.
@@ -719,6 +732,6 @@ Icona grande (64) in `primary`, una frase in `bodyLarge` che dice cosa fare
 | Barra "completata" con Allega e Annulla | `lib/features/checklist/ui/checklist_done_bar.dart` |
 | Spese: soldi (decimali, conversione, formato), elenco valute | `lib/core/money/` (`money.dart`, `currencies.dart`, `amount_input_formatter.dart`) |
 | Spese: stile delle categorie, riepilogo, riga, modulo, riga del cambio, selettore valute, scontrino | `lib/features/expenses/ui/` |
-| Pagina Account, pulsante Account, iniziale del nome | `lib/features/account/ui/` (`account_screen.dart`, `account_button.dart`) |
+| Pagina Account, pulsante Account, iniziale del nome, schermata iniziale | `lib/features/account/ui/` (`account_screen.dart`, `account_button.dart`, `welcome_screen.dart`) |
 | I miei viaggi (sezione Archiviati), Altro, Impostazioni del viaggio, modulo del viaggio | `lib/features/trips/ui/` (`trips_list_screen.dart`, `trip_more_screen.dart`, `trip_settings_screen.dart`, `trip_form_screen.dart`) |
 | Pagina Oggi, card Adesso, Dopo, Da fare oggi e Preparazione viaggio, radar | `lib/features/today/ui/` |

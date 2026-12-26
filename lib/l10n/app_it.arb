@@ -465,5 +465,9 @@
   "accountDeleteTitle": "Eliminare l'account?",
   "accountDeleteMessage": "L'account sparisce e non si può recuperare.",
   "accountDeletePassword": "Scrivi la password per confermare",
-  "accountDeleted": "Account eliminato"
+  "accountDeleted": "Account eliminato",
+  "welcomeText": "Itinerario, checklist, documenti e spese del viaggio, anche senza internet.",
+  "welcomeAccount": "Con un account potrai condividere i viaggi con chi viaggia con te.",
+  "welcomeGuest": "Continua come ospite",
+  "welcomeGuestHint": "Potrai accedere più tardi da I miei viaggi."
 }
