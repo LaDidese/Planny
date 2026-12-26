@@ -170,8 +170,14 @@ class AppLocalizationsIt extends AppLocalizations {
   String get tripOutsideTitle => 'Fuori dalle date';
 
   @override
-  String tripOutsideMessage(String list) {
-    return '$list restano salvate ma fuori dalle date del viaggio.';
+  String tripOutsideMessage(int count, String list) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$list restano salvate ma fuori dalle date del viaggio.',
+      one: '$list resta salvata ma fuori dalle date del viaggio.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -231,13 +237,25 @@ class AppLocalizationsIt extends AppLocalizations {
   String get tripDeleteTitle => 'Eliminare il viaggio?';
 
   @override
-  String tripDeleteContents(String list) {
-    return 'Si cancellano anche $list.';
+  String tripDeleteContents(int count, String list) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Si cancellano anche $list.',
+      one: 'Si cancella anche $list.',
+    );
+    return '$_temp0';
   }
 
   @override
-  String tripDeleteContentsReceipts(String list) {
-    return 'Si cancellano anche $list, con gli scontrini.';
+  String tripDeleteContentsReceipts(int count, String list) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Si cancellano anche $list, con gli scontrini.',
+      one: 'Si cancella anche $list, con lo scontrino.',
+    );
+    return '$_temp0';
   }
 
   @override

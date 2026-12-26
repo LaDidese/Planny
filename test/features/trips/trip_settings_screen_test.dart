@@ -412,4 +412,48 @@ void main() {
     expect(await tester.runAsync(file.exists), isFalse);
     await closeDatabase(tester, db.close);
   });
+
+  testWidgets('lo snackbar di Archivia sparisce da solo dopo 4 secondi', (
+    tester,
+  ) async {
+    await open(tester, start: 'more/settings');
+    await tester.tap(find.text('Archivia viaggio'));
+    await settle(tester);
+    expect(find.text('Viaggio archiviato'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Viaggio archiviato'), findsNothing);
+    await closeDatabase(tester, db.close);
+  });
+
+  testWidgets('una sola voce fuori: "resta salvata", al singolare', (
+    tester,
+  ) async {
+    await open(tester, start: 'more/settings');
+    await addItem(tester, DateTime.utc(2027, 4, 2));
+    await tester.tap(find.text('Modifica viaggio'));
+    await settle(tester);
+
+    await pickDates(tester, '5', '10');
+    await tapSave(tester);
+
+    expect(
+      find.text('1 voce resta salvata ma fuori dalle date del viaggio.'),
+      findsOneWidget,
+    );
+    await closeDatabase(tester, db.close);
+  });
+
+  testWidgets('Elimina con una sola voce: "Si cancella anche 1 voce."', (
+    tester,
+  ) async {
+    await open(tester, start: 'more/settings');
+    await addItem(tester, DateTime.utc(2027, 4, 2));
+    await tester.tap(find.text('Elimina viaggio'));
+    await settle(tester);
+
+    expect(find.textContaining('Si cancella anche 1 voce.'), findsOneWidget);
+    await closeDatabase(tester, db.close);
+  });
 }

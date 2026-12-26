@@ -162,7 +162,7 @@ class _TripFormScreenState extends ConsumerState<TripFormScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.tripOutsideTitle),
-        content: Text(l10n.tripOutsideMessage(parts.join(', '))),
+        content: Text(l10n.tripOutsideMessage(outside.total, parts.join(', '))),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),

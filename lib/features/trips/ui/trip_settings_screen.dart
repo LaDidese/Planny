@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/widgets/content_width.dart';
+import 'package:tplanner/features/checklist/ui/checklist_done_bar.dart'
+    show checklistUndoDuration;
 import 'package:tplanner/core/widgets/list_block.dart';
 import 'package:tplanner/core/widgets/page_title.dart';
 import 'package:tplanner/core/widgets/round_back_button.dart';
@@ -85,15 +87,21 @@ class TripSettingsScreen extends ConsumerWidget {
     final router = GoRouter.of(context);
     await repo.setArchived(tripId, archived: true);
     router.go('/trips');
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(l10n.tripArchived),
-        action: SnackBarAction(
-          label: l10n.formCancel,
-          onPressed: () => repo.setArchived(tripId, archived: false),
+    // Come la barra con Annulla della checklist: 4 secondi, poi sparisce
+    // (con un'azione resterebbe finché non la si tocca).
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l10n.tripArchived),
+          duration: checklistUndoDuration,
+          persist: false,
+          action: SnackBarAction(
+            label: l10n.formCancel,
+            onPressed: () => repo.setArchived(tripId, archived: false),
+          ),
         ),
-      ),
-    );
+      );
   }
 
   /// Ripristina e resta nella pagina.
@@ -101,7 +109,9 @@ class TripSettingsScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     await ref.read(tripRepositoryProvider).setArchived(tripId, archived: false);
-    messenger.showSnackBar(SnackBar(content: Text(l10n.tripUnarchived)));
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l10n.tripUnarchived)));
   }
 
   /// Chiede conferma (dicendo cosa sparisce), poi elimina viaggio e file.
@@ -120,7 +130,9 @@ class TripSettingsScreen extends ConsumerWidget {
     // su un viaggio che non c'è più ("Viaggio non trovato").
     GoRouter.of(context).go('/trips');
     await remover.remove(tripId);
-    messenger.showSnackBar(SnackBar(content: Text(l10n.tripDeleted)));
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l10n.tripDeleted)));
   }
 }
 
@@ -139,6 +151,8 @@ class _DeleteTripDialog extends StatelessWidget {
       if (contents.expenses > 0) l10n.tripOutsideExpenses(contents.expenses),
       if (contents.documents > 0) l10n.tripDocumentsCount(contents.documents),
     ];
+    // Per il verbo: "si cancella" con una cosa sola, "si cancellano" con di più.
+    final total = contents.items + contents.expenses + contents.documents;
     final list = switch (parts.length) {
       0 => '',
       1 => parts.single,
@@ -152,8 +166,8 @@ class _DeleteTripDialog extends StatelessWidget {
         [
           if (list.isNotEmpty)
             contents.receipts > 0
-                ? l10n.tripDeleteContentsReceipts(list)
-                : l10n.tripDeleteContents(list),
+                ? l10n.tripDeleteContentsReceipts(total, list)
+                : l10n.tripDeleteContents(total, list),
           l10n.tripDeleteWarning,
         ].join(' '),
       ),

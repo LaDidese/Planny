@@ -352,8 +352,8 @@ abstract class AppLocalizations {
   /// No description provided for @tripOutsideMessage.
   ///
   /// In it, this message translates to:
-  /// **'{list} restano salvate ma fuori dalle date del viaggio.'**
-  String tripOutsideMessage(String list);
+  /// **'{count, plural, =1{{list} resta salvata ma fuori dalle date del viaggio.} other{{list} restano salvate ma fuori dalle date del viaggio.}}'**
+  String tripOutsideMessage(int count, String list);
 
   /// No description provided for @tripOutsideStops.
   ///
@@ -406,14 +406,14 @@ abstract class AppLocalizations {
   /// No description provided for @tripDeleteContents.
   ///
   /// In it, this message translates to:
-  /// **'Si cancellano anche {list}.'**
-  String tripDeleteContents(String list);
+  /// **'{count, plural, =1{Si cancella anche {list}.} other{Si cancellano anche {list}.}}'**
+  String tripDeleteContents(int count, String list);
 
   /// No description provided for @tripDeleteContentsReceipts.
   ///
   /// In it, this message translates to:
-  /// **'Si cancellano anche {list}, con gli scontrini.'**
-  String tripDeleteContentsReceipts(String list);
+  /// **'{count, plural, =1{Si cancella anche {list}, con lo scontrino.} other{Si cancellano anche {list}, con gli scontrini.}}'**
+  String tripDeleteContentsReceipts(int count, String list);
 
   /// No description provided for @tripDeleteWarning.
   ///
