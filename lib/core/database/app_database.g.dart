@@ -137,6 +137,17 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _archivedAtMeta = const VerificationMeta(
+    'archivedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> archivedAt = GeneratedColumn<DateTime>(
+    'archived_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -150,6 +161,7 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
     timeZone,
     baseCurrency,
     coverImage,
+    archivedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -244,6 +256,12 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
         coverImage.isAcceptableOrUnknown(data['cover_image']!, _coverImageMeta),
       );
     }
+    if (data.containsKey('archived_at')) {
+      context.handle(
+        _archivedAtMeta,
+        archivedAt.isAcceptableOrUnknown(data['archived_at']!, _archivedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -297,6 +315,10 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
         DriftSqlType.string,
         data['${effectivePrefix}cover_image'],
       ),
+      archivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}archived_at'],
+      ),
     );
   }
 
@@ -334,6 +356,10 @@ class Trip extends DataClass implements Insertable<Trip> {
 
   /// Percorso locale dell'immagine di copertina (facoltativa).
   final String? coverImage;
+
+  /// Quando è stato archiviato (UTC); null se non è archiviato.
+  /// Un viaggio archiviato sta nella sezione "Archiviati" dell'elenco.
+  final DateTime? archivedAt;
   const Trip({
     required this.id,
     required this.createdAt,
@@ -346,6 +372,7 @@ class Trip extends DataClass implements Insertable<Trip> {
     required this.timeZone,
     required this.baseCurrency,
     this.coverImage,
+    this.archivedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -364,6 +391,9 @@ class Trip extends DataClass implements Insertable<Trip> {
     map['base_currency'] = Variable<String>(baseCurrency);
     if (!nullToAbsent || coverImage != null) {
       map['cover_image'] = Variable<String>(coverImage);
+    }
+    if (!nullToAbsent || archivedAt != null) {
+      map['archived_at'] = Variable<DateTime>(archivedAt);
     }
     return map;
   }
@@ -385,6 +415,9 @@ class Trip extends DataClass implements Insertable<Trip> {
       coverImage: coverImage == null && nullToAbsent
           ? const Value.absent()
           : Value(coverImage),
+      archivedAt: archivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(archivedAt),
     );
   }
 
@@ -405,6 +438,7 @@ class Trip extends DataClass implements Insertable<Trip> {
       timeZone: serializer.fromJson<String>(json['timeZone']),
       baseCurrency: serializer.fromJson<String>(json['baseCurrency']),
       coverImage: serializer.fromJson<String?>(json['coverImage']),
+      archivedAt: serializer.fromJson<DateTime?>(json['archivedAt']),
     );
   }
   @override
@@ -422,6 +456,7 @@ class Trip extends DataClass implements Insertable<Trip> {
       'timeZone': serializer.toJson<String>(timeZone),
       'baseCurrency': serializer.toJson<String>(baseCurrency),
       'coverImage': serializer.toJson<String?>(coverImage),
+      'archivedAt': serializer.toJson<DateTime?>(archivedAt),
     };
   }
 
@@ -437,6 +472,7 @@ class Trip extends DataClass implements Insertable<Trip> {
     String? timeZone,
     String? baseCurrency,
     Value<String?> coverImage = const Value.absent(),
+    Value<DateTime?> archivedAt = const Value.absent(),
   }) => Trip(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -449,6 +485,7 @@ class Trip extends DataClass implements Insertable<Trip> {
     timeZone: timeZone ?? this.timeZone,
     baseCurrency: baseCurrency ?? this.baseCurrency,
     coverImage: coverImage.present ? coverImage.value : this.coverImage,
+    archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
   );
   Trip copyWithCompanion(TripsCompanion data) {
     return Trip(
@@ -469,6 +506,9 @@ class Trip extends DataClass implements Insertable<Trip> {
       coverImage: data.coverImage.present
           ? data.coverImage.value
           : this.coverImage,
+      archivedAt: data.archivedAt.present
+          ? data.archivedAt.value
+          : this.archivedAt,
     );
   }
 
@@ -485,7 +525,8 @@ class Trip extends DataClass implements Insertable<Trip> {
           ..write('endDate: $endDate, ')
           ..write('timeZone: $timeZone, ')
           ..write('baseCurrency: $baseCurrency, ')
-          ..write('coverImage: $coverImage')
+          ..write('coverImage: $coverImage, ')
+          ..write('archivedAt: $archivedAt')
           ..write(')'))
         .toString();
   }
@@ -503,6 +544,7 @@ class Trip extends DataClass implements Insertable<Trip> {
     timeZone,
     baseCurrency,
     coverImage,
+    archivedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -518,7 +560,8 @@ class Trip extends DataClass implements Insertable<Trip> {
           other.endDate == this.endDate &&
           other.timeZone == this.timeZone &&
           other.baseCurrency == this.baseCurrency &&
-          other.coverImage == this.coverImage);
+          other.coverImage == this.coverImage &&
+          other.archivedAt == this.archivedAt);
 }
 
 class TripsCompanion extends UpdateCompanion<Trip> {
@@ -533,6 +576,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
   final Value<String> timeZone;
   final Value<String> baseCurrency;
   final Value<String?> coverImage;
+  final Value<DateTime?> archivedAt;
   final Value<int> rowid;
   const TripsCompanion({
     this.id = const Value.absent(),
@@ -546,6 +590,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     this.timeZone = const Value.absent(),
     this.baseCurrency = const Value.absent(),
     this.coverImage = const Value.absent(),
+    this.archivedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TripsCompanion.insert({
@@ -560,6 +605,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     required String timeZone,
     required String baseCurrency,
     this.coverImage = const Value.absent(),
+    this.archivedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : title = Value(title),
        destination = Value(destination),
@@ -579,6 +625,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     Expression<String>? timeZone,
     Expression<String>? baseCurrency,
     Expression<String>? coverImage,
+    Expression<DateTime>? archivedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -593,6 +640,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
       if (timeZone != null) 'time_zone': timeZone,
       if (baseCurrency != null) 'base_currency': baseCurrency,
       if (coverImage != null) 'cover_image': coverImage,
+      if (archivedAt != null) 'archived_at': archivedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -609,6 +657,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     Value<String>? timeZone,
     Value<String>? baseCurrency,
     Value<String?>? coverImage,
+    Value<DateTime?>? archivedAt,
     Value<int>? rowid,
   }) {
     return TripsCompanion(
@@ -623,6 +672,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
       timeZone: timeZone ?? this.timeZone,
       baseCurrency: baseCurrency ?? this.baseCurrency,
       coverImage: coverImage ?? this.coverImage,
+      archivedAt: archivedAt ?? this.archivedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -663,6 +713,9 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     if (coverImage.present) {
       map['cover_image'] = Variable<String>(coverImage.value);
     }
+    if (archivedAt.present) {
+      map['archived_at'] = Variable<DateTime>(archivedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -683,6 +736,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
           ..write('timeZone: $timeZone, ')
           ..write('baseCurrency: $baseCurrency, ')
           ..write('coverImage: $coverImage, ')
+          ..write('archivedAt: $archivedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5600,6 +5654,7 @@ typedef $$TripsTableCreateCompanionBuilder = TripsCompanion Function({
   required String timeZone,
   required String baseCurrency,
   Value<String?> coverImage,
+  Value<DateTime?> archivedAt,
   Value<int> rowid,
 });
 typedef $$TripsTableUpdateCompanionBuilder = TripsCompanion Function({
@@ -5614,6 +5669,7 @@ typedef $$TripsTableUpdateCompanionBuilder = TripsCompanion Function({
   Value<String> timeZone,
   Value<String> baseCurrency,
   Value<String?> coverImage,
+  Value<DateTime?> archivedAt,
   Value<int> rowid,
 });
 
@@ -5677,6 +5733,11 @@ class $$TripsTableFilterComposer extends Composer<_$AppDatabase, $TripsTable> {
 
   ColumnFilters<String> get coverImage => $composableBuilder(
     column: $table.coverImage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5744,6 +5805,11 @@ class $$TripsTableOrderingComposer
     column: $table.coverImage,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<DateTime> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TripsTableAnnotationComposer
@@ -5793,6 +5859,11 @@ class $$TripsTableAnnotationComposer
     column: $table.coverImage,
     builder: (column) => column,
   );
+
+  GeneratedColumn<DateTime> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
+    builder: (column) => column,
+  );
 }
 
 class $$TripsTableTableManager
@@ -5834,6 +5905,7 @@ class $$TripsTableTableManager
                 Value<String> timeZone = const Value.absent(),
                 Value<String> baseCurrency = const Value.absent(),
                 Value<String?> coverImage = const Value.absent(),
+                Value<DateTime?> archivedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TripsCompanion(
                 id: id,
@@ -5847,6 +5919,7 @@ class $$TripsTableTableManager
                 timeZone: timeZone,
                 baseCurrency: baseCurrency,
                 coverImage: coverImage,
+                archivedAt: archivedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5862,6 +5935,7 @@ class $$TripsTableTableManager
                 required String timeZone,
                 required String baseCurrency,
                 Value<String?> coverImage = const Value.absent(),
+                Value<DateTime?> archivedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TripsCompanion.insert(
                 id: id,
@@ -5875,6 +5949,7 @@ class $$TripsTableTableManager
                 timeZone: timeZone,
                 baseCurrency: baseCurrency,
                 coverImage: coverImage,
+                archivedAt: archivedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

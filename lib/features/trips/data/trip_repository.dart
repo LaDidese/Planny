@@ -4,6 +4,46 @@ import '../../../core/database/app_database.dart';
 import '../../../core/utils/dates.dart';
 import '../../checklist/data/checklist_repository.dart';
 
+/// Righe di un viaggio che restano fuori da nuove date (vedi
+/// [TripRepository.countOutsideDates]).
+class OutsideDates {
+  const OutsideDates({this.stops = 0, this.items = 0, this.expenses = 0});
+
+  final int stops;
+  final int items;
+  final int expenses;
+
+  int get total => stops + items + expenses;
+}
+
+/// Cosa contiene un viaggio, per il dialogo di eliminazione.
+class TripContents {
+  const TripContents({
+    this.items = 0,
+    this.expenses = 0,
+    this.documents = 0,
+    this.receipts = 0,
+  });
+
+  final int items;
+  final int expenses;
+  final int documents;
+
+  /// Spese con lo scontrino.
+  final int receipts;
+}
+
+/// Nomi dei file di un viaggio appena cancellato, da togliere dal telefono.
+class TripFiles {
+  const TripFiles({this.documents = const [], this.receipts = const []});
+
+  /// File nella cartella `documents/`.
+  final List<String> documents;
+
+  /// File nella cartella `receipts/`.
+  final List<String> receipts;
+}
+
 /// Unico punto di accesso ai viaggi salvati nel database locale.
 ///
 /// Le schermate non scrivono query: chiamano questi metodi.
@@ -72,11 +112,160 @@ class TripRepository {
     });
   }
 
-  /// Cancellazione morbida: segna il viaggio come cancellato.
-  Future<void> deleteTrip(String id) async {
+  /// Modifica i dati di un viaggio. Le date diventano giorni del
+  /// calendario UTC, come in [createTrip].
+  ///
+  /// Lancia [ArgumentError] se la fine è prima dell'inizio e [StateError]
+  /// se si cambia la valuta di un viaggio con spese: ogni spesa ha già
+  /// l'importo convertito nella valuta del viaggio.
+  Future<void> updateTrip(
+    String id, {
+    required String title,
+    required String destination,
+    required DateTime startDate,
+    required DateTime endDate,
+    required String timeZone,
+    required String baseCurrency,
+  }) async {
+    final start = calendarDateUtc(startDate);
+    final end = calendarDateUtc(endDate);
+    if (end.isBefore(start)) {
+      throw ArgumentError('La data di fine è prima della data di inizio');
+    }
+    final currency = baseCurrency.toUpperCase();
+    await _db.transaction(() async {
+      final current = await (_db.select(
+        _db.trips,
+      )..where((t) => t.id.equals(id))).getSingle();
+      if (currency != current.baseCurrency && await hasExpenses(id)) {
+        throw StateError('Il viaggio ha spese: la valuta non si cambia');
+      }
+      await (_db.update(_db.trips)..where((t) => t.id.equals(id))).write(
+        TripsCompanion(
+          title: Value(title.trim()),
+          destination: Value(destination.trim()),
+          startDate: Value(start),
+          endDate: Value(end),
+          timeZone: Value(timeZone),
+          baseCurrency: Value(currency),
+          updatedAt: Value(nowUtc()),
+        ),
+      );
+    });
+  }
+
+  /// Vero se il viaggio ha almeno una spesa non cancellata.
+  Future<bool> hasExpenses(String tripId) async {
+    final row =
+        await (_db.select(_db.expenses)
+              ..where((e) => e.tripId.equals(tripId) & e.deletedAt.isNull())
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
+  /// Archivia ([archived] vero) o ripristina un viaggio.
+  Future<void> setArchived(String id, {required bool archived}) async {
     final now = nowUtc();
     await (_db.update(_db.trips)..where((t) => t.id.equals(id))).write(
-      TripsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+      TripsCompanion(
+        archivedAt: Value(archived ? now : null),
+        updatedAt: Value(now),
+      ),
     );
+  }
+
+  /// Quante tappe, voci dell'itinerario e spese (non cancellate) restano
+  /// fuori dai giorni da [start] a [end] compresi. Una tappa è fuori se
+  /// l'arrivo o la partenza cadono fuori.
+  Future<OutsideDates> countOutsideDates(
+    String tripId,
+    DateTime start,
+    DateTime end,
+  ) async {
+    final from = calendarDateUtc(start);
+    final to = calendarDateUtc(end);
+    bool outside(DateTime day) {
+      final d = calendarDateUtc(day);
+      return d.isBefore(from) || d.isAfter(to);
+    }
+
+    final stops = await (_db.select(
+      _db.stops,
+    )..where((s) => s.tripId.equals(tripId) & s.deletedAt.isNull())).get();
+    final items = await (_db.select(
+      _db.itineraryItems,
+    )..where((i) => i.tripId.equals(tripId) & i.deletedAt.isNull())).get();
+    final expenses = await (_db.select(
+      _db.expenses,
+    )..where((e) => e.tripId.equals(tripId) & e.deletedAt.isNull())).get();
+    return OutsideDates(
+      stops: stops
+          .where((s) => outside(s.arrivalDate) || outside(s.departureDate))
+          .length,
+      items: items.where((i) => outside(i.date)).length,
+      expenses: expenses.where((e) => outside(e.date)).length,
+    );
+  }
+
+  /// Quante voci, spese, documenti e scontrini ha il viaggio.
+  Future<TripContents> contents(String tripId) async {
+    final items = await (_db.select(
+      _db.itineraryItems,
+    )..where((i) => i.tripId.equals(tripId) & i.deletedAt.isNull())).get();
+    final expenses = await (_db.select(
+      _db.expenses,
+    )..where((e) => e.tripId.equals(tripId) & e.deletedAt.isNull())).get();
+    final documents = await (_db.select(
+      _db.documents,
+    )..where((d) => d.tripId.equals(tripId) & d.deletedAt.isNull())).get();
+    return TripContents(
+      items: items.length,
+      expenses: expenses.length,
+      documents: documents.length,
+      receipts: expenses.where((e) => e.receiptFileName != null).length,
+    );
+  }
+
+  /// Cancellazione morbida del viaggio e di tutto ciò che contiene, in una
+  /// transazione. Restituisce i file di documenti e scontrini da togliere
+  /// dal telefono (lo fa `TripRemover`).
+  Future<TripFiles> deleteTrip(String id) {
+    return _db.transaction(() async {
+      final now = nowUtc();
+      final documents = await (_db.select(
+        _db.documents,
+      )..where((d) => d.tripId.equals(id) & d.deletedAt.isNull())).get();
+      final expenses = await (_db.select(
+        _db.expenses,
+      )..where((e) => e.tripId.equals(id) & e.deletedAt.isNull())).get();
+
+      // Come un ciclo su un array di tabelle in C: stessa UPDATE per tutte.
+      for (final table in const [
+        'stops',
+        'itinerary_items',
+        'checklist_categories',
+        'checklist_items',
+        'documents',
+        'expenses',
+      ]) {
+        await _db.customUpdate(
+          'UPDATE $table SET deleted_at = ?, updated_at = ? '
+          'WHERE trip_id = ? AND deleted_at IS NULL',
+          variables: [
+            Variable.withDateTime(now),
+            Variable.withDateTime(now),
+            Variable.withString(id),
+          ],
+        );
+      }
+      await (_db.update(_db.trips)..where((t) => t.id.equals(id))).write(
+        TripsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+      );
+      return TripFiles(
+        documents: [for (final d in documents) d.fileName],
+        receipts: [for (final e in expenses) ?e.receiptFileName],
+      );
+    });
   }
 }

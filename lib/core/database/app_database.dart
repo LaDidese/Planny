@@ -45,9 +45,10 @@ class AppDatabase extends _$AppDatabase {
   /// 6. `checklist_item_id` sui documenti (documento collegato a una voce);
   /// 7. `kind` sulle categorie: ogni viaggio ha le due categorie fisse;
   /// 8. tabelle `expenses` e `fx_rates` (pagina Spese);
-  /// 9. `fx_provisional` sulle spese (cambio da aggiornare quando c'è rete).
+  /// 9. `fx_provisional` sulle spese (cambio da aggiornare quando c'è rete);
+  /// 10. `archived_at` sui viaggi (sezione "Archiviati").
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   /// Come passare da una versione all'altra senza perdere i dati.
   ///
@@ -123,6 +124,11 @@ class AppDatabase extends _$AppDatabase {
         // (da v8); da prima la tabella nasce già con la colonna.
         if (from >= 8 && from < 9) {
           await m.addColumn(expenses, expenses.fxProvisional);
+        }
+        // La tabella dei viaggi c'è da sempre: chi aggiorna riceve la
+        // colonna dell'archivio, vuota (nessun viaggio archiviato).
+        if (from < 10) {
+          await m.addColumn(trips, trips.archivedAt);
         }
       });
     },
