@@ -5,7 +5,7 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>TPlanner usa le foto che scegli per salvare nel viaggio biglietti, prenotazioni e altri documenti, da consultare anche offline.</string>
+	<string>Planny usa le foto che scegli per salvare nel viaggio biglietti, prenotazioni e altri documenti, da consultare anche offline.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleLocalizations</key>
@@ -13,7 +13,7 @@
 		<string>it</string>
 	</array>
 	<key>CFBundleDisplayName</key>
-	<string>TPlanner</string>
+	<string>Planny</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

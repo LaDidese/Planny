@@ -12,6 +12,7 @@ import 'package:tplanner/core/widgets/icon_square.dart';
 import 'package:tplanner/core/widgets/list_block.dart';
 import 'package:tplanner/core/widgets/page_title.dart';
 import 'package:tplanner/core/widgets/pill_label.dart';
+import 'package:tplanner/features/account/ui/account_button.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/features/trips/data/trip_timing.dart';
 import 'package:tplanner/features/trips/ui/trip_actions.dart';
@@ -59,7 +60,16 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
               sliver: SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(side, 8, side, 0),
-                  child: PageTitle(l10n.tripsTitle),
+                  // A destra del titolo il pulsante dell'account.
+                  child: Row(
+                    children: [
+                      Expanded(child: PageTitle(l10n.tripsTitle)),
+                      const Padding(
+                        padding: EdgeInsets.only(right: 8, bottom: 8),
+                        child: AccountButton(),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               bottom: false,

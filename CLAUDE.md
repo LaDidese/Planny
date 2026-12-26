@@ -1,7 +1,7 @@
-# TPlanner — istruzioni di progetto per Claude
+# Planny — istruzioni di progetto per Claude
 
 ## Cos'è
-TPlanner è un'app per pianificare e vivere un viaggio, da soli o in gruppo.
+Planny (prima TPlanner) è un'app per pianificare e vivere un viaggio, da soli o in gruppo.
 Deve funzionare **sia online sia offline**. Nasce dal sito "Yuki Mori Gang"
 del viaggio in Giappone, ma l'app è **generica**: va bene per qualsiasi viaggio.
 Obiettivo: pubblicarla sull'App Store. Prima iOS, poi Android con lo stesso codice.
@@ -25,7 +25,7 @@ Obiettivo: pubblicarla sull'App Store. Prima iOS, poi Android con lo stesso codi
 | Stato | `flutter_riverpod` (senza generazione di codice all'inizio) | standard, testabile, chiaro |
 | Navigazione | `go_router`, con `StatefulShellRoute` per la barra in basso | rotte dichiarative, deep link per gli inviti |
 | Database locale | `drift` (SQLite) | offline first, relazioni tra tabelle, migrazioni |
-| Cloud (più avanti) | Firebase: Auth con Apple, Firestore, Cloud Messaging, Storage | sincronizzazione e funzioni di gruppo |
+| Cloud | Firebase: Auth con email e password (fatto; con Apple prima dell'App Store), poi Firestore, Cloud Messaging, Storage | account, sincronizzazione e funzioni di gruppo |
 | Lingue | `flutter_localizations` + file ARB, prima italiano poi inglese | serve per l'App Store |
 | Aspetto | Material 3 Expressive (variante B), font Roboto Flex incluso nell'app (OFL, nessun pacchetto); regole in `docs/design/linee-guida.md` | scelto da Davide; funziona offline |
 | Mappe | `maplibre_gl` + stile OpenFreeMap Liberty (ricerca luoghi: Photon mentre si scrive, Nominatim con un tocco), iOS minimo 15.5 | tile gratuite, nessuna chiave API |
@@ -89,8 +89,17 @@ Ogni funzionalità ha due sottocartelle:
 - `data/`: tabelle, repository e provider;
 - `ui/`: schermate e widget.
 
+## Configurazione di Firebase (una volta)
+- Console Firebase: progetto con server in Europa; **Authentication → Email/Password attivo**
+  (senza, l'accesso risponde "Qualcosa è andato storto"); template delle email in italiano.
+- App iOS `it.didone.planny`: `GoogleService-Info.plist` va **aggiunto al target Runner nel
+  progetto Xcode** (non basta copiarlo in `ios/Runner/`). Senza, l'app parte senza account e
+  la console di sviluppo stampa "Firebase non avviato: …".
+- Il file **non è in git** (`.gitignore`, il repository è pubblico): su un Mac nuovo va riscaricato
+  dalla console Firebase e messo in `ios/Runner/` (il progetto Xcode lo include già).
+
 ## Navigazione
-- Avvio: **I miei viaggi** (elenco, più il pulsante "Nuovo viaggio").
+- Avvio: **I miei viaggi** (elenco, più il pulsante "Nuovo viaggio"); in alto a destra il pulsante **Account** (accesso facoltativo: l'app funziona anche senza). Alla prima apertura la **schermata iniziale** (Accedi, Crea account, Continua come ospite), ricordata nella tabella `app_settings`.
 - Dentro un viaggio, barra in basso con: **Oggi · Itinerario · Checklist · Spese · Altro**.
   In "Altro" ci sono documenti, proposte (più avanti) e impostazioni del viaggio (modifica, archivia, elimina).
 
@@ -104,7 +113,7 @@ Ogni funzionalità ha due sottocartelle:
    per ora l'app si usa con internet (progetto nella specifica della mappa, passo 3).
 3. Checklist, documenti offline, schermata "Oggi".
 4. Spese in più valute e saldi.
-5. Firebase: accesso con Apple, inviti, sincronizzazione, proposte e voti, attività, notifiche.
+5. Firebase: login con email e password (fatto; `AuthService` in `lib/core/auth/`, Firebase dietro, finto nei test; senza `GoogleService-Info.plist` l'app parte senza account), poi inviti e sincronizzazione, proposte e voti, notifiche. Accedi con Apple prima dell'App Store.
 
 ## Convenzioni
 - **Design: tutto ciò che si crea o si modifica segue Material Design 3** (componenti, colori dai
