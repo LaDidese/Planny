@@ -62,3 +62,14 @@ si può condividere. Questo progetto copre **solo il login**.
 ## Lasciato a chi costruisce
 - Struttura della pagina Account (una pagina con i due moduli che si
   scambiano, M3); validazione dei campi prima di chiamare Firebase.
+
+## Aggiunta (Davide, 26/12/2026): schermata iniziale
+- Alla prima apertura, prima di I miei viaggi: nome dell'app, a cosa serve,
+  a cosa serve l'account, e tre pulsanti: **Accedi** (pieno), **Crea
+  account** (tonale), **Continua come ospite** (testo).
+- Accedi / Crea account aprono il modulo della pagina Account; fatto
+  l'accesso si entra nell'app.
+- Non compare più dopo una scelta: "ospite" o un accesso riuscito. Uscire
+  dall'account non la fa tornare. Senza Firebase configurato non compare.
+- La scelta si ricorda nel database locale (tabella `app_settings`,
+  schema v11), nessun pacchetto nuovo.
