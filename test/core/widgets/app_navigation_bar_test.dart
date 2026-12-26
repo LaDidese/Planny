@@ -61,11 +61,13 @@ void main() {
     await tester.pumpWidget(_app(_bar(1, (_) {})));
     final colors = AppTheme.light.colorScheme;
 
-    final pill = find.ancestor(
-      of: find.text('Itinerario'),
-      matching: find.byKey(const ValueKey('app-navigation-bar-pill')),
-    );
+    // La pillola sta sotto la scheda attiva (scivola da una all'altra).
+    final pill = find.byKey(const ValueKey('app-navigation-bar-pill'));
     expect(pill, findsOneWidget);
+    expect(
+      tester.getRect(pill).contains(tester.getCenter(find.text('Itinerario'))),
+      isTrue,
+    );
     final decoration =
         tester.widget<DecoratedBox>(pill).decoration as ShapeDecoration;
     expect(decoration.color, colors.primary);
@@ -124,4 +126,50 @@ void main() {
       }
     });
   }
+
+  testWidgets('la pillola scivola dalla vecchia scheda alla nuova', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final pill = find.byKey(const ValueKey('app-navigation-bar-pill'));
+    await tester.pumpWidget(_app(_bar(0, (_) {})));
+    final from = tester.getCenter(pill).dx;
+    final todayHeight = tester.getSize(pill).height;
+
+    await tester.pumpWidget(_app(_bar(3, (_) {})));
+    // La curva "emphasized" corre molto all'inizio: a 1/4 è già a metà.
+    await tester.pump(const Duration(milliseconds: 100));
+    final mid = tester.getCenter(pill).dx;
+    await tester.pumpAndSettle();
+    final to = tester.getCenter(pill).dx;
+
+    expect(to, greaterThan(from));
+    // A metà strada, non ancora arrivata.
+    expect(mid, inExclusiveRange(from + 20, to - 20));
+    expect(tester.getSize(pill).height, todayHeight);
+    expect(
+      tester.getRect(pill).contains(tester.getCenter(find.text('Spese'))),
+      isTrue,
+    );
+    expect(find.byIcon(Icons.circle), findsOneWidget);
+  });
+
+  testWidgets('con "Riduci movimento" la pillola cambia scheda subito', (
+    tester,
+  ) async {
+    final pill = find.byKey(const ValueKey('app-navigation-bar-pill'));
+    Widget app(int i) => MediaQuery(
+      data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),
+      child: _app(_bar(i, (_) {})),
+    );
+    await tester.pumpWidget(app(0));
+    await tester.pumpWidget(app(3));
+    await tester.pump();
+    expect(
+      tester.getRect(pill).contains(tester.getCenter(find.text('Spese'))),
+      isTrue,
+    );
+  });
 }

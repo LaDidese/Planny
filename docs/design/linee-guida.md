@@ -175,7 +175,11 @@ colore `surfaceContainer` (comportamento predefinito di M3).
 Checklist · Spese · Altro. Sfondo `surfaceContainer`, alta 72. La scheda attiva
 è una **pillola `primary`** alta 48, più larga, con icona piena ed etichetta
 affiancate (`labelLarge`, 14, peso 700); le altre hanno l'icona contornata e sotto
-un'etichetta piccola (`labelMedium`, 12, peso 600, `onSurfaceVariant`). Con il testo grande le
+un'etichetta piccola (`labelMedium`, 12, peso 600, `onSurfaceVariant`). Cambiando scheda la
+**pillola scivola** dalla vecchia alla nuova (`Durations.medium4`,
+`Curves.easeInOutCubicEmphasized`), le larghezze delle schede cambiano insieme e icona ed
+etichetta passano da sotto ad accanto con una dissolvenza (la vecchia nella prima metà, la
+nuova nella seconda); con "Riduci movimento" cambia subito. Con il testo grande le
 etichette si rimpiccioliscono invece di uscire. Per VoiceOver ogni scheda è un
 pulsante, quella attiva è "selezionata". È un widget nostro perché
 `NavigationBar` non permette l'etichetta accanto all'icona.
@@ -725,6 +729,10 @@ Icona grande (64) in `primary`, una frase in `bodyLarge` che dice cosa fare
     `Durations.medium2` l'uscente sfuma nel primo 30 % (90 ms), l'entrante
     compare nel resto (210 ms) da scala 0,92 a 1; ogni scheda resta montata
     con il suo stato;
+  - **barra in basso** (iPhone): la pillola della scheda attiva scivola
+    da una scheda all'altra, insieme al fade through delle pagine
+    (`Durations.medium4`, `Curves.easeInOutCubicEmphasized`); su iPad la
+    `NavigationRail` tiene l'animazione standard di M3;
   - **ogni altra pagina**: lo scorrimento di iOS, che scorre da destra e si
     chiude trascinando dal bordo, perché su iPhone è quello che ci si aspetta;
   - **"Riduci movimento"** (`MediaQuery.disableAnimationsOf`): niente
