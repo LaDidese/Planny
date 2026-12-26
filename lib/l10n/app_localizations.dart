@@ -301,6 +301,72 @@ abstract class AppLocalizations {
   /// **'Impostazioni del viaggio'**
   String get moreTripSettings;
 
+  /// No description provided for @tripSettingsEdit.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifica viaggio'**
+  String get tripSettingsEdit;
+
+  /// No description provided for @tripSettingsArchive.
+  ///
+  /// In it, this message translates to:
+  /// **'Archivia viaggio'**
+  String get tripSettingsArchive;
+
+  /// No description provided for @tripSettingsUnarchive.
+  ///
+  /// In it, this message translates to:
+  /// **'Ripristina viaggio'**
+  String get tripSettingsUnarchive;
+
+  /// No description provided for @tripSettingsDelete.
+  ///
+  /// In it, this message translates to:
+  /// **'Elimina viaggio'**
+  String get tripSettingsDelete;
+
+  /// No description provided for @tripFormEditTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifica viaggio'**
+  String get tripFormEditTitle;
+
+  /// No description provided for @tripFormCurrencyLocked.
+  ///
+  /// In it, this message translates to:
+  /// **'Ci sono già delle spese: la valuta del viaggio non si può cambiare'**
+  String get tripFormCurrencyLocked;
+
+  /// No description provided for @tripOutsideTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Fuori dalle date'**
+  String get tripOutsideTitle;
+
+  /// No description provided for @tripOutsideMessage.
+  ///
+  /// In it, this message translates to:
+  /// **'{list} restano salvate ma fuori dalle date del viaggio.'**
+  String tripOutsideMessage(String list);
+
+  /// No description provided for @tripOutsideStops.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 tappa} other{{count} tappe}}'**
+  String tripOutsideStops(int count);
+
+  /// No description provided for @tripOutsideItems.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 voce} other{{count} voci}}'**
+  String tripOutsideItems(int count);
+
+  /// No description provided for @tripOutsideExpenses.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 spesa} other{{count} spese}}'**
+  String tripOutsideExpenses(int count);
+
   /// No description provided for @comingSoon.
   ///
   /// In it, this message translates to:

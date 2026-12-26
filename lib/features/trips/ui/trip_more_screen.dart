@@ -8,7 +8,7 @@ import 'package:tplanner/core/widgets/page_title.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
 
 /// Scheda "Altro": documenti, proposte e impostazioni del viaggio.
-/// Proposte e impostazioni arriveranno nei prossimi passi.
+/// Le proposte arriveranno con i gruppi.
 class TripMoreScreen extends StatelessWidget {
   const TripMoreScreen({super.key, required this.tripId});
 
@@ -39,10 +39,11 @@ class TripMoreScreen extends StatelessWidget {
                   Icons.how_to_vote_outlined,
                   l10n.moreProposals,
                 ),
-                _comingSoonTile(
-                  l10n,
-                  Icons.settings_outlined,
-                  l10n.moreTripSettings,
+                ListTile(
+                  leading: const Icon(Icons.settings_outlined),
+                  title: Text(l10n.moreTripSettings),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/trips/$tripId/more/settings'),
                 ),
               ],
             ),

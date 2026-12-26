@@ -20,6 +20,7 @@ import 'package:tplanner/features/itinerary/ui/itinerary_screen.dart';
 import 'package:tplanner/features/today/ui/today_screen.dart';
 import 'package:tplanner/features/trips/ui/trip_form_screen.dart';
 import 'package:tplanner/features/trips/ui/trip_more_screen.dart';
+import 'package:tplanner/features/trips/ui/trip_settings_screen.dart';
 import 'package:tplanner/features/trips/ui/trip_shell.dart';
 import 'package:tplanner/features/trips/ui/trips_list_screen.dart';
 
@@ -305,6 +306,20 @@ final _expensesRoutes = <RouteBase>[
 
 /// Sottopagine della scheda Altro.
 final _moreRoutes = <RouteBase>[
+  GoRoute(
+    path: 'settings',
+    parentNavigatorKey: rootNavigatorKey,
+    builder: (context, state) =>
+        TripSettingsScreen(tripId: state.pathParameters['tripId']!),
+    routes: [
+      GoRoute(
+        path: 'edit',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) =>
+            TripFormScreen(tripId: state.pathParameters['tripId']),
+      ),
+    ],
+  ),
   GoRoute(
     path: 'documents',
     parentNavigatorKey: rootNavigatorKey,

@@ -143,6 +143,66 @@ class AppLocalizationsIt extends AppLocalizations {
   String get moreTripSettings => 'Impostazioni del viaggio';
 
   @override
+  String get tripSettingsEdit => 'Modifica viaggio';
+
+  @override
+  String get tripSettingsArchive => 'Archivia viaggio';
+
+  @override
+  String get tripSettingsUnarchive => 'Ripristina viaggio';
+
+  @override
+  String get tripSettingsDelete => 'Elimina viaggio';
+
+  @override
+  String get tripFormEditTitle => 'Modifica viaggio';
+
+  @override
+  String get tripFormCurrencyLocked =>
+      'Ci sono già delle spese: la valuta del viaggio non si può cambiare';
+
+  @override
+  String get tripOutsideTitle => 'Fuori dalle date';
+
+  @override
+  String tripOutsideMessage(String list) {
+    return '$list restano salvate ma fuori dalle date del viaggio.';
+  }
+
+  @override
+  String tripOutsideStops(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tappe',
+      one: '1 tappa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripOutsideItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count voci',
+      one: '1 voce',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripOutsideExpenses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count spese',
+      one: '1 spesa',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get comingSoon => 'In arrivo nei prossimi passi';
 
   @override
