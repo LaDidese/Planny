@@ -42,6 +42,11 @@ class AppLocalizationsIt extends AppLocalizations {
   String get tripsPast => 'Passati';
 
   @override
+  String tripsArchived(int count) {
+    return 'Archiviati ($count)';
+  }
+
+  @override
   String tripStatusOngoing(int day) {
     return 'In corso · giorno $day';
   }
@@ -201,6 +206,46 @@ class AppLocalizationsIt extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String tripDocumentsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count documenti',
+      one: '1 documento',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tripArchived => 'Viaggio archiviato';
+
+  @override
+  String get tripUnarchived => 'Viaggio ripristinato';
+
+  @override
+  String get tripDeleted => 'Viaggio eliminato';
+
+  @override
+  String get tripDeleteTitle => 'Eliminare il viaggio?';
+
+  @override
+  String tripDeleteContents(String list) {
+    return 'Si cancellano anche $list.';
+  }
+
+  @override
+  String tripDeleteContentsReceipts(String list) {
+    return 'Si cancellano anche $list, con gli scontrini.';
+  }
+
+  @override
+  String get tripDeleteWarning =>
+      'Non si può annullare. Se vuoi solo toglierlo dall\'elenco, archivialo.';
+
+  @override
+  String get listAnd => 'e';
 
   @override
   String get comingSoon => 'In arrivo nei prossimi passi';

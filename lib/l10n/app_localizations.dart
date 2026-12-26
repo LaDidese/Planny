@@ -145,6 +145,12 @@ abstract class AppLocalizations {
   /// **'Passati'**
   String get tripsPast;
 
+  /// No description provided for @tripsArchived.
+  ///
+  /// In it, this message translates to:
+  /// **'Archiviati ({count})'**
+  String tripsArchived(int count);
+
   /// No description provided for @tripStatusOngoing.
   ///
   /// In it, this message translates to:
@@ -366,6 +372,60 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'{count, plural, =1{1 spesa} other{{count} spese}}'**
   String tripOutsideExpenses(int count);
+
+  /// No description provided for @tripDocumentsCount.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 documento} other{{count} documenti}}'**
+  String tripDocumentsCount(int count);
+
+  /// No description provided for @tripArchived.
+  ///
+  /// In it, this message translates to:
+  /// **'Viaggio archiviato'**
+  String get tripArchived;
+
+  /// No description provided for @tripUnarchived.
+  ///
+  /// In it, this message translates to:
+  /// **'Viaggio ripristinato'**
+  String get tripUnarchived;
+
+  /// No description provided for @tripDeleted.
+  ///
+  /// In it, this message translates to:
+  /// **'Viaggio eliminato'**
+  String get tripDeleted;
+
+  /// No description provided for @tripDeleteTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Eliminare il viaggio?'**
+  String get tripDeleteTitle;
+
+  /// No description provided for @tripDeleteContents.
+  ///
+  /// In it, this message translates to:
+  /// **'Si cancellano anche {list}.'**
+  String tripDeleteContents(String list);
+
+  /// No description provided for @tripDeleteContentsReceipts.
+  ///
+  /// In it, this message translates to:
+  /// **'Si cancellano anche {list}, con gli scontrini.'**
+  String tripDeleteContentsReceipts(String list);
+
+  /// No description provided for @tripDeleteWarning.
+  ///
+  /// In it, this message translates to:
+  /// **'Non si può annullare. Se vuoi solo toglierlo dall\'elenco, archivialo.'**
+  String get tripDeleteWarning;
+
+  /// No description provided for @listAnd.
+  ///
+  /// In it, this message translates to:
+  /// **'e'**
+  String get listAnd;
 
   /// No description provided for @comingSoon.
   ///

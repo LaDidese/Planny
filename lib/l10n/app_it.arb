@@ -23,6 +23,8 @@
   "tripNotFound": "Viaggio non trovato",
   "tripsUpcoming": "In arrivo",
   "tripsPast": "Passati",
+  "tripsArchived": "Archiviati ({count})",
+  "@tripsArchived": { "placeholders": { "count": { "type": "int" } } },
   "tripStatusOngoing": "In corso · giorno {day}",
   "@tripStatusOngoing": {
     "placeholders": { "day": { "type": "int" } }
@@ -83,6 +85,18 @@
   "tripOutsideItems": "{count, plural, =1{1 voce} other{{count} voci}}",
   "@tripOutsideItems": { "placeholders": { "count": { "type": "int" } } },
   "tripOutsideExpenses": "{count, plural, =1{1 spesa} other{{count} spese}}",
+  "tripDocumentsCount": "{count, plural, =1{1 documento} other{{count} documenti}}",
+  "@tripDocumentsCount": { "placeholders": { "count": { "type": "int" } } },
+  "tripArchived": "Viaggio archiviato",
+  "tripUnarchived": "Viaggio ripristinato",
+  "tripDeleted": "Viaggio eliminato",
+  "tripDeleteTitle": "Eliminare il viaggio?",
+  "tripDeleteContents": "Si cancellano anche {list}.",
+  "@tripDeleteContents": { "placeholders": { "list": { "type": "String" } } },
+  "tripDeleteContentsReceipts": "Si cancellano anche {list}, con gli scontrini.",
+  "@tripDeleteContentsReceipts": { "placeholders": { "list": { "type": "String" } } },
+  "tripDeleteWarning": "Non si può annullare. Se vuoi solo toglierlo dall'elenco, archivialo.",
+  "listAnd": "e",
   "@tripOutsideExpenses": { "placeholders": { "count": { "type": "int" } } },
 
   "comingSoon": "In arrivo nei prossimi passi",

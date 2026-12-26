@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tplanner/core/database/app_database.dart';
+import 'package:tplanner/features/documents/data/document_file_store.dart';
+import 'package:tplanner/features/documents/data/document_providers.dart';
+import 'package:tplanner/features/documents/data/documents_table.dart';
+import 'package:tplanner/features/expenses/data/expense_providers.dart';
 import 'package:tplanner/features/expenses/data/expense_repository.dart';
 import 'package:tplanner/features/expenses/data/expenses_table.dart';
 import 'package:tplanner/features/itinerary/data/itinerary_items_table.dart';
@@ -14,6 +20,7 @@ import 'package:tplanner/features/trips/data/trip_repository.dart';
 import 'package:tplanner/features/trips/ui/trip_form_screen.dart';
 import 'package:tplanner/features/trips/ui/trip_more_screen.dart';
 import 'package:tplanner/features/trips/ui/trip_settings_screen.dart';
+import 'package:tplanner/features/trips/ui/trips_list_screen.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
 
 import '../../helpers/settle.dart';
@@ -21,8 +28,14 @@ import '../../helpers/settle.dart';
 void main() {
   late AppDatabase db;
   late String tripId;
+  late Directory tmp;
 
-  setUp(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
+  setUp(() async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    tmp = await Directory.systemTemp.createTemp('tplanner_settings_');
+  });
+
+  tearDown(() => tmp.delete(recursive: true));
 
   /// Stesse pagine dell'app: Altro → Impostazioni → Modifica.
   Future<GoRouter> open(WidgetTester tester, {String start = 'more'}) async {
@@ -40,6 +53,7 @@ void main() {
     final router = GoRouter(
       initialLocation: '/trips/$tripId/$start',
       routes: [
+        GoRoute(path: '/trips', builder: (_, _) => const TripsListScreen()),
         GoRoute(
           path: '/trips/:tripId/more',
           builder: (_, s) =>
@@ -63,7 +77,15 @@ void main() {
     );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          documentFileStoreProvider.overrideWithValue(
+            DocumentFileStore(() async => tmp),
+          ),
+          receiptFileStoreProvider.overrideWithValue(
+            DocumentFileStore(() async => tmp, folder: 'receipts'),
+          ),
+        ],
         child: MaterialApp.router(
           routerConfig: router,
           locale: const Locale('it'),
@@ -79,20 +101,24 @@ void main() {
     return router;
   }
 
-  Future<void> addExpense(WidgetTester tester, DateTime date) =>
-      tester.runAsync(
-        () => ExpenseRepository(db).createExpense(
-          tripId: tripId,
-          amountMinor: 1000,
-          currency: 'JPY',
-          baseAmountMinor: 1000,
-          fxRateToBase: 1,
-          fxRateDate: date,
-          fxSource: FxSource.identity,
-          category: ExpenseCategory.food,
-          date: date,
-        ),
-      );
+  Future<void> addExpense(
+    WidgetTester tester,
+    DateTime date, {
+    String? receipt,
+  }) => tester.runAsync(
+    () => ExpenseRepository(db).createExpense(
+      tripId: tripId,
+      amountMinor: 1000,
+      currency: 'JPY',
+      baseAmountMinor: 1000,
+      fxRateToBase: 1,
+      fxRateDate: date,
+      fxSource: FxSource.identity,
+      category: ExpenseCategory.food,
+      date: date,
+      receiptFileName: receipt,
+    ),
+  );
 
   Future<void> addItem(WidgetTester tester, DateTime date) => tester.runAsync(
     () => db
@@ -253,6 +279,137 @@ void main() {
     ))!;
     expect(trip.startDate, DateTime.utc(2027, 4, 5));
     expect(trip.endDate, DateTime.utc(2027, 4, 10));
+    await closeDatabase(tester, db.close);
+  });
+
+  Future<Trip?> trip(WidgetTester tester) async =>
+      (await tester.runAsync<Trip?>(
+        () => (db.select(
+          db.trips,
+        )..where((t) => t.id.equals(tripId))).getSingleOrNull(),
+      ));
+
+  testWidgets('Archivia: torna all\'elenco, sta negli Archiviati; Annulla', (
+    tester,
+  ) async {
+    await open(tester, start: 'more/settings');
+    await tester.tap(find.text('Archivia viaggio'));
+    await settle(tester);
+
+    expect(find.byType(TripsListScreen), findsOneWidget);
+    expect(find.text('Viaggio archiviato'), findsOneWidget);
+    expect((await trip(tester))!.archivedAt, isNotNull);
+    expect(find.text('Archiviati (1)'), findsOneWidget);
+    expect(find.text('Giappone 2027'), findsNothing);
+
+    await tester.tap(find.text('Annulla'));
+    await settle(tester);
+    expect((await trip(tester))!.archivedAt, isNull);
+    expect(find.text('Giappone 2027'), findsOneWidget);
+    expect(find.text('Archiviati (1)'), findsNothing);
+    await closeDatabase(tester, db.close);
+  });
+
+  testWidgets('archiviato: "Ripristina viaggio" lo toglie dagli archiviati', (
+    tester,
+  ) async {
+    await open(tester, start: 'more/settings');
+    await tester.runAsync(
+      () => TripRepository(db).setArchived(tripId, archived: true),
+    );
+    await settle(tester);
+
+    expect(find.text('Archivia viaggio'), findsNothing);
+    await tester.tap(find.text('Ripristina viaggio'));
+    await settle(tester);
+
+    expect(find.text('Viaggio ripristinato'), findsOneWidget);
+    expect(find.byType(TripSettingsScreen), findsOneWidget);
+    expect((await trip(tester))!.archivedAt, isNull);
+    expect(find.text('Archivia viaggio'), findsOneWidget);
+    await closeDatabase(tester, db.close);
+  });
+
+  testWidgets('Elimina: dialogo con i contenuti; Annulla non cancella', (
+    tester,
+  ) async {
+    await open(tester, start: 'more/settings');
+    await addItem(tester, DateTime.utc(2027, 4, 2));
+    await addItem(tester, DateTime.utc(2027, 4, 3));
+    await addExpense(tester, DateTime.utc(2027, 4, 2), receipt: 'r.jpg');
+    await addExpense(tester, DateTime.utc(2027, 4, 3));
+    await addExpense(tester, DateTime.utc(2027, 4, 4));
+    await tester.runAsync(
+      () => db
+          .into(db.documents)
+          .insert(
+            DocumentsCompanion.insert(
+              tripId: tripId,
+              title: 'Biglietto',
+              kind: DocumentKind.pdf,
+              fileName: 'a.pdf',
+            ),
+          ),
+    );
+
+    await tester.tap(find.text('Elimina viaggio'));
+    await settle(tester);
+
+    expect(find.text('Eliminare il viaggio?'), findsOneWidget);
+    expect(
+      find.textContaining('2 voci, 3 spese e 1 documento'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('scontrini'), findsOneWidget);
+    expect(find.textContaining('Non si può annullare'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Annulla'),
+      ),
+    );
+    await settle(tester);
+    expect(find.byType(TripSettingsScreen), findsOneWidget);
+    expect((await trip(tester))!.deletedAt, isNull);
+    await closeDatabase(tester, db.close);
+  });
+
+  testWidgets('Elimina: torna all\'elenco e toglie viaggio e file', (
+    tester,
+  ) async {
+    await open(tester, start: 'more/settings');
+    final file = File('${tmp.path}/documents/a.pdf');
+    await tester.runAsync(() async {
+      await file.create(recursive: true);
+      await db
+          .into(db.documents)
+          .insert(
+            DocumentsCompanion.insert(
+              tripId: tripId,
+              title: 'Biglietto',
+              kind: DocumentKind.pdf,
+              fileName: 'a.pdf',
+            ),
+          );
+    });
+
+    await tester.tap(find.text('Elimina viaggio'));
+    await settle(tester);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Elimina'),
+      ),
+    );
+    await settle(tester);
+
+    expect(find.byType(TripsListScreen), findsOneWidget);
+    expect(find.text('Viaggio non trovato'), findsNothing);
+    expect(find.text('Viaggio eliminato'), findsOneWidget);
+    expect(find.text('Giappone 2027'), findsNothing);
+    expect((await trip(tester))!.deletedAt, isNotNull);
+    expect(await tester.runAsync(file.exists), isFalse);
     await closeDatabase(tester, db.close);
   });
 }

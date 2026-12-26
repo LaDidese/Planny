@@ -241,7 +241,34 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
   date", freccia a destra.
 - I viaggi passati usano un quadrato grigio (`surfaceContainerHighest`) e testo
   secondario, in un blocco a parte.
+- In fondo, 12 sotto i Passati, il blocco **"Archiviati (N)"**: una riga con
+  `archive_outlined` e `expand_more`/`expand_less` in `onSurfaceVariant`,
+  chiusa all'inizio; aperta mostra i viaggi archiviati come righe dei Passati
+  (dal più recente). Un viaggio archiviato non è mai la card in evidenza né
+  fra In arrivo o Passati. C'è solo se c'è almeno un archiviato.
 - Pagina "Altro": `PageTitle` e le voci in un `ListBlock`.
+
+### Impostazioni del viaggio
+- Da Altro → "Impostazioni del viaggio" (`settings_outlined`, freccia a
+  destra). Pagina con il solo indietro tondo in alto, `PageTitle` e un
+  `ListBlock` con tre voci:
+  - "Modifica viaggio" (`edit_outlined`, freccia): apre il modulo del viaggio
+    già compilato, titolo "Modifica viaggio". Con spese già scritte il menu
+    della valuta è disattivato e sotto c'è "Ci sono già delle spese: la valuta
+    del viaggio non si può cambiare". Se le nuove date lasciano fuori tappe,
+    voci o spese, prima di salvare l'`AlertDialog` "Fuori dalle date"
+    ("2 voci, 1 spesa restano salvate ma fuori dalle date del viaggio.") con
+    "Annulla" e "Salva" (tutti e due `TextButton`).
+  - "Archivia viaggio" (`archive_outlined`): torna a I miei viaggi con lo
+    SnackBar "Viaggio archiviato" e l'azione "Annulla". Per un viaggio
+    archiviato la voce è "Ripristina viaggio" (`unarchive_outlined`): si resta
+    nella pagina, SnackBar "Viaggio ripristinato".
+  - "Elimina viaggio" (`delete_outline`, icona e testo in `error`):
+    `AlertDialog` "Eliminare il viaggio?" con cosa sparisce ("Si cancellano
+    anche 2 voci, 3 spese e 1 documento, con gli scontrini.") e "Non si può
+    annullare. Se vuoi solo toglierlo dall'elenco, archivialo."; pulsanti
+    "Annulla" (`TextButton`) ed "Elimina" (`FilledButton` `error`/`onError`).
+    Confermato: si torna a I miei viaggi, poi SnackBar "Viaggio eliminato".
 
 ### Itinerario: elenco dei giorni
 - Barra normale (niente titolo grande): quella del viaggio.
@@ -658,4 +685,5 @@ Icona grande (64) in `primary`, una frase in `bodyLarge` che dice cosa fare
 | Barra "completata" con Allega e Annulla | `lib/features/checklist/ui/checklist_done_bar.dart` |
 | Spese: soldi (decimali, conversione, formato), elenco valute | `lib/core/money/` (`money.dart`, `currencies.dart`, `amount_input_formatter.dart`) |
 | Spese: stile delle categorie, riepilogo, riga, modulo, riga del cambio, selettore valute, scontrino | `lib/features/expenses/ui/` |
+| I miei viaggi (sezione Archiviati), Altro, Impostazioni del viaggio, modulo del viaggio | `lib/features/trips/ui/` (`trips_list_screen.dart`, `trip_more_screen.dart`, `trip_settings_screen.dart`, `trip_form_screen.dart`) |
 | Pagina Oggi, card Adesso, Dopo, Da fare oggi e Preparazione viaggio, radar | `lib/features/today/ui/` |

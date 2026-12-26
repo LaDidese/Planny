@@ -44,7 +44,10 @@ Obiettivo: pubblicarla sull'App Store. Prima iOS, poi Android con lo stesso codi
   aggiorna il database locale e non lo scavalca mai.
 
 ## Modello dei dati (prima versione)
-- `Trip`: id, title, destination, startDate, endDate, timeZone, baseCurrency, coverImage?
+- `Trip`: id, title, destination, startDate, endDate, timeZone, baseCurrency, coverImage?, archivedAt?
+  - si modifica da Altro → Impostazioni del viaggio; la valuta non cambia se ci sono spese
+  - archiviato (`archivedAt`): sezione "Archiviati" dell'elenco, si apre e si usa normalmente
+  - eliminato: cancellazione morbida del viaggio e di tutte le sue righe; i file di documenti e scontrini tolti dal telefono
 - `Member`: id, tripId, displayName, role (`organizer` | `participant`)
   - entrare in un viaggio vale già come adesione
 - `Stop` (tappa): id, tripId, name, lat?, lng?, arrivalDate, departureDate, notes
@@ -89,7 +92,7 @@ Ogni funzionalità ha due sottocartelle:
 ## Navigazione
 - Avvio: **I miei viaggi** (elenco, più il pulsante "Nuovo viaggio").
 - Dentro un viaggio, barra in basso con: **Oggi · Itinerario · Checklist · Spese · Altro**.
-  In "Altro" ci sono documenti, proposte e impostazioni del viaggio.
+  In "Altro" ci sono documenti, proposte (più avanti) e impostazioni del viaggio (modifica, archivia, elimina).
 
 ## Piano di lavoro
 1. **Base:**

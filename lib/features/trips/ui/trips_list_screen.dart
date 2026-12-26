@@ -20,7 +20,7 @@ import 'package:tplanner/l10n/app_localizations.dart';
 ///
 /// Il primo viaggio in corso o in arrivo è una card grande "in evidenza"
 /// (`primary`); gli altri stanno in blocchi di lista, divisi tra "In arrivo"
-/// e "Passati".
+/// e "Passati"; in fondo gli "Archiviati", chiusi.
 class TripsListScreen extends ConsumerWidget {
   const TripsListScreen({super.key});
 
@@ -90,7 +90,15 @@ class TripsListScreen extends ConsumerWidget {
     double side,
   ) {
     final l10n = AppLocalizations.of(context);
-    final split = splitTrips(list, now);
+    // Gli archiviati non sono né in evidenza né fra In arrivo e Passati.
+    final split = splitTrips([
+      for (final t in list)
+        if (t.archivedAt == null) t,
+    ], now);
+    final archived = [
+      for (final t in list)
+        if (t.archivedAt != null) t,
+    ]..sort((a, b) => b.endDate.compareTo(a.endDate));
     final others = split.upcoming.skip(1).toList();
     return [
       SliverPadding(
@@ -122,6 +130,10 @@ class TripsListScreen extends ConsumerWidget {
                   for (final t in split.past) _TripRow(trip: t, past: true),
                 ],
               ),
+            ],
+            if (archived.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.cardGap),
+              _ArchivedTrips(trips: archived),
             ],
           ]),
         ),
@@ -206,6 +218,42 @@ class _FeaturedTripCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Sezione "Archiviati (N)" in fondo all'elenco: chiusa all'inizio, si
+/// apre con un tocco e mostra le righe come i "Passati".
+class _ArchivedTrips extends StatefulWidget {
+  const _ArchivedTrips({required this.trips});
+
+  final List<Trip> trips;
+
+  @override
+  State<_ArchivedTrips> createState() => _ArchivedTripsState();
+}
+
+class _ArchivedTripsState extends State<_ArchivedTrips> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    return ListBlock(
+      children: [
+        ListTile(
+          leading: Icon(Icons.archive_outlined, color: colors.onSurfaceVariant),
+          title: Text(l10n.tripsArchived(widget.trips.length)),
+          trailing: Icon(
+            _open ? Icons.expand_less : Icons.expand_more,
+            color: colors.onSurfaceVariant,
+          ),
+          onTap: () => setState(() => _open = !_open),
+        ),
+        if (_open)
+          for (final t in widget.trips) _TripRow(trip: t, past: true),
+      ],
     );
   }
 }

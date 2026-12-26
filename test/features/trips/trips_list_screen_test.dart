@@ -255,4 +255,54 @@ void main() {
       await closeDatabase(tester, db.close);
     });
   });
+
+  testWidgets('gli archiviati stanno in fondo, chiusi, e non in evidenza', (
+    tester,
+  ) async {
+    await pumpList(
+      tester,
+      today: DateTime(2026, 12, 26),
+      trips: [
+        ('Tohoku', DateTime(2026, 12, 25), DateTime(2027, 1, 7)),
+        ('Toscana', DateTime(2027, 5, 13), DateTime(2027, 5, 17)),
+      ],
+    );
+    final tohoku = (await tester.runAsync(
+      () => (db.select(
+        db.trips,
+      )..where((t) => t.title.equals('Tohoku'))).getSingle(),
+    ))!;
+    await tester.runAsync(
+      () => TripRepository(db).setArchived(tohoku.id, archived: true),
+    );
+    await settle(tester);
+
+    // Il viaggio in corso è archiviato: in evidenza c'è la Toscana.
+    expect(find.text('Toscana'), findsOneWidget);
+    expect(find.text('Tohoku'), findsNothing);
+    expect(find.text('Archiviati (1)'), findsOneWidget);
+
+    await tester.tap(find.text('Archiviati (1)'));
+    await settle(tester);
+    expect(find.text('Tohoku'), findsOneWidget);
+    await closeDatabase(tester, db.close);
+  });
+
+  testWidgets('tutti archiviati: niente "Nessun viaggio"', (tester) async {
+    await pumpList(
+      tester,
+      today: DateTime(2026, 12, 26),
+      trips: [('Vecchio', DateTime(2025, 1, 1), DateTime(2025, 1, 5))],
+    );
+    final trip = (await tester.runAsync(db.select(db.trips).getSingle))!;
+    await tester.runAsync(
+      () => TripRepository(db).setArchived(trip.id, archived: true),
+    );
+    await settle(tester);
+
+    expect(find.textContaining('Nessun viaggio'), findsNothing);
+    expect(find.text('Archiviati (1)'), findsOneWidget);
+    expect(find.text('Passati'), findsNothing);
+    await closeDatabase(tester, db.close);
+  });
 }
