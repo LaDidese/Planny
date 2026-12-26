@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import 'package:tplanner/app/container_transform.dart';
+import 'package:tplanner/app/exclusive_child.dart';
 import 'package:tplanner/app/fade_through_branches.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -126,9 +127,14 @@ final appRouter = GoRouter(
                     tripOriginKey(tripId),
                   ),
                   reduceMotion: MediaQuery.disableAnimationsOf(context),
-                  child: TripShell(
-                    tripId: tripId,
-                    navigationShell: navigationShell,
+                  // Riaprendo il viaggio mentre si chiude, la barra delle
+                  // schede passa alla pagina nuova.
+                  child: ExclusiveChild(
+                    group: TripShell,
+                    child: TripShell(
+                      tripId: tripId,
+                      navigationShell: navigationShell,
+                    ),
                   ),
                 );
               },

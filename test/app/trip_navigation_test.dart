@@ -414,6 +414,60 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await closing;
   });
+
+  testWidgets('riaprire il viaggio mentre si sta ancora chiudendo', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final db = AppDatabase(NativeDatabase.memory());
+    final tripId = (await tester.runAsync(
+      () => TripRepository(db).createTrip(
+        title: 'Giappone 2027',
+        destination: 'Tokyo',
+        startDate: DateTime(2027, 4, 1),
+        endDate: DateTime(2027, 4, 15),
+        timeZone: 'Asia/Tokyo',
+        baseCurrency: 'JPY',
+      ),
+    ))!;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const TPlannerApp(),
+      ),
+    );
+    appRouter.go('/trips');
+    await _settle(tester);
+    final card = find.byKey(const ValueKey('featured-trip-card'));
+    await tester.tap(card);
+    await _settle(tester);
+    await tester.pumpAndSettle();
+
+    // Indietro, e a metà della chiusura di nuovo sulla card.
+    await tester.tap(find.byType(RoundBackButton).hitTestable());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    // Il riquadro che si restringe copre la card e prende il tocco: si
+    // riapre come farebbe un link, o un'altra riga dell'elenco.
+    appRouter.go('/trips/$tripId/today');
+    await _settle(tester);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      appRouter.routerDelegate.currentConfiguration.uri.path,
+      '/trips/$tripId/today',
+    );
+    expect(find.byType(TodayScreen), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    final closing = db.close();
+    await tester.pump(const Duration(seconds: 1));
+    await closing;
+  });
 }
 
 /// Lascia girare il database (I/O vero) e poi ridisegna lo schermo.
