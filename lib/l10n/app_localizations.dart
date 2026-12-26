@@ -145,6 +145,12 @@ abstract class AppLocalizations {
   /// **'Passati'**
   String get tripsPast;
 
+  /// No description provided for @tripsArchived.
+  ///
+  /// In it, this message translates to:
+  /// **'Archiviati ({count})'**
+  String tripsArchived(int count);
+
   /// No description provided for @tripStatusOngoing.
   ///
   /// In it, this message translates to:
@@ -300,6 +306,126 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Impostazioni del viaggio'**
   String get moreTripSettings;
+
+  /// No description provided for @tripSettingsEdit.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifica viaggio'**
+  String get tripSettingsEdit;
+
+  /// No description provided for @tripSettingsArchive.
+  ///
+  /// In it, this message translates to:
+  /// **'Archivia viaggio'**
+  String get tripSettingsArchive;
+
+  /// No description provided for @tripSettingsUnarchive.
+  ///
+  /// In it, this message translates to:
+  /// **'Ripristina viaggio'**
+  String get tripSettingsUnarchive;
+
+  /// No description provided for @tripSettingsDelete.
+  ///
+  /// In it, this message translates to:
+  /// **'Elimina viaggio'**
+  String get tripSettingsDelete;
+
+  /// No description provided for @tripFormEditTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifica viaggio'**
+  String get tripFormEditTitle;
+
+  /// No description provided for @tripFormCurrencyLocked.
+  ///
+  /// In it, this message translates to:
+  /// **'Ci sono già delle spese: la valuta del viaggio non si può cambiare'**
+  String get tripFormCurrencyLocked;
+
+  /// No description provided for @tripOutsideTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Fuori dalle date'**
+  String get tripOutsideTitle;
+
+  /// No description provided for @tripOutsideMessage.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{{list} resta salvata ma fuori dalle date del viaggio.} other{{list} restano salvate ma fuori dalle date del viaggio.}}'**
+  String tripOutsideMessage(int count, String list);
+
+  /// No description provided for @tripOutsideStops.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 tappa} other{{count} tappe}}'**
+  String tripOutsideStops(int count);
+
+  /// No description provided for @tripOutsideItems.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 voce} other{{count} voci}}'**
+  String tripOutsideItems(int count);
+
+  /// No description provided for @tripOutsideExpenses.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 spesa} other{{count} spese}}'**
+  String tripOutsideExpenses(int count);
+
+  /// No description provided for @tripDocumentsCount.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 documento} other{{count} documenti}}'**
+  String tripDocumentsCount(int count);
+
+  /// No description provided for @tripArchived.
+  ///
+  /// In it, this message translates to:
+  /// **'Viaggio archiviato'**
+  String get tripArchived;
+
+  /// No description provided for @tripUnarchived.
+  ///
+  /// In it, this message translates to:
+  /// **'Viaggio ripristinato'**
+  String get tripUnarchived;
+
+  /// No description provided for @tripDeleted.
+  ///
+  /// In it, this message translates to:
+  /// **'Viaggio eliminato'**
+  String get tripDeleted;
+
+  /// No description provided for @tripDeleteTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Eliminare il viaggio?'**
+  String get tripDeleteTitle;
+
+  /// No description provided for @tripDeleteContents.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{Si cancella anche {list}.} other{Si cancellano anche {list}.}}'**
+  String tripDeleteContents(int count, String list);
+
+  /// No description provided for @tripDeleteContentsReceipts.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{Si cancella anche {list}, con lo scontrino.} other{Si cancellano anche {list}, con gli scontrini.}}'**
+  String tripDeleteContentsReceipts(int count, String list);
+
+  /// No description provided for @tripDeleteWarning.
+  ///
+  /// In it, this message translates to:
+  /// **'Non si può annullare. Se vuoi solo toglierlo dall\'elenco, archivialo.'**
+  String get tripDeleteWarning;
+
+  /// No description provided for @listAnd.
+  ///
+  /// In it, this message translates to:
+  /// **'e'**
+  String get listAnd;
 
   /// No description provided for @comingSoon.
   ///

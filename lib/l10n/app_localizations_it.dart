@@ -42,6 +42,11 @@ class AppLocalizationsIt extends AppLocalizations {
   String get tripsPast => 'Passati';
 
   @override
+  String tripsArchived(int count) {
+    return 'Archiviati ($count)';
+  }
+
+  @override
   String tripStatusOngoing(int day) {
     return 'In corso · giorno $day';
   }
@@ -141,6 +146,124 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get moreTripSettings => 'Impostazioni del viaggio';
+
+  @override
+  String get tripSettingsEdit => 'Modifica viaggio';
+
+  @override
+  String get tripSettingsArchive => 'Archivia viaggio';
+
+  @override
+  String get tripSettingsUnarchive => 'Ripristina viaggio';
+
+  @override
+  String get tripSettingsDelete => 'Elimina viaggio';
+
+  @override
+  String get tripFormEditTitle => 'Modifica viaggio';
+
+  @override
+  String get tripFormCurrencyLocked =>
+      'Ci sono già delle spese: la valuta del viaggio non si può cambiare';
+
+  @override
+  String get tripOutsideTitle => 'Fuori dalle date';
+
+  @override
+  String tripOutsideMessage(int count, String list) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$list restano salvate ma fuori dalle date del viaggio.',
+      one: '$list resta salvata ma fuori dalle date del viaggio.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripOutsideStops(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tappe',
+      one: '1 tappa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripOutsideItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count voci',
+      one: '1 voce',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripOutsideExpenses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count spese',
+      one: '1 spesa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripDocumentsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count documenti',
+      one: '1 documento',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tripArchived => 'Viaggio archiviato';
+
+  @override
+  String get tripUnarchived => 'Viaggio ripristinato';
+
+  @override
+  String get tripDeleted => 'Viaggio eliminato';
+
+  @override
+  String get tripDeleteTitle => 'Eliminare il viaggio?';
+
+  @override
+  String tripDeleteContents(int count, String list) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Si cancellano anche $list.',
+      one: 'Si cancella anche $list.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripDeleteContentsReceipts(int count, String list) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Si cancellano anche $list, con gli scontrini.',
+      one: 'Si cancella anche $list, con lo scontrino.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tripDeleteWarning =>
+      'Non si può annullare. Se vuoi solo toglierlo dall\'elenco, archivialo.';
+
+  @override
+  String get listAnd => 'e';
 
   @override
   String get comingSoon => 'In arrivo nei prossimi passi';

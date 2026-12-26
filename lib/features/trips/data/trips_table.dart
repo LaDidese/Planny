@@ -26,6 +26,10 @@ class Trips extends Table with SyncColumns {
   /// Percorso locale dell'immagine di copertina (facoltativa).
   TextColumn get coverImage => text().nullable()();
 
+  /// Quando è stato archiviato (UTC); null se non è archiviato.
+  /// Un viaggio archiviato sta nella sezione "Archiviati" dell'elenco.
+  DateTimeColumn get archivedAt => dateTime().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }

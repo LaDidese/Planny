@@ -163,6 +163,59 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await closing;
   });
+
+  testWidgets('eliminando il viaggio dalle Impostazioni si torna all\'elenco', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final db = AppDatabase(NativeDatabase.memory());
+    final tripId = (await tester.runAsync(
+      () => TripRepository(db).createTrip(
+        title: 'Viaggio di prova',
+        destination: 'Roma',
+        startDate: DateTime(2027, 4, 1),
+        endDate: DateTime(2027, 4, 3),
+        timeZone: 'Europe/Rome',
+        baseCurrency: 'EUR',
+      ),
+    ))!;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const TPlannerApp(),
+      ),
+    );
+    appRouter.go('/trips/$tripId/more');
+    await _settle(tester);
+    await tester.tap(find.text('Impostazioni del viaggio'));
+    await _settle(tester);
+    await tester.tap(find.text('Elimina viaggio'));
+    await _settle(tester);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Elimina'),
+      ),
+    );
+
+    // Fotogramma per fotogramma: "Viaggio non trovato" non compare mai.
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Viaggio non trovato'), findsNothing);
+    }
+    expect(appRouter.routerDelegate.currentConfiguration.uri.path, '/trips');
+    expect(find.text('Viaggio eliminato'), findsOneWidget);
+    expect(find.text('Viaggio di prova'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    final closing = db.close();
+    await tester.pump(const Duration(seconds: 1));
+    await closing;
+  });
 }
 
 /// Lascia girare il database (I/O vero) e poi ridisegna lo schermo.
