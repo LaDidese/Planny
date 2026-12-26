@@ -148,4 +148,63 @@ void main() {
       expect(await store.import(src.path, 'v'), 'v.pdf');
     });
   });
+
+  group('copia temporanea del selettore', () {
+    late Directory picked;
+    late DocumentFileStore cleaning;
+
+    setUp(() async {
+      // Come i selettori di iOS: copiano il file scelto nella cartella
+      // temporanea dell'app.
+      picked = Directory('${tmp.path}/cache');
+      await picked.create();
+      cleaning = DocumentFileStore(
+        () async => base,
+        tempDir: () async => picked,
+      );
+    });
+
+    Future<File> pickedFile(String name, int bytes) async {
+      final file = File('${picked.path}/file_picker/$name');
+      await file.create(recursive: true);
+      await file.writeAsBytes(List.filled(bytes, 1));
+      return file;
+    }
+
+    test('dopo la copia si cancella', () async {
+      final src = await pickedFile('Passaporto.pdf', 3);
+      final name = await cleaning.import(src.path, 'p');
+      expect(src.existsSync(), isFalse);
+      expect(storedNames(), [name]);
+    });
+
+    test('si cancella anche se il file è rifiutato', () async {
+      final src = await pickedFile('Note.txt', 3);
+      await expectLater(
+        cleaning.import(src.path, 'n'),
+        throwsA(isA<UnsupportedDocumentException>()),
+      );
+      expect(src.existsSync(), isFalse);
+    });
+
+    test('chiudendo senza salvare si cancella', () async {
+      final src = await pickedFile('Biglietto.pdf', 3);
+      await cleaning.discardPickerCopy(src.path);
+      expect(src.existsSync(), isFalse);
+    });
+
+    test('un file fuori dalla cartella temporanea non si tocca', () async {
+      final src = await source('Mio.pdf', [1, 2]);
+      await cleaning.import(src.path, 'm');
+      expect(src.existsSync(), isTrue);
+    });
+
+    test('un nome che solo comincia come la cartella non si tocca', () async {
+      final near = File('${picked.path}-altro/Mio.pdf');
+      await near.create(recursive: true);
+      await near.writeAsBytes([1]);
+      await cleaning.import(near.path, 'q');
+      expect(near.existsSync(), isTrue);
+    });
+  });
 }

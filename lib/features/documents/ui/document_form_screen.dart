@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -81,11 +83,16 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
   bool _checklistTouched = false;
   bool _saving = false;
 
+  /// Per cancellare la copia temporanea del file scelto se si esce senza
+  /// salvare (in dispose `ref` non si può più usare).
+  late final DocumentFileStore _files;
+
   bool get _isEdit => widget.documentId != null;
 
   @override
   void initState() {
     super.initState();
+    _files = ref.read(documentFileStoreProvider);
     // Come nel modulo della checklist: quando i dati arrivano dal
     // database riempio i campi una volta sola.
     ref.listenManual(
@@ -191,6 +198,9 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
 
   @override
   void dispose() {
+    // Salvato: la copia è già stata cancellata e qui non succede nulla.
+    final source = widget.sourcePath;
+    if (source != null) unawaited(_files.discardPickerCopy(source));
     _titleController.dispose();
     super.dispose();
   }

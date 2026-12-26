@@ -1,4 +1,7 @@
-/// Identifica l'app nelle richieste ai servizi web (Photon, Nominatim).
-/// Questi servizi pubblici chiedono un User-Agent riconoscibile.
-/// Tienilo allineato a `version` di `pubspec.yaml`.
-const appUserAgent = 'Planny/1.0.0 (app di viaggio)';
+/// Identifica l'app nelle richieste ai servizi web (Photon, Nominatim,
+/// cambi, radar). Questi servizi pubblici chiedono un User-Agent
+/// riconoscibile. Deve restare uguale a `version` di `pubspec.yaml`
+/// (senza il numero di build): lo controlla test/core/app_info_test.dart.
+const appVersion = '0.11.3';
+
+const appUserAgent = 'Planny/$appVersion (app di viaggio)';
