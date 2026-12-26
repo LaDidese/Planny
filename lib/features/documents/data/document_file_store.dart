@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../../../core/files/file_protection.dart';
 import 'documents_table.dart';
 
 /// Estensioni accettate, in minuscolo.
@@ -51,9 +52,17 @@ DocumentKind? documentKindForPath(String path) {
 /// cartella temporanea. Nel database va solo il nome restituito da
 /// [import], mai il percorso assoluto.
 class DocumentFileStore {
-  DocumentFileStore(this._baseDir, {this.folder = 'documents'});
+  DocumentFileStore(
+    this._baseDir, {
+    this.folder = 'documents',
+    this._protect = protectFile,
+  });
 
   final Future<Directory> Function() _baseDir;
+
+  /// Protegge la cartella e i file (passaporti, biglietti, scontrini):
+  /// leggibili solo a telefono sbloccato. Nei test si passa un finto.
+  final Future<void> Function(String path) _protect;
 
   /// Nome della sottocartella dei file, dentro [_baseDir].
   final String folder;
@@ -79,16 +88,26 @@ class DocumentFileStore {
 
     final dir = await _documentsDir();
     await dir.create(recursive: true);
+    // Prima della copia: il file nuovo eredita la protezione della cartella.
+    await _protect(dir.path);
     final fileName = '$id.${_extensionOf(sourcePath)}';
     final partial = File('${dir.path}/.$fileName.part');
     try {
       await source.copy(partial.path);
-      await partial.rename('${dir.path}/$fileName');
+      final file = await partial.rename('${dir.path}/$fileName');
+      await _protect(file.path);
     } catch (_) {
       if (await partial.exists()) await partial.delete();
       rethrow;
     }
     return fileName;
+  }
+
+  /// Protegge la cartella e i file già salvati (per quelli di prima di
+  /// questa protezione). Se la cartella non c'è ancora non fa nulla.
+  Future<void> protectStored() async {
+    final dir = await _documentsDir();
+    if (await dir.exists()) await _protect(dir.path);
   }
 
   /// Il file di un documento (può non esistere più sul disco).

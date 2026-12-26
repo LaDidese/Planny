@@ -106,4 +106,46 @@ void main() {
     await store.delete(name);
     await store.delete('mai-esistito.pdf');
   });
+
+  group('protezione dei file', () {
+    late List<String> protected;
+    late DocumentFileStore guarded;
+
+    setUp(() {
+      protected = [];
+      guarded = DocumentFileStore(
+        () async => base,
+        protect: (path) async {
+          // Al momento della chiamata: c'è già il file finale?
+          protected.add(path);
+        },
+      );
+    });
+
+    test(
+      'import protegge la cartella prima della copia, poi il file',
+      () async {
+        final src = await source('Passaporto.pdf', [1, 2, 3]);
+        final name = await guarded.import(src.path, 'abc');
+        final dir = '${base.path}/documents';
+        expect(protected, [dir, '$dir/$name']);
+        expect(File('$dir/$name').existsSync(), isTrue);
+      },
+    );
+
+    test('protectStored protegge la cartella con i file di prima', () async {
+      await guarded.protectStored();
+      expect(protected, isEmpty, reason: 'la cartella non c\'è ancora');
+
+      final src = await source('Biglietto.pdf', [1]);
+      await store.import(src.path, 'vecchio');
+      await guarded.protectStored();
+      expect(protected, ['${base.path}/documents']);
+    });
+
+    test('nei test e fuori da iOS la protezione vera non fa nulla', () async {
+      final src = await source('Visto.pdf', [1]);
+      expect(await store.import(src.path, 'v'), 'v.pdf');
+    });
+  });
 }
