@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -304,5 +305,152 @@ void main() {
     expect(find.text('Archiviati (1)'), findsOneWidget);
     expect(find.text('Passati'), findsNothing);
     await closeDatabase(tester, db.close);
+  });
+
+  group('scorrimento come WhatsApp', () {
+    final today = DateTime(2026, 12, 26);
+    final trips = [
+      ('Tohoku', DateTime(2027, 2, 1), DateTime(2027, 2, 7)),
+      ('Toscana', DateTime(2027, 5, 13), DateTime(2027, 5, 17)),
+    ];
+
+    Future<Trip> read(WidgetTester tester, String title) async =>
+        (await tester.runAsync(
+          () => (db.select(
+            db.trips,
+          )..where((t) => t.title.equals(title))).getSingle(),
+        ))!;
+
+    // Misura di un iPhone: la finestra di prova (800 px) conta come iPad.
+    void phone(WidgetTester tester) {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    Future<void> swipe(WidgetTester tester, String title, double dx) async {
+      await tester.drag(find.text(title), Offset(dx, 0));
+      await settle(tester);
+    }
+
+    testWidgets('verso destra archivia, con Annulla', (tester) async {
+      phone(tester);
+      await pumpList(tester, today: today, trips: trips);
+
+      await swipe(tester, 'Toscana', 350);
+
+      expect((await read(tester, 'Toscana')).archivedAt, isNotNull);
+      expect(find.text('Viaggio archiviato'), findsOneWidget);
+      expect(find.text('Archiviati (1)'), findsOneWidget);
+      expect(find.text('Toscana'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      // Azione del messaggio chiamata direttamente: nella finestra di prova
+      // (font di prova, molto largo) il pulsante "Nuovo viaggio" copre il
+      // messaggio e si prenderebbe il tocco.
+      tester.widget<SnackBarAction>(find.byType(SnackBarAction)).onPressed();
+      await settle(tester);
+      expect((await read(tester, 'Toscana')).archivedAt, isNull);
+      expect(find.text('Toscana'), findsOneWidget);
+      expect(find.text('Archiviati (1)'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await closeDatabase(tester, db.close);
+    });
+
+    testWidgets('anche la card in evidenza si archivia', (tester) async {
+      phone(tester);
+      await pumpList(tester, today: today, trips: trips);
+
+      await swipe(tester, 'Tohoku', 350);
+
+      expect((await read(tester, 'Tohoku')).archivedAt, isNotNull);
+      expect(find.text('Tohoku'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await closeDatabase(tester, db.close);
+    });
+
+    testWidgets('verso sinistra chiede conferma; Annulla lo lascia', (
+      tester,
+    ) async {
+      phone(tester);
+      await pumpList(tester, today: today, trips: trips);
+
+      await swipe(tester, 'Toscana', -350);
+
+      expect(find.text('Eliminare il viaggio?'), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Annulla'),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('Toscana'), findsOneWidget);
+      expect((await read(tester, 'Toscana')).deletedAt, isNull);
+      expect(tester.takeException(), isNull);
+      await closeDatabase(tester, db.close);
+    });
+
+    testWidgets('verso sinistra e Elimina: il viaggio sparisce', (
+      tester,
+    ) async {
+      phone(tester);
+      await pumpList(tester, today: today, trips: trips);
+
+      await swipe(tester, 'Toscana', -350);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Elimina'),
+        ),
+      );
+      await settle(tester);
+
+      expect(find.text('Toscana'), findsNothing);
+      expect(find.text('Viaggio eliminato'), findsOneWidget);
+      expect((await read(tester, 'Toscana')).deletedAt, isNotNull);
+      expect(tester.takeException(), isNull);
+      await closeDatabase(tester, db.close);
+    });
+
+    testWidgets('negli Archiviati verso destra ripristina', (tester) async {
+      phone(tester);
+      await pumpList(tester, today: today, trips: trips);
+      final toscana = await read(tester, 'Toscana');
+      await tester.runAsync(
+        () => TripRepository(db).setArchived(toscana.id, archived: true),
+      );
+      await settle(tester);
+      await tester.tap(find.text('Archiviati (1)'));
+      await settle(tester);
+
+      await swipe(tester, 'Toscana', 350);
+
+      expect((await read(tester, 'Toscana')).archivedAt, isNull);
+      expect(find.text('Viaggio ripristinato'), findsOneWidget);
+      expect(find.text('Archiviati (1)'), findsNothing);
+      expect(find.text('Toscana'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await closeDatabase(tester, db.close);
+    });
+
+    testWidgets('VoiceOver: azioni Archivia ed Elimina sulla riga', (
+      tester,
+    ) async {
+      phone(tester);
+      final handle = tester.ensureSemantics();
+      await pumpList(tester, today: today, trips: trips);
+
+      final node = tester.getSemantics(find.text('Toscana'));
+      final labels = [
+        for (final a
+            in node.getSemanticsData().customSemanticsActionIds ??
+                const <int>[])
+          CustomSemanticsAction.getAction(a)!.label,
+      ];
+      expect(labels, containsAll(['Archivia viaggio', 'Elimina viaggio']));
+      handle.dispose();
+      await closeDatabase(tester, db.close);
+    });
   });
 }

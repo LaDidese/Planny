@@ -246,6 +246,16 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
   chiusa all'inizio; aperta mostra i viaggi archiviati come righe dei Passati
   (dal più recente). Un viaggio archiviato non è mai la card in evidenza né
   fra In arrivo o Passati. C'è solo se c'è almeno un archiviato.
+- **Scorrimento come le chat di WhatsApp** su ogni viaggio (righe e card in
+  evidenza, che ha lo sfondo con gli stessi angoli da 28): verso destra
+  **archivia** (sfondo `secondary`, icona `archive_outlined` in `onSecondary`;
+  negli Archiviati **ripristina**, `unarchive_outlined`), verso sinistra
+  **elimina** (sfondo `error`, `delete_outline` in `onError`) dopo il dialogo
+  "Eliminare il viaggio?"; con Annulla la riga torna al suo posto. Messaggi
+  come in Impostazioni del viaggio ("Viaggio archiviato" con Annulla per 4 s,
+  "Viaggio ripristinato", "Viaggio eliminato"). Per VoiceOver le stesse
+  azioni sulla riga ("Archivia viaggio" / "Ripristina viaggio", "Elimina
+  viaggio").
 - Pagina "Altro": `PageTitle` e le voci in un `ListBlock`.
 
 ### Impostazioni del viaggio

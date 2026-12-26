@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,7 @@ import 'package:tplanner/core/widgets/page_title.dart';
 import 'package:tplanner/core/widgets/pill_label.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/features/trips/data/trip_timing.dart';
+import 'package:tplanner/features/trips/ui/trip_actions.dart';
 import 'package:tplanner/features/trips/ui/trip_dates_text.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
 
@@ -20,12 +22,26 @@ import 'package:tplanner/l10n/app_localizations.dart';
 ///
 /// Il primo viaggio in corso o in arrivo è una card grande "in evidenza"
 /// (`primary`); gli altri stanno in blocchi di lista, divisi tra "In arrivo"
-/// e "Passati"; in fondo gli "Archiviati", chiusi.
-class TripsListScreen extends ConsumerWidget {
+/// e "Passati"; in fondo gli "Archiviati", chiusi. Ogni viaggio si fa
+/// scorrere: verso destra si archivia, verso sinistra si elimina.
+class TripsListScreen extends ConsumerStatefulWidget {
   const TripsListScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TripsListScreen> createState() => _TripsListScreenState();
+}
+
+class _TripsListScreenState extends ConsumerState<TripsListScreen> {
+  /// Righe appena fatte scorrere via, nascoste finché il database non
+  /// aggiorna l'elenco (una riga scorsa via non può tornare sullo schermo
+  /// così com'era). La chiave è "id:archiviato", come in [_swipeKey]: un
+  /// viaggio archiviato ricompare subito negli Archiviati.
+  final _hidden = <String>{};
+
+  static String _swipeKey(Trip t) => '${t.id}:${t.archivedAt != null}';
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     // ref.watch: legge il provider e ricostruisce la schermata quando cambia.
     final trips = ref.watch(tripsListProvider);
@@ -85,11 +101,17 @@ class TripsListScreen extends ConsumerWidget {
 
   List<Widget> _tripSlivers(
     BuildContext context,
-    List<Trip> list,
+    List<Trip> all,
     DateTime now,
     double side,
   ) {
     final l10n = AppLocalizations.of(context);
+    // Quando l'elenco nuovo non ha più una riga nascosta, la si dimentica.
+    _hidden.retainAll({for (final t in all) _swipeKey(t)});
+    final list = [
+      for (final t in all)
+        if (!_hidden.contains(_swipeKey(t))) t,
+    ];
     // Gli archiviati non sono né in evidenza né fra In arrivo e Passati.
     final split = splitTrips([
       for (final t in list)
@@ -112,14 +134,21 @@ class TripsListScreen extends ConsumerWidget {
           delegate: SliverChildListDelegate([
             if (split.upcoming.isNotEmpty) ...[
               SectionHeader.inBlock(l10n.tripsUpcoming),
-              _FeaturedTripCard(
-                trip: split.upcoming.first,
-                timing: tripTiming(split.upcoming.first, now),
+              _swipeable(
+                split.upcoming.first,
+                radius: AppShapes.extraLarge,
+                child: _FeaturedTripCard(
+                  trip: split.upcoming.first,
+                  timing: tripTiming(split.upcoming.first, now),
+                ),
               ),
               if (others.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.cardGap),
                 ListBlock(
-                  children: [for (final t in others) _TripRow(trip: t)],
+                  children: [
+                    for (final t in others)
+                      _swipeable(t, child: _TripRow(trip: t)),
+                  ],
                 ),
               ],
             ],
@@ -127,18 +156,104 @@ class TripsListScreen extends ConsumerWidget {
               SectionHeader.inBlock(l10n.tripsPast),
               ListBlock(
                 children: [
-                  for (final t in split.past) _TripRow(trip: t, past: true),
+                  for (final t in split.past)
+                    _swipeable(t, child: _TripRow(trip: t, past: true)),
                 ],
               ),
             ],
             if (archived.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.cardGap),
-              _ArchivedTrips(trips: archived),
+              _ArchivedTrips(
+                rows: [
+                  for (final t in archived)
+                    _swipeable(t, child: _TripRow(trip: t, past: true)),
+                ],
+              ),
             ],
           ]),
         ),
       ),
     ];
+  }
+
+  /// [child] che si fa scorrere come le chat di WhatsApp: verso destra
+  /// archivia (o ripristina, se è archiviato), verso sinistra elimina dopo
+  /// la conferma. Le stesse azioni ci sono per VoiceOver.
+  Widget _swipeable(Trip trip, {required Widget child, double? radius}) {
+    final l10n = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final archived = trip.archivedAt != null;
+    Widget swipe = Dismissible(
+      key: ValueKey(_swipeKey(trip)),
+      // Destra: archivia o ripristina (secondary). Sinistra: elimina (error).
+      background: _SwipeBackground(
+        color: colors.secondary,
+        iconColor: colors.onSecondary,
+        icon: archived ? Icons.unarchive_outlined : Icons.archive_outlined,
+        alignment: AlignmentDirectional.centerStart,
+      ),
+      secondaryBackground: _SwipeBackground(
+        color: colors.error,
+        iconColor: colors.onError,
+        icon: Icons.delete_outline,
+        alignment: AlignmentDirectional.centerEnd,
+      ),
+      confirmDismiss: (direction) async =>
+          direction == DismissDirection.startToEnd ||
+          await confirmDeleteTrip(context, ref, trip.id),
+      onDismissed: (direction) => direction == DismissDirection.startToEnd
+          ? _toggleArchived(trip)
+          : _delete(trip),
+      // Dentro il Dismissible lo spazio è "lasco": senza questo la card si
+      // stringerebbe al suo contenuto invece di prendere tutta la colonna.
+      child: SizedBox(width: double.infinity, child: child),
+    );
+    if (radius != null) {
+      // La card ha angoli tondi: anche lo sfondo che appare sotto.
+      swipe = ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: swipe,
+      );
+    }
+    return Semantics(
+      customSemanticsActions: {
+        CustomSemanticsAction(
+          label: archived
+              ? l10n.tripSettingsUnarchive
+              : l10n.tripSettingsArchive,
+        ): () =>
+            _toggleArchived(trip),
+        CustomSemanticsAction(label: l10n.tripSettingsDelete): () async {
+          if (await confirmDeleteTrip(context, ref, trip.id)) _delete(trip);
+        },
+      },
+      child: swipe,
+    );
+  }
+
+  /// Archivia (con Annulla) o ripristina.
+  Future<void> _toggleArchived(Trip trip) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final repo = ref.read(tripRepositoryProvider);
+    final archive = trip.archivedAt == null;
+    setState(() => _hidden.add(_swipeKey(trip)));
+    await repo.setArchived(trip.id, archived: archive);
+    if (archive) {
+      showTripArchivedSnackBar(messenger, l10n, repo, trip.id);
+    } else {
+      showTripSnackBar(messenger, l10n.tripUnarchived);
+    }
+  }
+
+  /// Elimina viaggio e file (la conferma è già stata data).
+  Future<void> _delete(Trip trip) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final remover = ref.read(tripRemoverProvider);
+    setState(() => _hidden.add(_swipeKey(trip)));
+    await remover.remove(trip.id);
+    showTripSnackBar(messenger, l10n.tripDeleted);
   }
 }
 
@@ -225,9 +340,10 @@ class _FeaturedTripCard extends StatelessWidget {
 /// Sezione "Archiviati (N)" in fondo all'elenco: chiusa all'inizio, si
 /// apre con un tocco e mostra le righe come i "Passati".
 class _ArchivedTrips extends StatefulWidget {
-  const _ArchivedTrips({required this.trips});
+  const _ArchivedTrips({required this.rows});
 
-  final List<Trip> trips;
+  /// Una riga per viaggio archiviato.
+  final List<Widget> rows;
 
   @override
   State<_ArchivedTrips> createState() => _ArchivedTripsState();
@@ -244,16 +360,44 @@ class _ArchivedTripsState extends State<_ArchivedTrips> {
       children: [
         ListTile(
           leading: Icon(Icons.archive_outlined, color: colors.onSurfaceVariant),
-          title: Text(l10n.tripsArchived(widget.trips.length)),
+          title: Text(l10n.tripsArchived(widget.rows.length)),
           trailing: Icon(
             _open ? Icons.expand_less : Icons.expand_more,
             color: colors.onSurfaceVariant,
           ),
           onTap: () => setState(() => _open = !_open),
         ),
-        if (_open)
-          for (final t in widget.trips) _TripRow(trip: t, past: true),
+        if (_open) ...widget.rows,
       ],
+    );
+  }
+}
+
+/// Sfondo che appare sotto una riga mentre la si fa scorrere.
+class _SwipeBackground extends StatelessWidget {
+  const _SwipeBackground({
+    required this.color,
+    required this.iconColor,
+    required this.icon,
+    required this.alignment,
+  });
+
+  final Color color;
+  final Color iconColor;
+  final IconData icon;
+  final AlignmentGeometry alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: color,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Align(
+          alignment: alignment,
+          child: Icon(icon, color: iconColor),
+        ),
+      ),
     );
   }
 }
