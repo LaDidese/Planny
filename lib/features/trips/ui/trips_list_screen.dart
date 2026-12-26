@@ -11,6 +11,7 @@ import 'package:tplanner/core/utils/dates.dart';
 import 'package:tplanner/core/widgets/icon_square.dart';
 import 'package:tplanner/core/widgets/list_block.dart';
 import 'package:tplanner/core/widgets/page_title.dart';
+import 'package:tplanner/core/widgets/swipeable.dart';
 import 'package:tplanner/core/widgets/pill_label.dart';
 import 'package:tplanner/features/account/ui/account_button.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
@@ -193,21 +194,23 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final archived = trip.archivedAt != null;
-    Widget swipe = Dismissible(
+    final swipe = Swipeable(
       key: ValueKey(_swipeKey(trip)),
       // Destra: archivia o ripristina (secondary). Sinistra: elimina (error).
-      background: _SwipeBackground(
+      start: SwipeAction(
         color: colors.secondary,
         iconColor: colors.onSecondary,
         icon: archived ? Icons.unarchive_outlined : Icons.archive_outlined,
-        alignment: AlignmentDirectional.centerStart,
       ),
-      secondaryBackground: _SwipeBackground(
+      end: SwipeAction(
         color: colors.error,
         iconColor: colors.onError,
         icon: Icons.delete_outline,
-        alignment: AlignmentDirectional.centerEnd,
       ),
+      // Fuori da un blocco (la card in evidenza): i suoi angoli.
+      borderRadius: radius == null
+          ? BorderRadius.zero
+          : BorderRadius.circular(radius),
       confirmDismiss: (direction) async =>
           direction == DismissDirection.startToEnd ||
           await confirmDeleteTrip(context, ref, trip.id),
@@ -218,13 +221,6 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
       // stringerebbe al suo contenuto invece di prendere tutta la colonna.
       child: SizedBox(width: double.infinity, child: child),
     );
-    if (radius != null) {
-      // La card ha angoli tondi: anche lo sfondo che appare sotto.
-      swipe = ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: swipe,
-      );
-    }
     return Semantics(
       customSemanticsActions: {
         CustomSemanticsAction(
@@ -379,35 +375,6 @@ class _ArchivedTripsState extends State<_ArchivedTrips> {
         ),
         if (_open) ...widget.rows,
       ],
-    );
-  }
-}
-
-/// Sfondo che appare sotto una riga mentre la si fa scorrere.
-class _SwipeBackground extends StatelessWidget {
-  const _SwipeBackground({
-    required this.color,
-    required this.iconColor,
-    required this.icon,
-    required this.alignment,
-  });
-
-  final Color color;
-  final Color iconColor;
-  final IconData icon;
-  final AlignmentGeometry alignment;
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: color,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Align(
-          alignment: alignment,
-          child: Icon(icon, color: iconColor),
-        ),
-      ),
     );
   }
 }

@@ -1,0 +1,126 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:tplanner/app/theme.dart';
+import 'package:tplanner/core/widgets/list_block.dart';
+import 'package:tplanner/core/widgets/swipeable.dart';
+
+import '../../helpers/themed_app.dart';
+
+const _archive = SwipeAction(
+  color: Colors.teal,
+  iconColor: Colors.white,
+  icon: Icons.archive_outlined,
+);
+
+Widget _row(String title) => Swipeable(
+  key: ValueKey(title),
+  start: _archive,
+  confirmDismiss: (_) async => false,
+  child: ListTile(title: Text(title)),
+);
+
+void main() {
+  /// Trascina [title] di 120 a destra senza lasciare.
+  Future<TestGesture> dragHalf(WidgetTester tester, String title) async {
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text(title)),
+    );
+    await gesture.moveBy(const Offset(20, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(100, 0));
+    await tester.pump();
+    return gesture;
+  }
+
+  /// Il riquadro che scorre: il Material dentro il Dismissible.
+  Finder movingTile(String title) => find.descendant(
+    of: find.byType(Dismissible),
+    matching: find.ancestor(
+      of: find.text(title),
+      matching: find.byType(Material),
+    ),
+  );
+
+  for (final (count, index) in [(1, 0), (3, 0), (3, 1), (3, 2)]) {
+    testWidgets('blocco di $count, riga $index: scorre tutto il riquadro', (
+      tester,
+    ) async {
+      final titles = [for (var i = 0; i < count; i++) 'Riga $i'];
+      await tester.pumpWidget(
+        themedApp(
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.block),
+            child: ListBlock(children: [for (final t in titles) _row(t)]),
+          ),
+        ),
+      );
+      final title = titles[index];
+      final before = tester.getTopLeft(movingTile(title).first);
+
+      final gesture = await dragHalf(tester, title);
+
+      // Il riquadro bianco si è spostato con il testo.
+      final tile = movingTile(title).first;
+      final after = tester.getTopLeft(tile);
+      expect(after.dx - before.dx, greaterThan(50));
+      final material = tester.widget<Material>(tile);
+      final context = tester.element(tile);
+      expect(material.color, ListBlock.colorOf(context));
+      expect(
+        (material.shape! as RoundedRectangleBorder).borderRadius,
+        ListBlock.borderRadiusFor(index, count),
+      );
+      // Sotto, lo sfondo dell'azione con la stessa forma.
+      final clip = tester.widget<ClipRRect>(
+        find
+            .ancestor(
+              of: find.ancestor(
+                of: find.text(title),
+                matching: find.byType(Dismissible),
+              ),
+              matching: find.byType(ClipRRect),
+            )
+            .first,
+      );
+      expect(clip.borderRadius, ListBlock.borderRadiusFor(index, count));
+      expect(find.byIcon(Icons.archive_outlined), findsOneWidget);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+  }
+
+  testWidgets('fuori da un blocco usa il raggio dato e non aggiunge sfondi', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themedApp(
+        Swipeable(
+          key: const ValueKey('card'),
+          start: _archive,
+          borderRadius: BorderRadius.circular(AppShapes.extraLarge),
+          confirmDismiss: (_) async => false,
+          child: const Material(
+            color: Colors.indigo,
+            child: SizedBox(height: 100, child: Text('Card')),
+          ),
+        ),
+      ),
+    );
+    final gesture = await dragHalf(tester, 'Card');
+
+    final clip = tester.widget<ClipRRect>(find.byType(ClipRRect).first);
+    expect(clip.borderRadius, BorderRadius.circular(AppShapes.extraLarge));
+    // Nessun Material in più: si muove la card così com'è.
+    expect(
+      find.descendant(
+        of: find.byType(Dismissible),
+        matching: find.byType(Material),
+      ),
+      findsOneWidget,
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+}
