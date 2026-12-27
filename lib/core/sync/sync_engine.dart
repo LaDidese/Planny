@@ -328,7 +328,7 @@ class SyncEngine {
   }
 
   /// Le righe da inviare, un elenco per viaggio, nell'ordine d'invio:
-  /// viaggio, proprio membro, altri membri, poi il resto.
+  /// viaggio, proprio membro (l'unico che parte), poi il resto.
   Future<List<List<_Outgoing>>> _pendingByTrip() async {
     final result = <List<_Outgoing>>[];
     for (final trip in await _activeTrips().get()) {
@@ -339,18 +339,10 @@ class SyncEngine {
         if (out != null) rows.add(out);
       } else {
         for (final collection in SyncTables.order) {
-          final found = <_Outgoing>[
-            for (final row in await _tables.rowsOf(collection, trip.id))
-              ?_outgoing(row),
-          ];
-          if (collection == SyncCollection.members) {
-            found.sort(
-              (x, y) =>
-                  (x.meta.id == accountUid ? 0 : 1) -
-                  (y.meta.id == accountUid ? 0 : 1),
-            );
+          for (final row in await _tables.rowsOf(collection, trip.id)) {
+            final out = _outgoing(row);
+            if (out != null) rows.add(out);
           }
-          rows.addAll(found);
         }
       }
       if (rows.isNotEmpty) result.add(rows);

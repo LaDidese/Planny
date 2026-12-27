@@ -50,10 +50,13 @@ class MembersScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (busy) ...[
-                    const LinearProgressIndicator(),
-                    const SizedBox(height: AppSpacing.cardGap),
-                  ],
+                  // Posto sempre riservato alla barra di avanzamento: quando
+                  // compare e sparisce, il resto non si muove.
+                  SizedBox(
+                    height: 4,
+                    child: busy ? const LinearProgressIndicator() : null,
+                  ),
+                  const SizedBox(height: 8),
                   if (user != null && isOrganizer) ...[
                     _InviteCard(tripId: tripId, user: user, busy: busy),
                     const SizedBox(height: AppSpacing.cardGap),

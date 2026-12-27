@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +18,7 @@ import 'package:tplanner/core/sync/fake_remote_store.dart';
 import 'package:tplanner/core/sync/remote_store.dart';
 import 'package:tplanner/core/sync/sync_providers.dart';
 import 'package:tplanner/features/account/ui/account_screen.dart';
+import 'package:tplanner/features/members/data/member_providers.dart';
 import 'package:tplanner/features/members/data/members_table.dart';
 import 'package:tplanner/features/members/ui/members_screen.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
@@ -179,6 +182,30 @@ void main() {
     final invite = (await tester.runAsync(() => cloud.readInvite(code)))!;
     final date = DateFormat.MMMd('it').format(invite.expiresAt.toLocal());
     expect(find.text('Vale fino al $date'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('la barra di avanzamento non sposta la scheda del codice', (
+    tester,
+  ) async {
+    await open(tester);
+    await share(tester);
+    final card = find.byType(Card);
+    final before = tester.getTopLeft(card);
+    final busy = ProviderScope.containerOf(
+      tester.element(find.byType(MembersScreen)),
+    ).read(sharingBusyProvider.notifier);
+    final done = Completer<void>();
+    unawaited(busy.run(tripId, () => done.future));
+    await tester.pump();
+
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(tester.getTopLeft(card), before);
+
+    done.complete();
+    await settle(tester);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(tester.getTopLeft(card), before);
     await close(tester);
   });
 
