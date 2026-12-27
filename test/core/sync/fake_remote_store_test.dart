@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tplanner/core/sync/fake_remote_store.dart';
 import 'package:tplanner/core/sync/remote_store.dart';
@@ -173,5 +175,47 @@ void main() {
     await expectLater(store.readInvite('ABCD2345'), unavailable);
     await expectLater(store.deleteInvite('ABCD2345'), unavailable);
     await expectLater(store.deleteMember('t1', 'u1'), unavailable);
+  });
+
+  group('denyNonMembers', () {
+    setUp(() => store.denyNonMembers = true);
+
+    test('watchTrip di chi non è membro dà un errore e si chiude', () async {
+      await store.write([member('t1', 'u1'), row('a')]);
+
+      await expectLater(
+        store.asUser('u2').watchTrip('t1'),
+        emitsInOrder([emitsError(isA<RemoteRejected>()), emitsDone]),
+      );
+      expect(await store.asUser('u1').watchTrip('t1').first, hasLength(2));
+    });
+
+    test('il membro tolto riceve un errore; watchMyTripIds lo segue', () async {
+      await store.write([member('t1', 'u1'), member('t2', 'u1')]);
+      final trip = store.asUser('u1').watchTrip('t1');
+      final events = <Object>[];
+      final closed = Completer<void>();
+      trip.listen(events.add, onError: events.add, onDone: closed.complete);
+      await pumpEventQueue();
+      final mine = <List<String>>[];
+      final sub = store.watchMyTripIds('u1').listen(mine.add);
+      await pumpEventQueue();
+
+      await store.deleteMember('t1', 'u1');
+      await closed.future;
+      await pumpEventQueue();
+      await sub.cancel();
+
+      expect(events.first, isA<List<RemoteRow>>());
+      expect(events.last, isA<RemoteRejected>());
+      expect(mine.first, ['t1', 't2']);
+      expect(mine.last, ['t2']);
+    });
+
+    test('senza denyNonMembers tutti leggono', () async {
+      store.denyNonMembers = false;
+      await store.write([member('t1', 'u1')]);
+      expect(await store.asUser('u2').watchTrip('t1').first, hasLength(1));
+    });
   });
 }

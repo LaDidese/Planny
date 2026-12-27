@@ -14,6 +14,14 @@ class FakeRemoteStore implements RemoteStore {
   /// ID di righe (o codici, o uid) che il cloud rifiuta.
   Set<String> rejectIds = {};
 
+  /// true simula le regole sulla lettura: per chi legge da [asUser],
+  /// `watchTrip` di un viaggio di cui non è (più) membro dà un errore
+  /// [RemoteRejected] e si chiude, come un ascolto di Firestore negato.
+  bool denyNonMembers = false;
+
+  /// Il cloud visto dall'utente [uid] (serve con [denyNonMembers]).
+  RemoteStore asUser(String uid) => _UserView(this, uid);
+
   /// Le righe di ogni chiamata a [write], anche di quelle fallite: serve a
   /// controllare che cosa il telefono ha provato a mandare.
   List<List<RemoteRow>> writes = [];
@@ -52,6 +60,34 @@ class FakeRemoteStore implements RemoteStore {
         if (row.tripId == tripId) row,
     ],
   );
+
+  bool _isMember(String tripId, String uid) =>
+      _rows.containsKey((SyncCollection.members, tripId, uid));
+
+  /// `watchTrip` per [uid]: negato a chi non è membro (vedi
+  /// [denyNonMembers]).
+  Stream<List<RemoteRow>> _watchTripAs(String tripId, String uid) {
+    if (!denyNonMembers) return watchTrip(tripId);
+    return Stream.multi((controller) {
+      StreamSubscription<List<RemoteRow>>? subscription;
+      void deny() {
+        subscription?.cancel();
+        controller
+          ..addError(RemoteRejected('lettura negata: $tripId'))
+          ..close();
+      }
+
+      if (!_isMember(tripId, uid)) return deny();
+      subscription = watchTrip(tripId).listen((rows) {
+        if (_isMember(tripId, uid)) {
+          controller.add(rows);
+        } else {
+          deny();
+        }
+      });
+      controller.onCancel = () => subscription?.cancel();
+    });
+  }
 
   @override
   Stream<List<String>> watchMyTripIds(String uid) => _watch(
@@ -115,4 +151,46 @@ class FakeRemoteStore implements RemoteStore {
     );
     controller.onCancel = subscription.cancel;
   });
+}
+
+/// Il cloud finto visto da un utente: tutto come [FakeRemoteStore], tranne
+/// `watchTrip` (vedi [FakeRemoteStore.denyNonMembers]).
+class _UserView implements RemoteStore {
+  _UserView(this._store, this._uid);
+
+  final FakeRemoteStore _store;
+  final String _uid;
+
+  @override
+  Future<void> write(List<RemoteRow> rows) => _store.write(rows);
+
+  @override
+  Stream<List<RemoteRow>> watchTrip(String tripId) =>
+      _store._watchTripAs(tripId, _uid);
+
+  @override
+  Stream<List<String>> watchMyTripIds(String uid) => _store.watchMyTripIds(uid);
+
+  @override
+  Future<void> createInvite({
+    required String code,
+    required String tripId,
+    required String createdBy,
+    required DateTime expiresAt,
+  }) => _store.createInvite(
+    code: code,
+    tripId: tripId,
+    createdBy: createdBy,
+    expiresAt: expiresAt,
+  );
+
+  @override
+  Future<void> deleteInvite(String code) => _store.deleteInvite(code);
+
+  @override
+  Future<InviteInfo?> readInvite(String code) => _store.readInvite(code);
+
+  @override
+  Future<void> deleteMember(String tripId, String uid) =>
+      _store.deleteMember(tripId, uid);
 }

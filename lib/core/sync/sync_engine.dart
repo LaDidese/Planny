@@ -401,16 +401,21 @@ class SyncEngine {
         .firstOrNull;
     if (tripRow != null) {
       final deleted = tripRow.remote.data['deletedAt'] != null;
-      final member = incoming.any(
-        (i) =>
-            i.remote.collection == SyncCollection.members &&
-            i.remote.id == accountUid &&
-            i.remote.data['deletedAt'] == null,
+      final members = incoming.where(
+        (i) => i.remote.collection == SyncCollection.members,
       );
-      if (deleted || !member) {
+      final member = members.any(
+        (i) => i.remote.id == accountUid && i.remote.data['deletedAt'] == null,
+      );
+      // Senza nessun membro l'elenco non è completo: non si toglie niente
+      // (togliere cancella anche i file, non si torna indietro).
+      final removed = members.isNotEmpty && !member;
+      if (deleted || removed) {
         if (local != null) await _removeLocally(tripId);
         return;
       }
+      // Elenco parziale di un viaggio nuovo: non si sa se si è membri.
+      if (!member && local == null) return;
     } else if (local == null) {
       return; // righe di un viaggio che il telefono non ha
     }
@@ -471,6 +476,10 @@ class SyncEngine {
     await (_db.update(_db.trips)..where((t) => t.id.equals(tripId))).write(
       TripsCompanion(remoteRemovedAt: Value(_clock())),
     );
+    await _deleteLocally(tripId);
+  }
+
+  Future<void> _deleteLocally(String tripId) async {
     final remover = _remover;
     if (remover != null) {
       await remover.remove(tripId);
@@ -488,11 +497,28 @@ class SyncEngine {
 
   /// Ascolta i viaggi attivi nel cloud e le tabelle di Drift: le righe
   /// arrivate si scrivono, le modifiche locali partono dopo [debounce].
+  ///
+  /// Segue anche l'elenco dei propri viaggi nel cloud
+  /// (`RemoteStore.watchMyTripIds`): chi viene tolto da un viaggio non può
+  /// più leggerlo (le regole negano `watchTrip`), quindi lo scopre da lì.
+  /// All'avvio finisce le rimozioni rimaste a metà.
   void start() {
     if (_started) return;
     _started = true;
+    _quietly(_finishRemovals());
     _subscriptions
       ..add(_activeTrips().watch().listen(_watchTrips))
+      ..add(
+        _remote
+            .watchMyTripIds(accountUid)
+            .listen(
+              (ids) => _quietly(_removeMissing(ids.toSet())),
+              onError: (Object error) => developer.log(
+                'Elenco dei viaggi non disponibile: $error',
+                name: 'SyncEngine',
+              ),
+            ),
+      )
       ..add(
         _db
             .tableUpdates(TableUpdateQuery.onAllTables(_tables.all))
@@ -500,6 +526,39 @@ class SyncEngine {
       );
     _schedulePush();
   }
+
+  /// Toglie i viaggi attivi che non sono più tra quelli dell'account nel
+  /// cloud. Solo se il proprio membro era già confermato nel cloud
+  /// (`pushedAt`): un viaggio che si sta condividendo ora non c'è ancora.
+  /// Un viaggio eliminato dall'organizzatore resta nell'elenco e si
+  /// scopre dalla sua riga (vedi [applyRemote]).
+  Future<void> _removeMissing(Set<String> cloudTripIds) => _serial(() async {
+    final trips = await (_activeTrips()..where((t) => t.deletedAt.isNull()))
+        .get();
+    for (final trip in trips) {
+      if (cloudTripIds.contains(trip.id)) continue;
+      final own =
+          await (_db.select(_db.members)..where(
+                (m) => m.tripId.equals(trip.id) & m.id.equals(accountUid),
+              ))
+              .getSingleOrNull();
+      if (own?.pushedAt == null) continue;
+      await _removeLocally(trip.id);
+    }
+  });
+
+  /// Viaggi segnati come tolti ma ancora sul telefono (app chiusa tra il
+  /// segno e la cancellazione): si finisce di toglierli.
+  Future<void> _finishRemovals() => _serial(() async {
+    final trips =
+        await (_db.select(_db.trips)..where(
+              (t) => t.remoteRemovedAt.isNotNull() & t.deletedAt.isNull(),
+            ))
+            .get();
+    for (final trip in trips) {
+      await _deleteLocally(trip.id);
+    }
+  });
 
   /// Ferma ascolti e timer e aspetta il lavoro in corso.
   Future<void> stop() async {

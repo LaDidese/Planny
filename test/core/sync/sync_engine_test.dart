@@ -713,6 +713,114 @@ void main() {
     expect(await TripRepository(b).watchTrip(tripId).first, isNull);
   });
 
+  group('tolto con le letture negate (come le regole del cloud)', () {
+    setUp(() => cloud.denyNonMembers = true);
+
+    Future<Trip> removedOn(AppDatabase db, String tripId) => db
+        .select(db.trips)
+        .watch()
+        .map((trips) => trips.where((t) => t.id == tripId).single)
+        .firstWhere((t) => t.deletedAt != null);
+
+    test('membro tolto: il viaggio sparisce e nessuna riga parte', () async {
+      final tripId = await sharedWithBoth();
+      final pending = await addItem(b, tripId, 'Non inviata');
+      await cloud.deleteMember(tripId, ub); // l'organizzatore toglie Bruno
+      cloud.writes.clear();
+      final engine = SyncEngine(
+        b,
+        cloud.asUser(ub),
+        accountUid: ub,
+        debounce: Duration.zero,
+      );
+
+      engine.start();
+      final removed = await removedOn(b, tripId);
+      await pumpEventQueue(times: 200);
+      await engine.stop();
+
+      expect(removed.remoteRemovedAt, isNotNull);
+      expect(cloud.writes, isEmpty);
+      expect(writtenIds(), isNot(contains(pending)));
+      expect(await TripRepository(b).watchTrip(tripId).first, isNull);
+    });
+
+    test('una lettura negata da sola non toglie il viaggio', () async {
+      final tripId = await sharedWithBoth();
+      // watchTrip negato (chi legge non è membro), ma il viaggio è ancora
+      // tra quelli dell'account.
+      final engine = SyncEngine(
+        b,
+        cloud.asUser('uid-estraneo'),
+        accountUid: ub,
+        debounce: Duration.zero,
+      );
+
+      engine.start();
+      await pumpEventQueue(times: 200);
+      await engine.stop();
+
+      final onB = (await trip(b, tripId))!;
+      expect(onB.deletedAt, isNull);
+      expect(onB.remoteRemovedAt, isNull);
+    });
+
+    test('un viaggio che si sta condividendo non si toglie', () async {
+      final tripId = await sharedTripOnA(); // membro non ancora confermato
+      cloud.online = false;
+      final engine = SyncEngine(
+        a,
+        cloud.asUser(ua),
+        accountUid: ua,
+        debounce: Duration.zero,
+      );
+
+      engine.start(); // watchMyTripIds(ua) dà un elenco vuoto
+      await pumpEventQueue(times: 200);
+      await engine.stop();
+
+      final onA = (await trip(a, tripId))!;
+      expect(onA.deletedAt, isNull);
+      expect(onA.remoteRemovedAt, isNull);
+    });
+
+    test('un elenco senza membri non toglie il viaggio', () async {
+      final tripId = await sharedWithBoth();
+      final rows = await cloud.watchTrip(tripId).first;
+
+      await eb.applyRemote([
+        for (final r in rows)
+          if (r.collection != SyncCollection.members) r,
+      ]);
+
+      final onB = (await trip(b, tripId))!;
+      expect(onB.deletedAt, isNull);
+      expect(onB.remoteRemovedAt, isNull);
+    });
+
+    test("all'avvio si finisce una rimozione rimasta a metà", () async {
+      final tripId = await sharedWithBoth();
+      final remover = _RecordingRemover(b);
+      // App chiusa dopo il segno e prima della cancellazione.
+      await (b.update(b.trips)..where((t) => t.id.equals(tripId))).write(
+        TripsCompanion(remoteRemovedAt: Value(DateTime.now().toUtc())),
+      );
+      final engine = SyncEngine(
+        b,
+        cloud.asUser(ub),
+        accountUid: ub,
+        remover: remover,
+        debounce: Duration.zero,
+      );
+
+      engine.start();
+      await removedOn(b, tripId);
+      await engine.stop();
+
+      expect(remover.removed, [tripId]);
+    });
+  });
+
   // ---------------------------------------------------------------- categorie fisse
 
   test('categorie fisse create da sole su A e B: una sola coppia', () async {
