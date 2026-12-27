@@ -616,6 +616,13 @@ class SyncEngine {
     }
 
     final meta = syncMeta(existing);
+    if (existing is Document &&
+        !existing.shared &&
+        existing.addedBy == accountUid &&
+        remote.data['shared'] == true) {
+      await _keepPersonal(existing, incoming.updatedAt);
+      return;
+    }
     if (incoming.updatedAt.isAfter(meta.updatedAt)) {
       // Come per l'inserimento: una riga che il database non accetta si
       // salta, senza fermare le altre del viaggio.
@@ -634,6 +641,33 @@ class SyncEngine {
         !isPending(meta)) {
       await _tables.markPushed(meta, kResendPushedAt);
     }
+  }
+
+  /// Un proprio documento reso personale resta personale anche se arriva
+  /// una versione comune (per esempio un altro ne ha cambiato il titolo
+  /// prima di ricevere la lapide): non si scrive, e la lapide riparte con un
+  /// `updatedAt` più recente di quella arrivata, così vince sugli altri
+  /// telefoni.
+  Future<void> _keepPersonal(Document local, DateTime incoming) async {
+    var updatedAt = local.updatedAt.toUtc();
+    if (!updatedAt.isAfter(incoming)) {
+      final now = _clock();
+      final next = incoming.add(const Duration(milliseconds: 1));
+      updatedAt = now.isAfter(next) ? now : next;
+    }
+    // `pushedAt` diverso da `updatedAt`: la lapide parte al prossimo invio
+    // (anche se il telefono non l'aveva mai mandata).
+    final pushedAt = local.pushedAt ?? kResendPushedAt;
+    await (_db.update(_db.documents)
+          ..where((d) => d.tripId.equals(local.tripId) & d.id.equals(local.id)))
+        .write(
+          DocumentsCompanion(
+            updatedAt: Value(updatedAt),
+            pushedAt: Value(
+              pushedAt.isAtSameMomentAs(updatedAt) ? kResendPushedAt : pushedAt,
+            ),
+          ),
+        );
   }
 
   /// Toglie dal telefono il viaggio da cui si è usciti

@@ -684,6 +684,42 @@ void main() {
     expect(other.title, 'Passaporto', reason: 'la lapide non svuota i campi');
   });
 
+  test('documento proprio tornato personale: una modifica più recente di un '
+      'altro non lo rende di nuovo comune, riparte la lapide', () async {
+    final tripId = await sharedWithBoth();
+    final id = await addDocument(a, tripId, shared: true);
+    await ea.pushPending();
+    await pull(eb, tripId);
+
+    // Anna lo rende personale (senza inviare); Bruno, dopo, ne cambia il
+    // titolo e invia.
+    await setShared(a, id, false);
+    await (b.update(b.documents)..where((d) => d.id.equals(id))).write(
+      DocumentsCompanion(title: const Value('Visto'), updatedAt: Value(at(5))),
+    );
+    await eb.pushPending();
+    cloud.writes.clear();
+
+    await pull(ea, tripId);
+
+    final local = (await document(a, id))!;
+    expect(local.shared, isFalse);
+    expect(local.title, 'Passaporto');
+    expect(local.deletedAt, isNull);
+    expect(local.updatedAt.isAfter(at(5)), isTrue);
+
+    await ea.pushPending();
+    final tombstone = cloud.writes.single.single;
+    expect(tombstone.id, id);
+    expect(tombstone.data['shared'], isFalse);
+    expect((tombstone.data['updatedAt']! as DateTime).isAfter(at(5)), isTrue);
+
+    await pull(eb, tripId);
+    final other = (await document(b, id))!;
+    expect(other.shared, isFalse);
+    expect(other.deletedAt, isNotNull);
+  });
+
   test('la lapide di un documento che il telefono non ha si ignora', () async {
     final tripId = await sharedWithBoth();
     final id = newId();
