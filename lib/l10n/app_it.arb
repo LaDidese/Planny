@@ -505,5 +505,22 @@
   "joinAlreadyMember": "Sei già in questo viaggio",
   "joinOtherAccount": "Questo viaggio è già sul telefono con un altro account",
   "joinNeedsNetwork": "Serve la rete per entrare",
-  "joinNeedsAccount": "Per entrare in un viaggio serve un account"
+  "joinNeedsAccount": "Per entrare in un viaggio serve un account",
+  "accountOtherTripsWarning": "Su questo telefono ci sono viaggi condivisi di un altro account: accedendo spariranno da qui.",
+  "removedFromTrip": "Non fai più parte di «{title}»",
+  "@removedFromTrip": { "placeholders": { "title": { "type": "String" } } },
+  "syncShared": "Condiviso",
+  "syncWaitingNetwork": "In attesa di rete",
+  "syncPaused": "In pausa: accedi per sincronizzare",
+  "syncError": "Alcune modifiche non sono state inviate",
+  "syncErrorHint": "Controlla data e ora del telefono",
+  "leaveTrip": "Esci dal viaggio",
+  "leaveTripTitle": "Uscire da «{title}»?",
+  "@leaveTripTitle": { "placeholders": { "title": { "type": "String" } } },
+  "leaveTripBody": "Il viaggio sparisce da questo telefono, con i tuoi documenti personali. Le modifiche già inviate restano agli altri. Potrai rientrare con un codice di invito.",
+  "leaveTripConfirm": "Esci",
+  "leaveTripDone": "Sei uscito dal viaggio",
+  "leaveTripNeedsNetwork": "Serve la rete per uscire dal viaggio",
+  "leaveTripNeedsAccount": "Per uscire dal viaggio accedi con il tuo account",
+  "tripDeleteShared": "Il viaggio sparisce anche per gli altri membri."
 }

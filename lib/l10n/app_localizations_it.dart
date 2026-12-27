@@ -1243,4 +1243,57 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get joinNeedsAccount => 'Per entrare in un viaggio serve un account';
+
+  @override
+  String get accountOtherTripsWarning =>
+      'Su questo telefono ci sono viaggi condivisi di un altro account: accedendo spariranno da qui.';
+
+  @override
+  String removedFromTrip(String title) {
+    return 'Non fai più parte di «$title»';
+  }
+
+  @override
+  String get syncShared => 'Condiviso';
+
+  @override
+  String get syncWaitingNetwork => 'In attesa di rete';
+
+  @override
+  String get syncPaused => 'In pausa: accedi per sincronizzare';
+
+  @override
+  String get syncError => 'Alcune modifiche non sono state inviate';
+
+  @override
+  String get syncErrorHint => 'Controlla data e ora del telefono';
+
+  @override
+  String get leaveTrip => 'Esci dal viaggio';
+
+  @override
+  String leaveTripTitle(String title) {
+    return 'Uscire da «$title»?';
+  }
+
+  @override
+  String get leaveTripBody =>
+      'Il viaggio sparisce da questo telefono, con i tuoi documenti personali. Le modifiche già inviate restano agli altri. Potrai rientrare con un codice di invito.';
+
+  @override
+  String get leaveTripConfirm => 'Esci';
+
+  @override
+  String get leaveTripDone => 'Sei uscito dal viaggio';
+
+  @override
+  String get leaveTripNeedsNetwork => 'Serve la rete per uscire dal viaggio';
+
+  @override
+  String get leaveTripNeedsAccount =>
+      'Per uscire dal viaggio accedi con il tuo account';
+
+  @override
+  String get tripDeleteShared =>
+      'Il viaggio sparisce anche per gli altri membri.';
 }

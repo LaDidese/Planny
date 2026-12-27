@@ -874,6 +874,11 @@ void main() {
       final onB = (await trip(b, tripId))!;
       expect(onB.deletedAt, isNull);
       expect(onB.remoteRemovedAt, isNull);
+      // Né toglie gli altri membri (Task 8).
+      final anna = await (b.select(
+        b.members,
+      )..where((m) => m.tripId.equals(tripId) & m.id.equals(ua))).getSingle();
+      expect(anna.deletedAt, isNull);
     });
 
     test('un elenco vecchio arrivato durante la prima condivisione non '

@@ -158,3 +158,64 @@ class _YourNameDialogState extends State<YourNameDialog> {
     );
   }
 }
+
+/// Dialogo "Uscire da «…»?": vero se confermato.
+Future<bool> confirmLeaveTrip(BuildContext context, Trip trip) async {
+  final l10n = AppLocalizations.of(context);
+  final scheme = Theme.of(context).colorScheme;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      // Con il testo grande il contenuto scorre.
+      scrollable: true,
+      title: Text(l10n.leaveTripTitle(trip.title)),
+      content: Text(l10n.leaveTripBody),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l10n.formCancel),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.error,
+            foregroundColor: scheme.onError,
+          ),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l10n.leaveTripConfirm),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
+/// Esce dal viaggio (la conferma è già stata data) e lo dice in basso.
+/// Serve la rete e l'account del viaggio: senza, il viaggio resta com'è e
+/// il messaggio dice perché. Vero se si è usciti.
+Future<bool> leaveTrip(
+  WidgetRef ref,
+  ScaffoldMessengerState messenger,
+  AppLocalizations l10n,
+  Trip trip,
+) async {
+  final user = ref.read(authServiceProvider).currentUser;
+  if (user == null) {
+    showSharingMessage(messenger, l10n.leaveTripNeedsAccount);
+    return false;
+  }
+  try {
+    await ref.read(sharingServiceProvider).leave(trip.id, user);
+  } on RemoteUnavailable {
+    showSharingMessage(messenger, l10n.leaveTripNeedsNetwork);
+    return false;
+  } on NeedsAccount {
+    showSharingMessage(messenger, l10n.leaveTripNeedsAccount);
+    return false;
+  } catch (error) {
+    debugPrint('Uscita dal viaggio: $error');
+    showSharingMessage(messenger, l10n.accountErrorUnknown);
+    return false;
+  }
+  showSharingMessage(messenger, l10n.leaveTripDone);
+  return true;
+}

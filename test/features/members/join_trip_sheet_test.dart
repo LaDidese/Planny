@@ -233,7 +233,12 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('viaggio di un altro account sul telefono', (tester) async {
+  // Prima di Task 8 il viaggio del primo account restava e l'ingresso dava
+  // "Questo viaggio è già sul telefono con un altro account" (il caso resta
+  // provato in join_service_test). Ora, accedendo con un altro account, i
+  // viaggi condivisi del primo spariscono: il secondo entra da capo.
+  testWidgets('un altro account sul telefono: il viaggio del primo sparisce '
+      'e il secondo entra', (tester) async {
     await open(tester);
     await join(tester);
     GoRouter.of(tester.element(find.text('Oggi di $_tripId'))).go('/trips');
@@ -250,13 +255,22 @@ void main() {
     await settle(tester);
     cloud.writes.clear();
 
+    final before = await tester.runAsync(
+      () =>
+          (db.select(db.trips)..where((t) => t.id.equals(_tripId))).getSingle(),
+    );
+    expect(before!.deletedAt, isNotNull);
+    expect(before.remoteRemovedAt, isNotNull);
+
     await join(tester);
 
-    expect(
-      find.text('Questo viaggio è già sul telefono con un altro account'),
-      findsOneWidget,
+    expect(find.text('Oggi di $_tripId'), findsOneWidget);
+    final after = await tester.runAsync(
+      () =>
+          (db.select(db.trips)..where((t) => t.id.equals(_tripId))).getSingle(),
     );
-    expect(cloud.writes, isEmpty);
+    expect(after!.accountUid, 'uc');
+    expect(after.deletedAt, isNull);
     await close(tester);
   });
 

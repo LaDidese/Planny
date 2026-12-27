@@ -7,6 +7,10 @@ import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/core/widgets/list_block.dart';
 import 'package:tplanner/core/widgets/page_title.dart';
 import 'package:tplanner/core/widgets/round_back_button.dart';
+import 'package:tplanner/core/auth/auth_providers.dart';
+import 'package:tplanner/core/database/app_database.dart';
+import 'package:tplanner/features/members/data/member_providers.dart';
+import 'package:tplanner/features/members/ui/sharing_actions.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/features/trips/ui/trip_actions.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
@@ -22,7 +26,17 @@ class TripSettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final archived = ref.watch(tripProvider(tripId)).value?.archivedAt != null;
+    final trip = ref.watch(tripProvider(tripId)).value;
+    final archived = trip?.archivedAt != null;
+    // Nei viaggi condivisi elimina (per tutti) solo l'organizzatore; gli
+    // altri escono.
+    final participant =
+        ref.watch(participantTripIdsProvider).value?.contains(tripId) ?? false;
+    if (participant) {
+      // Tenuti pronti (account e sincronizzatore) per "Esci dal viaggio".
+      ref.watch(currentUserProvider);
+      ref.watch(sharingServiceProvider);
+    }
 
     return Scaffold(
       appBar: AppBar(leading: const RoundBackButton()),
@@ -59,14 +73,26 @@ class TripSettingsScreen extends ConsumerWidget {
                         ? _unarchive(context, ref)
                         : _archive(context, ref),
                   ),
-                  ListTile(
-                    leading: Icon(Icons.delete_outline, color: scheme.error),
-                    title: Text(
-                      l10n.tripSettingsDelete,
-                      style: TextStyle(color: scheme.error),
+                  if (participant)
+                    ListTile(
+                      leading: Icon(Icons.logout, color: scheme.error),
+                      title: Text(
+                        l10n.leaveTrip,
+                        style: TextStyle(color: scheme.error),
+                      ),
+                      onTap: trip == null
+                          ? null
+                          : () => _leave(context, ref, trip),
+                    )
+                  else
+                    ListTile(
+                      leading: Icon(Icons.delete_outline, color: scheme.error),
+                      title: Text(
+                        l10n.tripSettingsDelete,
+                        style: TextStyle(color: scheme.error),
+                      ),
+                      onTap: () => _delete(context, ref),
                     ),
-                    onTap: () => _delete(context, ref),
-                  ),
                 ],
               ),
             ),
@@ -94,6 +120,17 @@ class TripSettingsScreen extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     await ref.read(tripRepositoryProvider).setArchived(tripId, archived: false);
     showTripSnackBar(messenger, l10n.tripUnarchived);
+  }
+
+  /// Chiede conferma, torna all'elenco ed esce dal viaggio. Se non si può
+  /// (senza rete), il viaggio resta nell'elenco e il messaggio lo dice.
+  Future<void> _leave(BuildContext context, WidgetRef ref, Trip trip) async {
+    final l10n = AppLocalizations.of(context);
+    if (!await confirmLeaveTrip(context, trip) || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    // Come per eliminare: prima si lascia il viaggio.
+    GoRouter.of(context).go('/trips');
+    await leaveTrip(ref, messenger, l10n, trip);
   }
 
   /// Chiede conferma (dicendo cosa sparisce), poi elimina viaggio e file.

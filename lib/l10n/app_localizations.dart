@@ -2130,6 +2130,96 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Per entrare in un viaggio serve un account'**
   String get joinNeedsAccount;
+
+  /// No description provided for @accountOtherTripsWarning.
+  ///
+  /// In it, this message translates to:
+  /// **'Su questo telefono ci sono viaggi condivisi di un altro account: accedendo spariranno da qui.'**
+  String get accountOtherTripsWarning;
+
+  /// No description provided for @removedFromTrip.
+  ///
+  /// In it, this message translates to:
+  /// **'Non fai più parte di «{title}»'**
+  String removedFromTrip(String title);
+
+  /// No description provided for @syncShared.
+  ///
+  /// In it, this message translates to:
+  /// **'Condiviso'**
+  String get syncShared;
+
+  /// No description provided for @syncWaitingNetwork.
+  ///
+  /// In it, this message translates to:
+  /// **'In attesa di rete'**
+  String get syncWaitingNetwork;
+
+  /// No description provided for @syncPaused.
+  ///
+  /// In it, this message translates to:
+  /// **'In pausa: accedi per sincronizzare'**
+  String get syncPaused;
+
+  /// No description provided for @syncError.
+  ///
+  /// In it, this message translates to:
+  /// **'Alcune modifiche non sono state inviate'**
+  String get syncError;
+
+  /// No description provided for @syncErrorHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Controlla data e ora del telefono'**
+  String get syncErrorHint;
+
+  /// No description provided for @leaveTrip.
+  ///
+  /// In it, this message translates to:
+  /// **'Esci dal viaggio'**
+  String get leaveTrip;
+
+  /// No description provided for @leaveTripTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Uscire da «{title}»?'**
+  String leaveTripTitle(String title);
+
+  /// No description provided for @leaveTripBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Il viaggio sparisce da questo telefono, con i tuoi documenti personali. Le modifiche già inviate restano agli altri. Potrai rientrare con un codice di invito.'**
+  String get leaveTripBody;
+
+  /// No description provided for @leaveTripConfirm.
+  ///
+  /// In it, this message translates to:
+  /// **'Esci'**
+  String get leaveTripConfirm;
+
+  /// No description provided for @leaveTripDone.
+  ///
+  /// In it, this message translates to:
+  /// **'Sei uscito dal viaggio'**
+  String get leaveTripDone;
+
+  /// No description provided for @leaveTripNeedsNetwork.
+  ///
+  /// In it, this message translates to:
+  /// **'Serve la rete per uscire dal viaggio'**
+  String get leaveTripNeedsNetwork;
+
+  /// No description provided for @leaveTripNeedsAccount.
+  ///
+  /// In it, this message translates to:
+  /// **'Per uscire dal viaggio accedi con il tuo account'**
+  String get leaveTripNeedsAccount;
+
+  /// No description provided for @tripDeleteShared.
+  ///
+  /// In it, this message translates to:
+  /// **'Il viaggio sparisce anche per gli altri membri.'**
+  String get tripDeleteShared;
 }
 
 class _AppLocalizationsDelegate

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/sync/removed_trip_notices.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../../trips/data/trip_providers.dart';
 import 'join_service.dart';
@@ -14,6 +15,32 @@ final sharingServiceProvider = Provider<SharingService>(
     remote: ref.watch(remoteStoreProvider),
     engine: ref.watch(syncEngineProvider),
   ),
+);
+
+/// I viaggi condivisi in cui l'account del viaggio è un partecipante (non
+/// l'organizzatore): hanno "Esci dal viaggio" al posto di "Elimina viaggio".
+final participantTripIdsProvider = StreamProvider<Set<String>>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  final query =
+      db.select(db.members).join([
+        innerJoin(
+          db.trips,
+          db.trips.id.equalsExp(db.members.tripId) &
+              db.trips.accountUid.equalsExp(db.members.id),
+        ),
+      ])..where(
+        db.members.role.equalsValue(MemberRole.participant) &
+            db.members.deletedAt.isNull() &
+            db.trips.sharedAt.isNotNull(),
+      );
+  return query.watch().map(
+    (rows) => {for (final row in rows) row.readTable(db.members).tripId},
+  );
+});
+
+/// Gli avvisi "Non fai più parte di «…»" ancora da mostrare.
+final removedTripNoticesProvider = StreamProvider<List<RemovedTripNotice>>(
+  (ref) => watchRemovedTripNotices(ref.watch(appDatabaseProvider)),
 );
 
 final joinServiceProvider = Provider<JoinService>(

@@ -643,6 +643,20 @@ void main() {
         expect(await as(organizer).delete(member(trip, other)), allowed);
       });
 
+      test(
+        'togliere chi è già uscito: l\'organizzatore sì, gli altri no',
+        () async {
+          // La riga di stranger non c'è (è già uscito): l'organizzatore la
+          // cancella lo stesso, così toglie anche la propria copia locale.
+          expect(await as(organizer).delete(member(trip, stranger)), allowed);
+          expect(await as(participant).delete(member(trip, stranger)), denied);
+        },
+      );
+
+      test('uscire di nuovo dopo essere usciti: negato', () async {
+        expect(await as(stranger).delete(member(trip, stranger)), denied);
+      });
+
       test('l\'organizzatore non esce dal proprio viaggio', () async {
         expect(await as(organizer).delete(member(trip, organizer)), denied);
       });

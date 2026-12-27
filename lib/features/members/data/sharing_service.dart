@@ -140,6 +140,36 @@ class SharingService {
     );
   }
 
+  /// Esce dal viaggio condiviso [tripId] (un partecipante; l'organizzatore
+  /// non esce: [StateError]).
+  ///
+  /// Prima si cancella il proprio membro nel cloud (serve la rete: senza,
+  /// [RemoteUnavailable] e sul telefono non cambia niente), poi il viaggio
+  /// si segna tolto e sparisce dal telefono, file e documenti personali
+  /// compresi, senza l'avviso "Non fai più parte di…". Le modifiche non
+  /// ancora inviate si perdono. Le righe aggiunte restano agli altri.
+  Future<void> leave(String tripId, AppUser user) async {
+    final (remote, engine) = _cloud(user);
+    final trip = await _trip(tripId);
+    if (trip.sharedAt == null || trip.accountUid != user.uid) {
+      throw const NeedsAccount();
+    }
+    final own =
+        await (_db.select(_db.members)
+              ..where((m) => m.tripId.equals(tripId) & m.id.equals(user.uid)))
+            .getSingleOrNull();
+    if (own?.role == MemberRole.organizer) {
+      throw StateError('L\'organizzatore non esce dal proprio viaggio');
+    }
+    try {
+      await remote.deleteMember(tripId, user.uid);
+    } on RemoteRejected {
+      // Le regole negano di cancellare un membro che non c'è più: si era
+      // già fuori (tolti dall'organizzatore o usciti da un altro telefono).
+    }
+    await engine.forgetTrip(tripId);
+  }
+
   /// Il codice confermato del viaggio (anche se scaduto), o null.
   Stream<Invite?> watchInvite(String tripId) =>
       (_db.select(_db.appSettings)..where((s) => s.key.equals(_key(tripId))))

@@ -8,6 +8,7 @@ import 'package:tplanner/core/auth/auth_providers.dart';
 import 'package:tplanner/core/widgets/list_block.dart';
 import 'package:tplanner/core/widgets/page_title.dart';
 import 'package:tplanner/features/members/data/member_providers.dart';
+import 'package:tplanner/features/members/ui/shared_trip_status.dart';
 import 'package:tplanner/features/members/ui/sharing_actions.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
@@ -53,6 +54,9 @@ class TripMoreScreen extends ConsumerWidget {
                   ListTile(
                     leading: const Icon(Icons.group_outlined),
                     title: Text(l10n.membersTitle),
+                    // Come va la sincronizzazione (sempre una riga, con
+                    // l'errore anche il consiglio sotto).
+                    subtitle: const SharedTripStatus(detailed: true),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/trips/$tripId/members'),
                   )

@@ -15,7 +15,11 @@ import 'package:tplanner/core/widgets/page_title.dart';
 import 'package:tplanner/core/widgets/swipeable.dart';
 import 'package:tplanner/core/widgets/pill_label.dart';
 import 'package:tplanner/features/account/ui/account_button.dart';
+import 'package:tplanner/core/sync/removed_trip_notices.dart';
+import 'package:tplanner/features/members/data/member_providers.dart';
 import 'package:tplanner/features/members/ui/join_trip_sheet.dart';
+import 'package:tplanner/features/members/ui/shared_trip_status.dart';
+import 'package:tplanner/features/members/ui/sharing_actions.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/features/trips/data/trip_timing.dart';
 import 'package:tplanner/features/trips/ui/trip_actions.dart';
@@ -44,11 +48,43 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
 
   static String _swipeKey(Trip t) => '${t.id}:${t.archivedAt != null}';
 
+  /// Avvisi già messi in coda (finché il database non li cancella).
+  final _shownNotices = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    // "Non fai più parte di «…»": una volta per viaggio, appena si apre
+    // l'elenco (o appena succede, se è già aperto).
+    ref.listenManual(
+      removedTripNoticesProvider,
+      (_, next) => _showNotices(next.value ?? const []),
+      fireImmediately: true,
+    );
+  }
+
+  void _showNotices(List<RemovedTripNotice> notices) {
+    if (notices.isEmpty || !mounted) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final db = ref.read(appDatabaseProvider);
+    for (final notice in notices) {
+      if (!_shownNotices.add(notice.tripId)) continue;
+      // In coda: con più viaggi tolti i messaggi arrivano uno dopo l'altro.
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.removedFromTrip(notice.title))),
+      );
+      clearRemovedTripNotice(db, notice.tripId);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     // ref.watch: legge il provider e ricostruisce la schermata quando cambia.
     final trips = ref.watch(tripsListProvider);
+    final participant =
+        ref.watch(participantTripIdsProvider).value ?? const <String>{};
     final now = ref.watch(clockProvider)();
 
     return Scaffold(
@@ -101,7 +137,7 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
                         ),
                       ),
                     ]
-                  : _tripSlivers(context, list, now, side),
+                  : _tripSlivers(context, list, now, side, participant),
               loading: () => const [
                 SliverFillRemaining(
                   child: Center(child: CircularProgressIndicator()),
@@ -139,6 +175,7 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
     List<Trip> all,
     DateTime now,
     double side,
+    Set<String> participant,
   ) {
     final l10n = AppLocalizations.of(context);
     // Quando l'elenco nuovo non ha più una riga nascosta, la si dimentica.
@@ -171,6 +208,7 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
               SectionHeader.inBlock(l10n.tripsUpcoming),
               _swipeable(
                 split.upcoming.first,
+                leave: participant.contains(split.upcoming.first.id),
                 radius: AppShapes.extraLarge,
                 child: _FeaturedTripCard(
                   trip: split.upcoming.first,
@@ -182,7 +220,11 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
                 ListBlock(
                   children: [
                     for (final t in others)
-                      _swipeable(t, child: _TripRow(trip: t)),
+                      _swipeable(
+                        t,
+                        leave: participant.contains(t.id),
+                        child: _TripRow(trip: t),
+                      ),
                   ],
                 ),
               ],
@@ -192,7 +234,11 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
               ListBlock(
                 children: [
                   for (final t in split.past)
-                    _swipeable(t, child: _TripRow(trip: t, past: true)),
+                    _swipeable(
+                      t,
+                      leave: participant.contains(t.id),
+                      child: _TripRow(trip: t, past: true),
+                    ),
                 ],
               ),
             ],
@@ -201,7 +247,11 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
               _ArchivedTrips(
                 rows: [
                   for (final t in archived)
-                    _swipeable(t, child: _TripRow(trip: t, past: true)),
+                    _swipeable(
+                      t,
+                      leave: participant.contains(t.id),
+                      child: _TripRow(trip: t, past: true),
+                    ),
                 ],
               ),
             ],
@@ -214,7 +264,15 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
   /// [child] che si fa scorrere come le chat di WhatsApp: verso destra
   /// archivia (o ripristina, se è archiviato), verso sinistra elimina dopo
   /// la conferma. Le stesse azioni ci sono per VoiceOver.
-  Widget _swipeable(Trip trip, {required Widget child, double? radius}) {
+  ///
+  /// Nei viaggi condivisi in cui si è partecipanti, verso sinistra si esce
+  /// dal viaggio (eliminarlo per tutti spetta all'organizzatore).
+  Widget _swipeable(
+    Trip trip, {
+    required Widget child,
+    required bool leave,
+    double? radius,
+  }) {
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final archived = trip.archivedAt != null;
@@ -229,7 +287,7 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
       end: SwipeAction(
         color: colors.error,
         iconColor: colors.onError,
-        icon: Icons.delete_outline,
+        icon: leave ? Icons.logout : Icons.delete_outline,
       ),
       // Fuori da un blocco (la card in evidenza): i suoi angoli.
       borderRadius: radius == null
@@ -237,9 +295,13 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
           : BorderRadius.circular(radius),
       confirmDismiss: (direction) async =>
           direction == DismissDirection.startToEnd ||
-          await confirmDeleteTrip(context, ref, trip.id),
+          await (leave
+              ? confirmLeaveTrip(context, trip)
+              : confirmDeleteTrip(context, ref, trip.id)),
       onDismissed: (direction) => direction == DismissDirection.startToEnd
           ? _toggleArchived(trip)
+          : leave
+          ? _leave(trip)
           : _delete(trip),
       // Dentro il Dismissible lo spazio è "lasco": senza questo la card si
       // stringerebbe al suo contenuto invece di prendere tutta la colonna.
@@ -253,9 +315,14 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
               : l10n.tripSettingsArchive,
         ): () =>
             _toggleArchived(trip),
-        CustomSemanticsAction(label: l10n.tripSettingsDelete): () async {
-          if (await confirmDeleteTrip(context, ref, trip.id)) _delete(trip);
-        },
+        if (leave)
+          CustomSemanticsAction(label: l10n.leaveTrip): () async {
+            if (await confirmLeaveTrip(context, trip)) _leave(trip);
+          }
+        else
+          CustomSemanticsAction(label: l10n.tripSettingsDelete): () async {
+            if (await confirmDeleteTrip(context, ref, trip.id)) _delete(trip);
+          },
       },
       child: swipe,
     );
@@ -274,6 +341,17 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
     } else {
       showTripSnackBar(messenger, l10n.tripUnarchived);
     }
+  }
+
+  /// Esce dal viaggio (la conferma è già stata data). Se non si può (senza
+  /// rete) la riga torna al suo posto e il messaggio dice perché.
+  Future<void> _leave(Trip trip) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final key = _swipeKey(trip);
+    setState(() => _hidden.add(key));
+    final left = await leaveTrip(ref, messenger, l10n, trip);
+    if (!left && mounted) setState(() => _hidden.remove(key));
   }
 
   /// Elimina viaggio e file (la conferma è già stata data).
@@ -374,6 +452,9 @@ class _FeaturedTripCard extends StatelessWidget {
                       color: colors.onPrimary,
                     ),
                   ),
+                  // Condiviso: icona "persone" e stato dell'invio.
+                  if (trip.sharedAt != null)
+                    SharedTripStatus(color: colors.onPrimary),
                 ],
               ),
             ],
@@ -450,12 +531,26 @@ class _TripRow extends StatelessWidget {
         foreground: past ? colors.onSurfaceVariant : colors.onTertiaryContainer,
       ),
       title: Text(trip.title),
-      subtitle: Text(
-        subtitle,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: colors.onSurfaceVariant,
-        ),
-      ),
+      subtitle: trip.sharedAt == null
+          ? Text(
+              subtitle,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  subtitle,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                // Condiviso: icona "persone" e stato dell'invio.
+                const SharedTripStatus(),
+              ],
+            ),
       trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
       onTap: () {
         _openTrip(

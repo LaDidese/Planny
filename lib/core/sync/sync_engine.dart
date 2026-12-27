@@ -8,6 +8,7 @@ import '../../features/trips/data/trip_repository.dart';
 import '../database/app_database.dart';
 import '../utils/dates.dart';
 import 'remote_store.dart';
+import 'removed_trip_notices.dart';
 import 'row_codec.dart';
 import 'sync_tables.dart';
 
@@ -457,8 +458,10 @@ class SyncEngine {
           if (local.deletedAt == null) await _deleteLocally(tripId);
           await _purge(tripId);
         }
-        // Un rifiuto di lettura di prima dell'ingresso non conta più.
+        // Un rifiuto di lettura di prima dell'ingresso non conta più, né
+        // l'avviso "Non fai più parte di…" non ancora mostrato.
         _deniedAt.remove(tripId);
+        await clearRemovedTripNotice(_db, tripId);
         await _applyRows(rows);
         _ownMemberMark[tripId] = ++_seq;
       });
@@ -530,7 +533,39 @@ class SyncEngine {
       for (final row in incoming) {
         await _applyRow(row);
       }
+      final present = {
+        for (final i in incoming)
+          if (i.remote.collection == SyncCollection.members) i.remote.id,
+      };
+      // Solo con l'elenco completo (riga del viaggio) e con il proprio
+      // membro dentro: un elenco senza membri non è affidabile.
+      if (tripRow != null && present.contains(accountUid)) {
+        await _dropMissingMembers(tripId, present);
+      }
     });
+  }
+
+  /// Un membro uscito o tolto non ha più il suo documento nel cloud (si
+  /// cancella davvero, e le regole non lasciano scrivere i membri degli
+  /// altri): con l'elenco completo del viaggio, gli altri membri che non ci
+  /// sono più si cancellano qui, senza rimandarli (`pushedAt = updatedAt`).
+  /// Il proprio membro no: la propria uscita la gestisce [_applyTrip].
+  Future<void> _dropMissingMembers(String tripId, Set<String> present) async {
+    final now = _clock();
+    await (_db.update(_db.members)..where(
+          (m) =>
+              m.tripId.equals(tripId) &
+              m.deletedAt.isNull() &
+              m.id.equals(accountUid).not() &
+              m.id.isNotIn(present),
+        ))
+        .write(
+          MembersCompanion(
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+            pushedAt: Value(now),
+          ),
+        );
   }
 
   Future<void> _applyRow(_Incoming incoming) async {
@@ -577,13 +612,30 @@ class SyncEngine {
     }
   }
 
+  /// Toglie dal telefono il viaggio da cui si è usciti
+  /// (`SharingService.leave`, dopo la cancellazione del proprio membro nel
+  /// cloud): come quando lo toglie un altro, ma senza l'avviso "Non fai più
+  /// parte di…". Passa dalla coda, quindi non si intreccia con un invio, e
+  /// dopo nessuna riga del viaggio parte più.
+  Future<void> forgetTrip(String tripId) =>
+      _serial(() => _removeLocally(tripId, notify: false));
+
   /// Il viaggio è stato tolto o eliminato da un altro: da ora il
   /// sincronizzatore lo ignora (prima si segna, poi si cancella, così
-  /// nessuna riga riparte) e sparisce dal telefono.
-  Future<void> _removeLocally(String tripId) async {
-    await (_db.update(_db.trips)..where((t) => t.id.equals(tripId))).write(
-      TripsCompanion(remoteRemovedAt: Value(_clock())),
-    );
+  /// nessuna riga riparte) e sparisce dal telefono. Con [notify] resta
+  /// l'avviso per l'elenco (vedi `removed_trip_notices.dart`), scritto
+  /// insieme al segno.
+  Future<void> _removeLocally(String tripId, {bool notify = true}) async {
+    await _db.transaction(() async {
+      final trip = await (_db.select(
+        _db.trips,
+      )..where((t) => t.id.equals(tripId))).getSingleOrNull();
+      if (trip == null) return;
+      await (_db.update(_db.trips)..where((t) => t.id.equals(tripId))).write(
+        TripsCompanion(remoteRemovedAt: Value(_clock())),
+      );
+      if (notify) await addRemovedTripNotice(_db, tripId, trip.title);
+    });
     await _deleteLocally(tripId);
   }
 

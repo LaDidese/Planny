@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/trips/data/trip_providers.dart';
 import '../auth/auth_providers.dart';
+import 'account_switch.dart';
 import 'remote_store.dart';
 import 'sync_engine.dart';
 
@@ -18,6 +20,20 @@ final remoteStoreProvider = Provider<RemoteStore?>((ref) => null);
 /// con un altro) → il vecchio si ferma (`stop` in `onDispose`) e ne nasce
 /// uno nuovo; un cambio del solo nome non lo ricrea.
 final syncEngineProvider = Provider<SyncEngine?>((ref) {
+  // Con un account (all'avvio, dopo un accesso, dopo un cambio del nome):
+  // via i viaggi condivisi di un altro account, nome aggiornato nei propri
+  // membri. Anche senza cloud: le righe partiranno quando ci sarà.
+  final accounts = ref.watch(accountSwitchProvider);
+  ref.listen(currentUserProvider, (_, next) {
+    final user = next.value;
+    if (user == null) return;
+    unawaited(
+      accounts.onSignedIn(user).catchError((Object error) {
+        developer.log('Cambio di account: $error', name: 'SyncEngine');
+      }),
+    );
+  }, fireImmediately: true);
+
   final remote = ref.watch(remoteStoreProvider);
   // `select`: si ricrea solo quando cambia l'uid, non il nome o l'email.
   final uid = ref.watch(currentUserProvider.select((user) => user.value?.uid));

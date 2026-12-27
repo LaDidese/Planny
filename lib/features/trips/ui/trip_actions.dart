@@ -47,20 +47,29 @@ Future<bool> confirmDeleteTrip(
   WidgetRef ref,
   String tripId,
 ) async {
-  final contents = await ref.read(tripRepositoryProvider).contents(tripId);
+  final repo = ref.read(tripRepositoryProvider);
+  final contents = await repo.contents(tripId);
+  final shared = (await repo.watchTrip(tripId).first)?.sharedAt != null;
   if (!context.mounted) return false;
   final ok = await showDialog<bool>(
     context: context,
-    builder: (context) => DeleteTripDialog(contents: contents),
+    builder: (context) => DeleteTripDialog(contents: contents, shared: shared),
   );
   return ok ?? false;
 }
 
 /// Dialogo di conferma dell'eliminazione.
 class DeleteTripDialog extends StatelessWidget {
-  const DeleteTripDialog({super.key, required this.contents});
+  const DeleteTripDialog({
+    super.key,
+    required this.contents,
+    this.shared = false,
+  });
 
   final TripContents contents;
+
+  /// Viaggio condiviso (lo elimina l'organizzatore): sparisce per tutti.
+  final bool shared;
 
   @override
   Widget build(BuildContext context) {
@@ -88,6 +97,7 @@ class DeleteTripDialog extends StatelessWidget {
             contents.receipts > 0
                 ? l10n.tripDeleteContentsReceipts(total, list)
                 : l10n.tripDeleteContents(total, list),
+          if (shared) l10n.tripDeleteShared,
           l10n.tripDeleteWarning,
         ].join(' '),
       ),

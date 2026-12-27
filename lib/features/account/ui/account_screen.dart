@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/auth/auth_providers.dart';
 import 'package:tplanner/core/auth/auth_service.dart';
+import 'package:tplanner/core/sync/account_switch.dart';
 import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/core/widgets/list_block.dart';
 import 'package:tplanner/core/widgets/page_title.dart';
@@ -388,6 +389,35 @@ class _AuthFormState extends ConsumerState<AuthForm> {
     final auth = ref.read(authServiceProvider);
     setState(() => _busy = true);
     try {
+      // Con un altro account i viaggi condivisi del primo spariscono dal
+      // telefono (lo fa `AccountSwitch` appena l'accesso riesce): prima si
+      // avvisa.
+      final warn = await ref
+          .read(accountSwitchProvider)
+          .hasSharedTripsOfOtherAccount(email: _register ? null : _email.text);
+      if (warn) {
+        if (!mounted) return;
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            scrollable: true,
+            content: Text(l10n.accountOtherTripsWarning),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(l10n.formCancel),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(
+                  _register ? l10n.accountCreate : l10n.accountSignIn,
+                ),
+              ),
+            ],
+          ),
+        );
+        if (ok != true) return;
+      }
       if (_register) {
         await auth.register(
           name: _name.text,
