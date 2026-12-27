@@ -724,6 +724,43 @@ void main() {
     expect(other.deletedAt, isNotNull);
   });
 
+  test('stesso account su due telefoni: personale e poi di nuovo comune sul '
+      'primo, resta comune e vivo su tutti e due', () async {
+    final tripId = await sharedWithBoth();
+    // Il secondo telefono di Anna (per esempio l'iPad).
+    final c = AppDatabase(NativeDatabase.memory());
+    final ec = SyncEngine(c, cloud, accountUid: ua);
+    addTearDown(() async {
+      await ec.stop();
+      await c.close();
+    });
+    await ec.applyJoinedTrip(tripId, await cloud.watchTrip(tripId).first);
+
+    final id = await addDocument(a, tripId, shared: true);
+    await ea.pushPending();
+    await pull(ec, tripId);
+    // Personale sul primo: la lapide arriva al secondo.
+    await setShared(a, id, false);
+    await ea.pushPending();
+    await pull(ec, tripId);
+    expect((await document(c, id))!.deletedAt, isNotNull);
+    // Di nuovo comune sul primo.
+    await setShared(a, id, true);
+    await ea.pushPending();
+
+    await pull(ec, tripId);
+    await ec.pushPending();
+    await pull(ea, tripId);
+    await ea.pushPending();
+    await pull(ec, tripId);
+
+    for (final db in [a, c]) {
+      final doc = (await document(db, id))!;
+      expect(doc.shared, isTrue);
+      expect(doc.deletedAt, isNull);
+    }
+  });
+
   test('la lapide di un documento che il telefono non ha si ignora', () async {
     final tripId = await sharedWithBoth();
     final id = newId();

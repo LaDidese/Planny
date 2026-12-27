@@ -663,9 +663,13 @@ class SyncEngine {
     }
 
     final meta = syncMeta(existing);
+    // Solo un documento personale vivo (o cancellato qui e non ancora
+    // inviato): una lapide arrivata da un altro telefono dello stesso
+    // account non lo è, e il documento tornato comune deve arrivare.
     if (existing is Document &&
         !existing.shared &&
         existing.addedBy == accountUid &&
+        (existing.deletedAt == null || isPending(meta)) &&
         remote.data['shared'] == true) {
       await _keepPersonal(existing, incoming.updatedAt);
       return;
