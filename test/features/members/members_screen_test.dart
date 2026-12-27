@@ -55,6 +55,7 @@ void main() {
     WidgetTester tester, {
     AppUser? user = _anna,
     double textScale = 1,
+    List<Object> overrides = const [],
   }) async {
     auth = FakeAuthService(signedIn: user);
     db = AppDatabase(NativeDatabase.memory());
@@ -73,6 +74,10 @@ void main() {
       routes: [
         GoRoute(path: '/account', builder: (_, _) => const AccountScreen()),
         GoRoute(
+          path: '/trips',
+          builder: (_, _) => const Scaffold(body: Text('I miei viaggi')),
+        ),
+        GoRoute(
           path: '/trips/:tripId/more',
           builder: (_, s) => Scaffold(
             body: TripMoreScreen(tripId: s.pathParameters['tripId']!),
@@ -90,6 +95,7 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           authServiceProvider.overrideWithValue(auth),
           remoteStoreProvider.overrideWithValue(cloud),
+          ...overrides.cast(),
         ],
         child: MaterialApp.router(
           routerConfig: router,
@@ -334,6 +340,69 @@ void main() {
     expect(find.text('Nuovo codice'), findsNothing);
     expect(find.text('Copia'), findsNothing);
     expect(find.byTooltip('Togli Bruno'), findsNothing);
+    await close(tester);
+  });
+
+  Future<void> becomeParticipant(WidgetTester tester) async {
+    await tester.runAsync(
+      () => (db.update(db.members)..where((m) => m.id.equals('ua'))).write(
+        const MembersCompanion(role: Value(MemberRole.participant)),
+      ),
+    );
+    await settle(tester);
+  }
+
+  testWidgets("un partecipante esce dal viaggio dalla pagina Membri", (
+    tester,
+  ) async {
+    await open(tester);
+    await share(tester);
+    await addBruno(tester);
+    await becomeParticipant(tester);
+
+    final leave = find.widgetWithText(ListTile, 'Esci dal viaggio');
+    await tester.scrollUntilVisible(leave, 100);
+    expect(tester.widget<ListTile>(leave).enabled, isTrue);
+    await tap(tester, leave);
+    expect(find.text('Uscire da «Giappone 2027»?'), findsOneWidget);
+    await tap(tester, find.widgetWithText(FilledButton, 'Esci'));
+
+    expect(find.text('I miei viaggi'), findsOneWidget);
+    expect(find.text('Sei uscito dal viaggio'), findsOneWidget);
+    final trip = await tester.runAsync(
+      () =>
+          (db.select(db.trips)..where((t) => t.id.equals(tripId))).getSingle(),
+    );
+    expect(trip!.remoteRemovedAt, isNotNull);
+    final ids = (await tester.runAsync(() => cloud.watchTrip(tripId).first))!
+        .map((r) => r.id);
+    expect(ids, isNot(contains('ua')));
+    await close(tester);
+  });
+
+  testWidgets("l'organizzatore non ha \"Esci dal viaggio\"", (tester) async {
+    await open(tester);
+    await share(tester);
+
+    expect(find.text('Esci dal viaggio'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('"Esci dal viaggio" è spento finché non si sa il ruolo', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      overrides: [
+        participantTripIdsProvider.overrideWith((ref) => const Stream.empty()),
+      ],
+    );
+    await share(tester);
+    await becomeParticipant(tester);
+
+    final leave = find.widgetWithText(ListTile, 'Esci dal viaggio');
+    await tester.scrollUntilVisible(leave, 100);
+    expect(tester.widget<ListTile>(leave).enabled, isFalse);
     await close(tester);
   });
 

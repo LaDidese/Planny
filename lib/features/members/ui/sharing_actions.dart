@@ -222,3 +222,45 @@ Future<bool> leaveTrip(
   showSharingMessage(messenger, l10n.leaveTripDone);
   return true;
 }
+
+/// "Esci dal viaggio": conferma, torna all'elenco (le pagine del viaggio non
+/// restano aperte su un viaggio che non c'è più) ed esce. Se non si può
+/// (senza rete), il viaggio resta nell'elenco e il messaggio lo dice.
+Future<void> confirmAndLeaveTrip(
+  BuildContext context,
+  WidgetRef ref,
+  Trip trip,
+) async {
+  final l10n = AppLocalizations.of(context);
+  if (!await confirmLeaveTrip(context, trip) || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  GoRouter.of(context).go('/trips');
+  await leaveTrip(ref, messenger, l10n, trip);
+}
+
+/// La riga rossa "Esci dal viaggio" (Impostazioni del viaggio e Membri).
+/// Spenta (colori "disattivato" del tema) finché [enabled] è falso, per
+/// esempio quando non si sa ancora il ruolo.
+class LeaveTripTile extends ConsumerWidget {
+  const LeaveTripTile({super.key, required this.trip, this.enabled = true});
+
+  final Trip? trip;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final trip = this.trip;
+    final on = enabled && trip != null;
+    return ListTile(
+      leading: Icon(Icons.logout, color: on ? scheme.error : null),
+      title: Text(
+        l10n.leaveTrip,
+        style: on ? TextStyle(color: scheme.error) : null,
+      ),
+      enabled: on,
+      onTap: on ? () => confirmAndLeaveTrip(context, ref, trip) : null,
+    );
+  }
+}

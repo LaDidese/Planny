@@ -8,7 +8,6 @@ import 'package:tplanner/core/widgets/list_block.dart';
 import 'package:tplanner/core/widgets/page_title.dart';
 import 'package:tplanner/core/widgets/round_back_button.dart';
 import 'package:tplanner/core/auth/auth_providers.dart';
-import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/features/members/data/member_providers.dart';
 import 'package:tplanner/features/members/ui/sharing_actions.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
@@ -78,16 +77,7 @@ class TripSettingsScreen extends ConsumerWidget {
                         : _archive(context, ref),
                   ),
                   if (participant)
-                    ListTile(
-                      leading: Icon(Icons.logout, color: scheme.error),
-                      title: Text(
-                        l10n.leaveTrip,
-                        style: TextStyle(color: scheme.error),
-                      ),
-                      onTap: trip == null
-                          ? null
-                          : () => _leave(context, ref, trip),
-                    )
+                    LeaveTripTile(trip: trip)
                   else
                     ListTile(
                       // Spenta: i colori "disattivato" del tema.
@@ -131,17 +121,6 @@ class TripSettingsScreen extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     await ref.read(tripRepositoryProvider).setArchived(tripId, archived: false);
     showTripSnackBar(messenger, l10n.tripUnarchived);
-  }
-
-  /// Chiede conferma, torna all'elenco ed esce dal viaggio. Se non si può
-  /// (senza rete), il viaggio resta nell'elenco e il messaggio lo dice.
-  Future<void> _leave(BuildContext context, WidgetRef ref, Trip trip) async {
-    final l10n = AppLocalizations.of(context);
-    if (!await confirmLeaveTrip(context, trip) || !context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    // Come per eliminare: prima si lascia il viaggio.
-    GoRouter.of(context).go('/trips');
-    await leaveTrip(ref, messenger, l10n, trip);
   }
 
   /// Chiede conferma (dicendo cosa sparisce), poi elimina viaggio e file.

@@ -13,6 +13,7 @@ import '../../../core/widgets/page_title.dart';
 import '../../../core/widgets/round_back_button.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../account/ui/account_screen.dart';
+import '../../trips/data/trip_providers.dart';
 import '../data/member_providers.dart';
 import '../data/members_table.dart';
 import '../data/sharing_service.dart';
@@ -36,6 +37,12 @@ class MembersScreen extends ConsumerWidget {
     final isOrganizer = members.any(
       (m) => m.uid == user?.uid && m.role == MemberRole.organizer,
     );
+    // "Esci dal viaggio" per chi non è l'organizzatore (come in Impostazioni
+    // del viaggio): finché non si sa il ruolo la riga c'è ma è spenta.
+    final trip = ref.watch(tripProvider(tripId)).value;
+    final roles = ref.watch(participantTripIdsProvider).value;
+    final participant = roles?.contains(tripId) ?? false;
+    final showLeave = participant || roles == null;
 
     return Scaffold(
       appBar: AppBar(leading: const RoundBackButton()),
@@ -74,6 +81,19 @@ class MembersScreen extends ConsumerWidget {
                           ),
                       ],
                     ),
+                  // In fondo: se sparisce (era l'organizzatore) niente si
+                  // sposta.
+                  if (showLeave) ...[
+                    const SizedBox(height: AppSpacing.cardGap),
+                    ListBlock(
+                      children: [
+                        LeaveTripTile(
+                          trip: trip,
+                          enabled: participant && !busy,
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
