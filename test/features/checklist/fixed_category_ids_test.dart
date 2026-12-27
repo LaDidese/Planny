@@ -42,4 +42,40 @@ void main() {
     ]);
     expect(await idsOnNewPhone(), first);
   });
+
+  test('ensureFixedCategories su due telefoni: lo stesso createdAt, quello '
+      'del viaggio (le regole non lasciano cambiare createdAt)', () async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final tripCreated = DateTime.utc(2027, 3, 1, 8, 30, 15, 123, 456);
+
+    Future<List<DateTime>> createdOnNewPhone() async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      await db
+          .into(db.trips)
+          .insert(
+            TripsCompanion.insert(
+              id: const Value('t1'),
+              createdAt: Value(tripCreated),
+              title: 'Giappone',
+              destination: 'Tokyo',
+              startDate: DateTime.utc(2027, 4, 1),
+              endDate: DateTime.utc(2027, 4, 15),
+              timeZone: 'Asia/Tokyo',
+              baseCurrency: 'JPY',
+            ),
+          );
+      // Un momento dopo, come su un telefono qualsiasi.
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final repo = ChecklistRepository(db);
+      await repo.ensureFixedCategories('t1');
+      return [
+        for (final c in await repo.watchCategories('t1').first) c.createdAt,
+      ];
+    }
+
+    final first = await createdOnNewPhone();
+    expect(first, [tripCreated, tripCreated]);
+    expect(await createdOnNewPhone(), first);
+  });
 }

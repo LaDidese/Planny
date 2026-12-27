@@ -240,22 +240,24 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
     final isSharedTrip = trip?.sharedAt != null;
     try {
       if (_isEdit) {
+        // Comune/personale nella stessa scrittura del titolo (vedi
+        // updateDocument), prima di ogni altra.
+        final doc = ref.read(documentProvider(widget.documentId!)).value;
+        final sharedChanged =
+            _sharedTouched && doc != null && doc.shared != _shared;
         await repo.updateDocument(
           widget.documentId!,
           title: _titleController.text,
           itemId: _liveItemId(
             ref.read(itineraryViewProvider(widget.tripId)).value ?? _view!,
           ),
+          shared: sharedChanged ? _shared : null,
         );
         if (_checklistTouched) {
           await repo.linkToChecklistItem(
             widget.documentId!,
             _liveChecklistItemId(),
           );
-        }
-        final doc = ref.read(documentProvider(widget.documentId!)).value;
-        if (_sharedTouched && doc != null && doc.shared != _shared) {
-          await repo.setShared(widget.documentId!, _shared);
         }
       } else {
         await repo.createDocument(

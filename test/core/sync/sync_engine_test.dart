@@ -569,6 +569,37 @@ void main() {
     expect((await ea.status.first).state, SyncState.idle);
   });
 
+  test('viaggio e proprio membro respinti: le altre righe del viaggio non '
+      'partono e non si segnano respinte, si riprovano dopo', () async {
+    final tripId = await sharedTripOnA();
+    final id = await addItem(a, tripId, 'Tempio');
+    cloud.rowsNeedTripBefore = true; // come le regole vere
+    cloud.rejectIds = {tripId};
+
+    final first = await ea.pushPending();
+    expect(first.sent, 0);
+    expect(first.rejected, 2, reason: 'solo viaggio e proprio membro');
+    expect(writtenIds(), isNot(contains(id)));
+
+    // Le righe del viaggio respinto non hanno provato a partire: appena
+    // viaggio e membro passano (qui cambiano tutti e due), partono anche
+    // loro, nella stessa sessione.
+    cloud.rejectIds = {};
+    await (a.update(a.trips)..where((t) => t.id.equals(tripId))).write(
+      TripsCompanion(title: const Value('Giappone 2027')),
+    );
+    await (a.update(a.members)..where((m) => m.id.equals(ua))).write(
+      MembersCompanion(displayName: const Value('Anna')),
+    );
+    final second = await ea.pushPending();
+    expect(second.rejected, 0);
+    expect(
+      (await cloud.watchTrip(tripId).first).map((r) => r.id),
+      contains(id),
+    );
+    expect(await ea.pendingRows(), 0);
+  });
+
   // ---------------------------------------------------------------- documenti
 
   test(
@@ -694,6 +725,35 @@ void main() {
 
     expect((await item(b, id))!.title, 'Tempio');
     expect(await item(b, bad.id), isNull);
+    expect(eb.unreadableRows, 1);
+  });
+
+  test('una modifica arrivata che il database non accetta si salta, le altre '
+      'dello stesso viaggio si scrivono', () async {
+    final tripId = await sharedWithBoth();
+    final badId = await addItem(a, tripId, 'Tempio');
+    final goodId = await addItem(a, tripId, 'Castello');
+    await ea.pushPending();
+    await pull(eb, tripId);
+    final rows = await cloud.watchTrip(tripId).first;
+    RemoteRow changed(String id, String title) {
+      final row = rows.firstWhere((r) => r.id == id);
+      return RemoteRow(
+        collection: row.collection,
+        tripId: row.tripId,
+        id: row.id,
+        data: {...row.data, 'title': title, 'updatedAt': at(5)},
+      );
+    }
+
+    // Titolo oltre i 200 caratteri: Drift lo rifiuta (InvalidDataException).
+    await eb.applyRemote([
+      changed(badId, 'x' * 201),
+      changed(goodId, 'Castello di Himeji'),
+    ]);
+
+    expect((await item(b, goodId))!.title, 'Castello di Himeji');
+    expect((await item(b, badId))!.title, 'Tempio');
     expect(eb.unreadableRows, 1);
   });
 
@@ -945,6 +1005,25 @@ void main() {
         expect(onB.remoteRemovedAt, isNull);
       });
 
+      test('lettura negata, poi di nuovo permessa: un elenco senza il '
+          'viaggio non lo toglie', () async {
+        await cloud.deleteMember(tripId, ub);
+        engine.start();
+        await pumpEventQueue(times: 50); // arriva il rifiuto
+        await joinB(tripId); // di nuovo membro: la lettura riparte
+        store.lists.add([tripId]); // il cambio dei viaggi riapre l'ascolto
+        await (b.update(b.trips)..where((t) => t.id.equals(tripId))).write(
+          TripsCompanion(title: const Value('Giappone 2027')),
+        );
+        await pumpEventQueue(times: 200);
+        store.lists.add([]); // elenco vecchio o incompleto
+        await settle();
+
+        final onB = (await trip(b, tripId))!;
+        expect(onB.deletedAt, isNull);
+        expect(onB.remoteRemovedAt, isNull);
+      });
+
       test('elenco e lettura negata: si toglie', () async {
         await cloud.deleteMember(tripId, ub);
         engine.start();
@@ -1048,7 +1127,10 @@ void main() {
     ]);
     await ChecklistRepository(b).ensureFixedCategories(tripId);
 
-    await eb.pushPending();
+    // Il cloud (come le regole) non lascia cambiare createdAt: le categorie
+    // di Bruno devono avere lo stesso di quelle di Anna.
+    final pushed = await eb.pushPending();
+    expect(pushed.rejected, 0);
     await pull(ea, tripId);
     await pull(eb, tripId);
 
@@ -1071,6 +1153,10 @@ void main() {
     expect(
       {for (final c in onA) c.id: c.updatedAt},
       {for (final c in onB) c.id: c.updatedAt},
+    );
+    expect(
+      {for (final c in onA) c.id: c.createdAt},
+      {for (final c in onB) c.id: c.createdAt},
     );
   });
 

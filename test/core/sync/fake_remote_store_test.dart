@@ -122,6 +122,67 @@ void main() {
     expect(await ids('t1'), isEmpty);
   });
 
+  test('come le regole: un aggiornamento che cambia createdAt, addedBy o '
+      'tripId è respinto, il resto si può cambiare', () async {
+    final created = DateTime.utc(2027, 1, 1);
+    final original = {
+      'tripId': 't1',
+      'createdAt': created,
+      'addedBy': 'ua',
+      'name': 'Kyoto',
+    };
+    await store.write([row('a', data: original)]);
+
+    for (final change in <Map<String, Object?>>[
+      {'createdAt': DateTime.utc(2027, 1, 2)},
+      {'addedBy': 'ub'},
+      {'addedBy': null},
+      {'tripId': 't2'},
+    ]) {
+      await expectLater(
+        store.write([
+          row('a', data: {...original, ...change}),
+        ]),
+        throwsA(isA<RemoteRejected>()),
+        reason: '$change',
+      );
+    }
+    // Lo stesso istante anche in un altro fuso: non è un cambiamento.
+    await store.write([
+      row(
+        'a',
+        data: {...original, 'createdAt': created.toLocal(), 'name': 'Nara'},
+      ),
+    ]);
+    final stored = (await store.watchTrip('t1').first).single;
+    expect(stored.data['name'], 'Nara');
+    expect(stored.data['addedBy'], 'ua');
+  });
+
+  test('come le regole: il viaggio non cambia createdAt', () async {
+    final trip = {'createdAt': DateTime.utc(2027, 1, 1), 'title': 'Giappone'};
+    await store.write([
+      row('t1', collection: SyncCollection.trips, data: trip),
+    ]);
+    await expectLater(
+      store.write([
+        row(
+          't1',
+          collection: SyncCollection.trips,
+          data: {...trip, 'createdAt': DateTime.utc(2027, 2, 1)},
+        ),
+      ]),
+      throwsA(isA<RemoteRejected>()),
+    );
+    await store.write([
+      row(
+        't1',
+        collection: SyncCollection.trips,
+        data: {...trip, 'title': 'Corea'},
+      ),
+    ]);
+  });
+
   test('al massimo 500 righe per chiamata', () async {
     await store.write([for (var i = 0; i < 500; i++) row('$i')]);
     expect(await ids('t1'), hasLength(500));

@@ -5,7 +5,9 @@ import 'remote_store.dart';
 /// Cloud finto in memoria, per i test (come `FakeAuthService`, ma sta in
 /// `lib/` perché lo usano test di cartelle diverse).
 ///
-/// Non applica le regole di sicurezza: un rifiuto si simula con [rejectIds].
+/// Delle regole di sicurezza applica solo i campi che un aggiornamento non
+/// può cambiare (vedi [_checkUnchanged]); gli altri rifiuti si simulano con
+/// [rejectIds].
 class FakeRemoteStore implements RemoteStore {
   /// false simula la mancanza di rete: ogni operazione lancia
   /// [RemoteUnavailable]. Le `watch` continuano a dare quello che c'è.
@@ -48,6 +50,7 @@ class FakeRemoteStore implements RemoteStore {
     for (final row in rows) {
       _checkAllowed(row.id);
       if (rowsNeedTripBefore) _checkTripBefore(row);
+      _checkUnchanged(row);
     }
     for (final row in rows) {
       final key = (row.collection, row.tripId, row.id);
@@ -65,6 +68,29 @@ class FakeRemoteStore implements RemoteStore {
     }
     _changes.add(null);
   }
+
+  /// Come `unchanged` di `firestore.rules`: su una riga che c'è già, il
+  /// viaggio non cambia `createdAt`, le righe del viaggio non cambiano
+  /// `tripId`, `createdAt` e `addedBy` (né li aggiungono o li tolgono).
+  /// I membri hanno regole proprie e qui non si controllano.
+  void _checkUnchanged(RemoteRow row) {
+    if (row.collection == SyncCollection.members) return;
+    final before = _rows[(row.collection, row.tripId, row.id)]?.data;
+    if (before == null) return;
+    final keys = row.collection == SyncCollection.trips
+        ? const ['createdAt']
+        : const ['tripId', 'createdAt', 'addedBy'];
+    for (final key in keys) {
+      if (before.containsKey(key) != row.data.containsKey(key) ||
+          !_same(before[key], row.data[key])) {
+        throw RemoteRejected('$key non si cambia: ${row.id}');
+      }
+    }
+  }
+
+  /// Uguali come per Firestore: una data vale per l'istante, non per il fuso.
+  static bool _same(Object? x, Object? y) =>
+      x is DateTime && y is DateTime ? x.isAtSameMomentAs(y) : x == y;
 
   void _checkTripBefore(RemoteRow row) {
     if (row.collection == SyncCollection.trips ||

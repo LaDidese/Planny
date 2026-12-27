@@ -55,7 +55,7 @@ Specifica: `docs/superpowers/specs/2026-12-26-condivisione-design.md`.
   sul telefono.
 - I documenti **personali non lasciano mai il telefono**; i **file non si sincronizzano**: degli
   altri arriva la riga con "File sul telefono di <nome>". Mai nel cloud: `fx_rates`,
-  `app_settings`, `archivedAt` (archiviare è personale).
+  `app_settings`, `archivedAt` (archiviare è personale), `coverImage` (è il percorso di un file).
 - Uscendo dall'account i viaggi condivisi restano sul telefono, in pausa; con un altro account
   spariscono (l'app avvisa prima).
 - Cloud: `trips/{tripId}`, sotto `members/{uid}` e una raccolta per tabella

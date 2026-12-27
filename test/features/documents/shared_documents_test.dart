@@ -41,6 +41,50 @@ class _NoBrightness implements ScreenBrightnessController {
   Future<void> reset() async {}
 }
 
+/// Repository che, dopo ogni scrittura, fotografa il documento: ogni
+/// fotografia è uno stato che un `pushPending` arrivato in quel momento
+/// manderebbe al cloud.
+class _RecordingRepository extends DocumentRepository {
+  _RecordingRepository(this._db, DocumentFileStore files) : super(_db, files);
+
+  final AppDatabase _db;
+  final states = <Document>[];
+
+  Future<void> _record(String id) async => states.add(
+    await (_db.select(
+      _db.documents,
+    )..where((d) => d.id.equals(id))).getSingle(),
+  );
+
+  @override
+  Future<void> updateDocument(
+    String id, {
+    required String title,
+    required String? itemId,
+    bool? shared,
+  }) async {
+    await super.updateDocument(
+      id,
+      title: title,
+      itemId: itemId,
+      shared: shared,
+    );
+    await _record(id);
+  }
+
+  @override
+  Future<void> setShared(String id, bool shared) async {
+    await super.setShared(id, shared);
+    await _record(id);
+  }
+
+  @override
+  Future<void> linkToChecklistItem(String id, String? checklistItemId) async {
+    await super.linkToChecklistItem(id, checklistItemId);
+    await _record(id);
+  }
+}
+
 void main() {
   late AppDatabase db;
   late Directory tmp;
@@ -64,11 +108,14 @@ void main() {
     WidgetTester tester, {
     bool shared = true,
     DateTime? today,
+    bool recordWrites = false,
   }) async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     db = AppDatabase(NativeDatabase.memory());
     final store = DocumentFileStore(() async => Directory('${tmp.path}/app'));
-    docs = DocumentRepository(db, store);
+    docs = recordWrites
+        ? _RecordingRepository(db, store)
+        : DocumentRepository(db, store);
     tripId = await run(
       tester,
       () => TripRepository(db).createTrip(
@@ -90,6 +137,7 @@ void main() {
             () => today ?? DateTime(2027, 5, 10, 9),
           ),
           documentFileStoreProvider.overrideWithValue(store),
+          documentRepositoryProvider.overrideWithValue(docs),
           documentSourcePickerProvider.overrideWithValue(picker),
           screenBrightnessControllerProvider.overrideWithValue(_NoBrightness()),
           documentPdfViewProvider.overrideWithValue(
@@ -308,6 +356,28 @@ void main() {
       expect(doc.addedBy, isNull);
       await closeDatabase(tester, db.close);
     });
+  });
+
+  testWidgets('da comune a personale con un titolo nuovo: il titolo nuovo '
+      'non è mai in una riga comune', (tester) async {
+    await open(tester, recordWrites: true);
+    final id = await mine(tester, title: 'Biglietti', shared: true);
+    await go(tester, 'more/documents/$id/edit');
+    await tester.enterText(find.byType(TextFormField), 'Segreto');
+    await tester.tap(find.text(_switch));
+    await tester.pump();
+    await save(tester);
+
+    final states = (docs as _RecordingRepository).states;
+    expect(states, isNotEmpty);
+    expect(
+      states.where((d) => d.shared && d.title == 'Segreto'),
+      isEmpty,
+      reason: 'un invio in quel momento manderebbe il titolo come comune',
+    );
+    final doc = await saved(tester, 'Segreto');
+    expect(doc.shared, isFalse);
+    await closeDatabase(tester, db.close);
   });
 
   group('file sul telefono di un altro', () {

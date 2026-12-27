@@ -32,8 +32,16 @@ class ChecklistRepository {
   ///
   /// L'ID è quello di [fixedCategoryId]: se la riga c'è già ma cancellata,
   /// torna in vita (non se ne può creare un'altra con lo stesso ID).
+  ///
+  /// Anche `createdAt` è lo stesso su ogni telefono: quello del viaggio
+  /// (se il viaggio c'è). Così le categorie create da sole su due telefoni
+  /// sono la stessa riga anche per le regole del cloud, che non lasciano
+  /// cambiare `createdAt`.
   Future<void> ensureFixedCategories(String tripId) async {
     await _db.transaction(() async {
+      final trip = await (_db.select(
+        _db.trips,
+      )..where((t) => t.id.equals(tripId))).getSingleOrNull();
       final existing = await (_db.select(
         _db.checklistCategories,
       )..where((c) => c.tripId.equals(tripId) & c.deletedAt.isNull())).get();
@@ -45,6 +53,9 @@ class ChecklistRepository {
             .insert(
               ChecklistCategoriesCompanion.insert(
                 id: Value(fixedCategoryId(tripId, kind)),
+                createdAt: trip == null
+                    ? const Value.absent()
+                    : Value(trip.createdAt),
                 tripId: tripId,
                 name: kind.name,
                 kind: Value(kind),

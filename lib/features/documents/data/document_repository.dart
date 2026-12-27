@@ -101,15 +101,21 @@ class DocumentRepository {
   /// si tocca: si cambia solo con [linkToChecklistItem]. La scadenza
   /// (`expiresAt`) non si tocca: l'app non la usa più, ma il valore già
   /// salvato resta com'è.
+  ///
+  /// Con [shared] cambia anche comune/personale, nella stessa scrittura:
+  /// così un invio a metà non trova mai il titolo nuovo in un documento
+  /// ancora comune che sta per diventare personale.
   Future<void> updateDocument(
     String id, {
     required String title,
     required String? itemId,
+    bool? shared,
   }) async {
     await (_db.update(_db.documents)..where((d) => d.id.equals(id))).write(
       DocumentsCompanion(
         title: Value(title.trim()),
         itemId: Value(itemId),
+        shared: shared == null ? const Value.absent() : Value(shared),
         updatedAt: Value(nowUtc()),
       ),
     );

@@ -213,6 +213,13 @@ class SyncEngine {
           offline = true;
           break tripLoop;
         }
+        // Viaggio o proprio membro respinti: le altre righe lo sarebbero
+        // tutte (le regole vogliono il viaggio e il membro già nel cloud).
+        // Non partono e non si segnano respinte: si riprovano al prossimo
+        // giro, per esempio dopo una nuova condivisione.
+        if (outcome.sent < chunk.length && chunk.any(_isHead)) {
+          continue tripLoop;
+        }
       }
     }
 
@@ -278,15 +285,10 @@ class SyncEngine {
   /// gruppo con viaggio, membro e righe insieme sarebbe sempre respinto
   /// (vedi il test "prima condivisione" in test/firestore_rules).
   List<List<_Outgoing>> _chunks(List<_Outgoing> rows) {
-    bool isHead(_Outgoing row) =>
-        row.meta.pushedAt == null &&
-        (row.meta.collection == SyncCollection.trips ||
-            (row.meta.collection == SyncCollection.members &&
-                row.meta.id == accountUid));
-    final head = rows.where(isHead).toList();
+    final head = rows.where(_isHead).toList();
     final rest = head.isEmpty
         ? rows
-        : rows.where((row) => !isHead(row)).toList();
+        : rows.where((row) => !_isHead(row)).toList();
     return [
       if (head.isNotEmpty) head,
       for (var start = 0; start < rest.length; start += kMaxRowsPerWrite)
@@ -298,6 +300,13 @@ class SyncEngine {
         ),
     ];
   }
+
+  /// Il viaggio o il proprio membro mai partiti (vedi [_chunks]).
+  bool _isHead(_Outgoing row) =>
+      row.meta.pushedAt == null &&
+      (row.meta.collection == SyncCollection.trips ||
+          (row.meta.collection == SyncCollection.members &&
+              row.meta.id == accountUid));
 
   List<List<_Outgoing>> _units(List<_Outgoing> chunk) {
     bool isTrip(_Outgoing row) => row.meta.collection == SyncCollection.trips;
@@ -602,13 +611,19 @@ class SyncEngine {
 
     final meta = syncMeta(existing);
     if (incoming.updatedAt.isAfter(meta.updatedAt)) {
-      await _tables.update(
-        remote.collection,
-        remote.tripId,
-        remote.id,
-        incoming.row,
-      );
-      _markOwnMember(remote.collection, remote.tripId, remote.id);
+      // Come per l'inserimento: una riga che il database non accetta si
+      // salta, senza fermare le altre del viaggio.
+      try {
+        await _tables.update(
+          remote.collection,
+          remote.tripId,
+          remote.id,
+          incoming.row,
+        );
+        _markOwnMember(remote.collection, remote.tripId, remote.id);
+      } on InvalidDataException catch (error) {
+        _skip(error);
+      }
     } else if (incoming.updatedAt.isBefore(meta.updatedAt) &&
         !isPending(meta)) {
       await _tables.markPushed(meta, kResendPushedAt);
@@ -803,7 +818,12 @@ class SyncEngine {
     subscription = _remote
         .watchTrip(tripId)
         .listen(
-          (rows) => _quietly(applyRemote(rows)),
+          (rows) {
+            // Di nuovo leggibile (per esempio si è rientrati): un rifiuto
+            // di prima non conta più.
+            _deniedAt.remove(tripId);
+            _quietly(applyRemote(rows));
+          },
           onError: (Object error) {
             developer.log('Ascolto fallito: $error', name: 'SyncEngine');
             drop();
