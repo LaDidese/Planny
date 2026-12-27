@@ -1,0 +1,833 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:tplanner/core/database/app_database.dart';
+import 'package:tplanner/core/sync/fake_remote_store.dart';
+import 'package:tplanner/core/sync/remote_store.dart';
+import 'package:tplanner/core/sync/sync_engine.dart';
+import 'package:tplanner/core/utils/ids.dart';
+import 'package:tplanner/features/checklist/data/checklist_repository.dart';
+import 'package:tplanner/features/checklist/data/checklist_tables.dart';
+import 'package:tplanner/features/documents/data/document_file_store.dart';
+import 'package:tplanner/features/documents/data/documents_table.dart';
+import 'package:tplanner/features/expenses/data/receipt_files.dart';
+import 'package:tplanner/features/itinerary/data/itinerary_items_table.dart';
+import 'package:tplanner/features/members/data/members_table.dart';
+import 'package:tplanner/features/trips/data/trip_remover.dart';
+import 'package:tplanner/features/trips/data/trip_repository.dart';
+
+const ua = 'uid-anna';
+const ub = 'uid-bruno';
+
+/// Un cloud che scrive la chiamata numero [loseAt] (da 1) ma poi non
+/// risponde: come l'app chiusa dopo l'invio e prima della conferma.
+class _LosingConfirmation extends FakeRemoteStore {
+  _LosingConfirmation(this.loseAt);
+  final int loseAt;
+  int _calls = 0;
+
+  @override
+  Future<void> write(List<RemoteRow> rows) async {
+    _calls++;
+    await super.write(rows);
+    if (_calls == loseAt) throw const RemoteUnavailable('conferma persa');
+  }
+}
+
+/// Registra i viaggi tolti, poi li cancella come `TripRemover`.
+class _RecordingRemover extends TripRemover {
+  _RecordingRemover(AppDatabase db)
+    : _repo = TripRepository(db),
+      super(
+        TripRepository(db),
+        DocumentFileStore(() => throw UnimplementedError()),
+        ReceiptFiles(DocumentFileStore(() => throw UnimplementedError())),
+      );
+
+  final TripRepository _repo;
+  final removed = <String>[];
+
+  @override
+  Future<void> remove(String tripId) async {
+    removed.add(tripId);
+    await _repo.deleteTrip(tripId);
+  }
+}
+
+void main() {
+  late AppDatabase a;
+  late AppDatabase b;
+  late FakeRemoteStore cloud;
+  late SyncEngine ea;
+  late SyncEngine eb;
+  // Orari espliciti, dopo quelli di creazione delle righe.
+  final base = DateTime.now().toUtc().add(const Duration(hours: 1));
+  DateTime at(int minutes) => base.add(Duration(minutes: minutes));
+
+  setUp(() {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    a = AppDatabase(NativeDatabase.memory());
+    b = AppDatabase(NativeDatabase.memory());
+    cloud = FakeRemoteStore();
+    ea = SyncEngine(a, cloud, accountUid: ua);
+    eb = SyncEngine(b, cloud, accountUid: ub);
+  });
+
+  tearDown(() async {
+    await ea.stop();
+    await eb.stop();
+    await a.close();
+    await b.close();
+  });
+
+  // ---------------------------------------------------------------- aiuti
+
+  Future<void> addMember(
+    AppDatabase db,
+    String tripId,
+    String uid,
+    MemberRole role,
+  ) => db
+      .into(db.members)
+      .insert(
+        MembersCompanion.insert(
+          id: Value(uid),
+          tripId: tripId,
+          uid: uid,
+          displayName: uid,
+          role: role,
+        ),
+      );
+
+  /// Un viaggio sul telefono di Anna, condiviso con il suo account, con lei
+  /// come organizzatrice (come farà `SharingService.share`).
+  Future<String> sharedTripOnA() async {
+    final id = await TripRepository(a).createTrip(
+      title: 'Giappone',
+      destination: 'Tokyo',
+      startDate: DateTime(2027, 4, 1),
+      endDate: DateTime(2027, 4, 15),
+      timeZone: 'Asia/Tokyo',
+      baseCurrency: 'JPY',
+    );
+    await (a.update(a.trips)..where((t) => t.id.equals(id))).write(
+      TripsCompanion(
+        sharedAt: Value(DateTime.now().toUtc()),
+        accountUid: const Value(ua),
+      ),
+    );
+    await addMember(a, id, ua, MemberRole.organizer);
+    return id;
+  }
+
+  Future<void> pull(SyncEngine engine, String tripId) async =>
+      engine.applyRemote(await cloud.watchTrip(tripId).first);
+
+  /// Bruno entra (come farà `JoinService`): scrive il suo membro nel cloud
+  /// e scarica il viaggio.
+  Future<void> joinB(String tripId) async {
+    final now = DateTime.now().toUtc();
+    await cloud.write([
+      RemoteRow(
+        collection: SyncCollection.members,
+        tripId: tripId,
+        id: ub,
+        data: {
+          'id': ub,
+          'tripId': tripId,
+          'uid': ub,
+          'displayName': 'Bruno',
+          'role': 'participant',
+          'createdAt': now,
+          'updatedAt': now,
+          'deletedAt': null,
+        },
+      ),
+    ]);
+    await pull(eb, tripId);
+  }
+
+  /// Anna condivide, invia, Bruno entra: il punto di partenza dei test.
+  Future<String> sharedWithBoth() async {
+    final id = await sharedTripOnA();
+    await ea.pushPending();
+    await joinB(id);
+    await pull(ea, id);
+    cloud.writes.clear();
+    return id;
+  }
+
+  Future<String> addItem(AppDatabase db, String tripId, String title) => db
+      .into(db.itineraryItems)
+      .insertReturning(
+        ItineraryItemsCompanion.insert(
+          tripId: tripId,
+          date: DateTime.utc(2027, 4, 2),
+          kind: ItemKind.activity,
+          title: title,
+        ),
+      )
+      .then((row) => row.id);
+
+  Future<ItineraryItem?> item(AppDatabase db, String id) => (db.select(
+    db.itineraryItems,
+  )..where((i) => i.id.equals(id))).getSingleOrNull();
+
+  Future<void> setItem(
+    AppDatabase db,
+    String id, {
+    String? title,
+    DateTime? updatedAt,
+    DateTime? deletedAt,
+  }) => (db.update(db.itineraryItems)..where((i) => i.id.equals(id))).write(
+    ItineraryItemsCompanion(
+      title: title == null ? const Value.absent() : Value(title),
+      updatedAt: updatedAt == null ? const Value.absent() : Value(updatedAt),
+      deletedAt: deletedAt == null ? const Value.absent() : Value(deletedAt),
+    ),
+  );
+
+  Future<String> addDocument(
+    AppDatabase db,
+    String tripId, {
+    required bool shared,
+  }) => db
+      .into(db.documents)
+      .insertReturning(
+        DocumentsCompanion.insert(
+          tripId: tripId,
+          title: 'Passaporto',
+          kind: DocumentKind.pdf,
+          fileName: 'passaporto.pdf',
+          shared: Value(shared),
+          addedBy: const Value(ua),
+        ),
+      )
+      .then((row) => row.id);
+
+  Future<void> setShared(AppDatabase db, String id, bool shared) =>
+      (db.update(db.documents)..where((d) => d.id.equals(id))).write(
+        DocumentsCompanion(shared: Value(shared)),
+      );
+
+  Future<Document?> document(AppDatabase db, String id) => (db.select(
+    db.documents,
+  )..where((d) => d.id.equals(id))).getSingleOrNull();
+
+  Future<Trip?> trip(AppDatabase db, String id) =>
+      (db.select(db.trips)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  Iterable<RemoteRow> written() => cloud.writes.expand((w) => w);
+  Iterable<String> writtenIds() => written().map((r) => r.id);
+
+  // ---------------------------------------------------------------- invio e ricezione
+
+  test('una modifica sul telefono A arriva a B', () async {
+    final tripId = await sharedWithBoth();
+    final id = await addItem(a, tripId, 'Tempio');
+
+    final result = await ea.pushPending();
+    await pull(eb, tripId);
+
+    expect(result.sent, 1);
+    expect(result.offline, isFalse);
+    expect((await item(b, id))!.title, 'Tempio');
+  });
+
+  test('modifiche incrociate su righe diverse arrivano tutte', () async {
+    final tripId = await sharedWithBoth();
+    final fromA = await addItem(a, tripId, 'Da Anna');
+    final fromB = await addItem(b, tripId, 'Da Bruno');
+
+    await ea.pushPending();
+    await eb.pushPending();
+    await pull(ea, tripId);
+    await pull(eb, tripId);
+
+    for (final db in [a, b]) {
+      expect((await item(db, fromA))!.title, 'Da Anna');
+      expect((await item(db, fromB))!.title, 'Da Bruno');
+    }
+  });
+
+  test(
+    'stessa riga cambiata su A e B: vince la più recente su tutti e due',
+    () async {
+      final tripId = await sharedWithBoth();
+      final id = await addItem(a, tripId, 'Tempio');
+      await ea.pushPending();
+      await pull(eb, tripId);
+
+      await setItem(a, id, title: 'Di Anna', updatedAt: at(1));
+      await setItem(b, id, title: 'Di Bruno', updatedAt: at(2));
+      await ea.pushPending();
+      await eb.pushPending();
+      await pull(ea, tripId);
+      await pull(eb, tripId);
+
+      for (final db in [a, b]) {
+        final row = (await item(db, id))!;
+        expect(row.title, 'Di Bruno');
+        expect(row.updatedAt, at(2));
+      }
+    },
+  );
+
+  test(
+    'la più recente vince anche se la più vecchia arriva al cloud dopo',
+    () async {
+      final tripId = await sharedWithBoth();
+      final id = await addItem(a, tripId, 'Tempio');
+      await ea.pushPending();
+      await pull(eb, tripId);
+
+      await setItem(a, id, title: 'Di Anna', updatedAt: at(1));
+      await setItem(b, id, title: 'Di Bruno', updatedAt: at(2));
+      // Bruno (più recente) invia per primo, Anna lo sovrascrive nel cloud.
+      await eb.pushPending();
+      await ea.pushPending();
+      // Bruno vede nel cloud una versione più vecchia della sua: la rimanda.
+      await pull(eb, tripId);
+      await eb.pushPending();
+      await pull(ea, tripId);
+
+      expect(cloud.writes.last.single.data['title'], 'Di Bruno');
+      for (final db in [a, b]) {
+        expect((await item(db, id))!.title, 'Di Bruno');
+      }
+    },
+  );
+
+  test('a parità di updatedAt resta la riga del telefono', () async {
+    final tripId = await sharedWithBoth();
+    final id = await addItem(a, tripId, 'Tempio');
+    await setItem(a, id, title: 'Di Anna', updatedAt: at(1));
+    await ea.pushPending();
+    final pushed = cloud.writes.last.single;
+
+    // Arriva una riga con lo stesso updatedAt ma un altro titolo.
+    await ea.applyRemote([
+      RemoteRow(
+        collection: pushed.collection,
+        tripId: pushed.tripId,
+        id: pushed.id,
+        data: {...pushed.data, 'title': 'Di Bruno'},
+      ),
+    ]);
+
+    final row = (await item(a, id))!;
+    expect(row.title, 'Di Anna');
+    expect(row.updatedAt, at(1));
+    expect(row.pushedAt, at(1), reason: 'non va rimandata');
+  });
+
+  test('una cancellazione morbida arriva', () async {
+    final tripId = await sharedWithBoth();
+    final id = await addItem(a, tripId, 'Tempio');
+    await ea.pushPending();
+    await pull(eb, tripId);
+
+    await setItem(a, id, deletedAt: at(1), updatedAt: at(1));
+    await ea.pushPending();
+    await pull(eb, tripId);
+
+    expect((await item(b, id))!.deletedAt, at(1));
+  });
+
+  test('una riga arrivata non si rimanda indietro', () async {
+    final tripId = await sharedWithBoth();
+    final id = await addItem(a, tripId, 'Tempio');
+    await ea.pushPending();
+    await pull(eb, tripId);
+    cloud.writes.clear();
+
+    final row = (await item(b, id))!;
+    expect(row.pushedAt, row.updatedAt, reason: 'scritta con pushedAt');
+    final result = await eb.pushPending();
+
+    expect(result.sent, 0);
+    expect(cloud.writes, isEmpty);
+    // Nemmeno il viaggio e i membri arrivati con l'ingresso.
+    expect((await trip(b, tripId))!.pushedAt, isNotNull);
+  });
+
+  // ---------------------------------------------------------------- gruppi
+
+  test('1200 righe: 3 scritture, tutte arrivate, viaggio e organizzatore '
+      'nella prima', () async {
+    final tripId = await sharedTripOnA(); // viaggio, 2 categorie, membro
+    await a.batch((batch) {
+      batch.insertAll(a.itineraryItems, [
+        for (var i = 0; i < 1196; i++)
+          ItineraryItemsCompanion.insert(
+            tripId: tripId,
+            date: DateTime.utc(2027, 4, 2),
+            kind: ItemKind.activity,
+            title: 'Voce $i',
+          ),
+      ]);
+    });
+
+    final result = await ea.pushPending();
+
+    expect(result.sent, 1200);
+    expect(cloud.writes.map((w) => w.length), [500, 500, 200]);
+    expect(await cloud.watchTrip(tripId).first, hasLength(1200));
+    final first = cloud.writes.first;
+    expect(
+      first.any((r) => r.collection == SyncCollection.trips && r.id == tripId),
+      isTrue,
+    );
+    expect(
+      first.any((r) => r.collection == SyncCollection.members && r.id == ua),
+      isTrue,
+    );
+  });
+
+  test('app chiusa a metà invio: tutto arriva, nessuna riga due volte con '
+      'dati diversi, pushedAt solo dopo la conferma', () async {
+    final losing = _LosingConfirmation(2);
+    final engine = SyncEngine(a, losing, accountUid: ua);
+    final tripId = await sharedTripOnA();
+    await a.batch((batch) {
+      batch.insertAll(a.itineraryItems, [
+        for (var i = 0; i < 1196; i++)
+          ItineraryItemsCompanion.insert(
+            tripId: tripId,
+            date: DateTime.utc(2027, 4, 2),
+            kind: ItemKind.activity,
+            title: 'Voce $i',
+          ),
+      ]);
+    });
+
+    final first = await engine.pushPending();
+    expect(first.offline, isTrue);
+    expect(first.sent, 500);
+    // La seconda scrittura è nel cloud ma senza conferma: pushedAt resta.
+    final lost = losing.writes[1];
+    for (final row in lost.where(
+      (r) => r.collection == SyncCollection.itineraryItems,
+    )) {
+      expect((await item(a, row.id))!.pushedAt, isNull);
+    }
+    await engine.stop();
+
+    // L'app riparte.
+    final again = SyncEngine(a, losing, accountUid: ua);
+    final second = await again.pushPending();
+    await again.stop();
+
+    expect(second.offline, isFalse);
+    expect(second.sent, 700);
+    expect(await losing.watchTrip(tripId).first, hasLength(1200));
+    final versions = <String, Map<String, Object?>>{};
+    for (final row in losing.writes.expand((w) => w)) {
+      final key = '${row.collection.name}/${row.id}';
+      final before = versions[key];
+      if (before != null) expect(row.data, before, reason: key);
+      versions[key] = row.data;
+    }
+    expect(await engine.pendingRows(), 0);
+  });
+
+  // ---------------------------------------------------------------- rete e rifiuti
+
+  test(
+    'senza rete: offline, pushedAt invariato; poi con la rete si invia',
+    () async {
+      final tripId = await sharedWithBoth();
+      final id = await addItem(a, tripId, 'Tempio');
+      cloud.online = false;
+
+      final offline = await ea.pushPending();
+      expect(offline.offline, isTrue);
+      expect(offline.sent, 0);
+      expect((await item(a, id))!.pushedAt, isNull);
+      expect((await ea.status.first).state, SyncState.offline);
+      expect((await ea.status.first).pendingRows, 1);
+
+      cloud.online = true;
+      final online = await ea.pushPending();
+      expect(online.offline, isFalse);
+      expect(online.sent, 1);
+      expect((await item(a, id))!.pushedAt, (await item(a, id))!.updatedAt);
+      expect((await ea.status.first).state, SyncState.idle);
+    },
+  );
+
+  test('riga respinta: le altre arrivano, quella no, nessun riprovo finché '
+      'non cambia, stato in errore', () async {
+    final tripId = await sharedWithBoth();
+    final bad = await addItem(a, tripId, 'Respinta');
+    final good1 = await addItem(a, tripId, 'Buona 1');
+    final good2 = await addItem(a, tripId, 'Buona 2');
+    cloud.rejectIds = {bad};
+
+    final result = await ea.pushPending();
+    expect(result.sent, 2);
+    expect(result.rejected, 1);
+    final remoteIds = (await cloud.watchTrip(tripId).first).map((r) => r.id);
+    expect(remoteIds, containsAll([good1, good2]));
+    expect(remoteIds, isNot(contains(bad)));
+    final status = await ea.status.first;
+    expect(status.state, SyncState.error);
+    expect(status.errorMessage, isNotNull);
+    expect(status.pendingRows, 1);
+
+    // Al giro dopo non si riprova.
+    cloud.writes.clear();
+    final again = await ea.pushPending();
+    expect(again.rejected, 0);
+    expect(cloud.writes, isEmpty);
+    expect((await ea.status.first).state, SyncState.error);
+
+    // Cambiata di nuovo (es. orologio sistemato): riparte.
+    cloud.rejectIds = {};
+    await setItem(a, bad, title: 'Corretta', updatedAt: at(1));
+    final fixed = await ea.pushPending();
+    expect(fixed.sent, 1);
+    expect((await ea.status.first).state, SyncState.idle);
+  });
+
+  // ---------------------------------------------------------------- documenti
+
+  test(
+    'un documento personale non arriva mai, nemmeno se esisteva prima '
+    'della condivisione o passa a comune e torna personale offline',
+    () async {
+      final tripId = await TripRepository(a).createTrip(
+        title: 'Giappone',
+        destination: 'Tokyo',
+        startDate: DateTime(2027, 4, 1),
+        endDate: DateTime(2027, 4, 15),
+        timeZone: 'Asia/Tokyo',
+        baseCurrency: 'JPY',
+      );
+      final before = await addDocument(a, tripId, shared: false);
+      await (a.update(a.trips)..where((t) => t.id.equals(tripId))).write(
+        TripsCompanion(
+          sharedAt: Value(DateTime.now().toUtc()),
+          accountUid: const Value(ua),
+        ),
+      );
+      await addMember(a, tripId, ua, MemberRole.organizer);
+      await ea.pushPending();
+
+      cloud.online = false;
+      final flipped = await addDocument(a, tripId, shared: false);
+      await setShared(a, flipped, true);
+      await setShared(a, flipped, false);
+      cloud.online = true;
+      await ea.pushPending();
+
+      expect(writtenIds(), isNot(contains(before)));
+      expect(
+        written().where((r) => r.id == flipped && r.data['shared'] != false),
+        isEmpty,
+        reason: 'mai partito come comune',
+      );
+      expect(
+        (await cloud.watchTrip(tripId).first).map((r) => r.id),
+        isNot(anyOf(contains(before), contains(flipped))),
+      );
+      expect(await ea.pendingRows(), 0);
+    },
+  );
+
+  test('documento comune che torna personale: lapide con le sole chiavi '
+      'ammesse, gli altri lo tolgono', () async {
+    final tripId = await sharedWithBoth();
+    final id = await addDocument(a, tripId, shared: true);
+    await ea.pushPending();
+    await pull(eb, tripId);
+    expect((await document(b, id))!.deletedAt, isNull);
+    cloud.writes.clear();
+
+    await setShared(a, id, false);
+    await ea.pushPending();
+
+    final local = (await document(a, id))!;
+    final tombstone = cloud.writes.single.single;
+    expect(tombstone.data.keys.toSet(), {
+      'id',
+      'tripId',
+      'shared',
+      'deletedAt',
+      'updatedAt',
+      'createdAt',
+      'addedBy',
+    });
+    expect(tombstone.data['shared'], isFalse);
+    expect(tombstone.data['deletedAt'], local.updatedAt);
+    expect(tombstone.data['updatedAt'], local.updatedAt);
+    expect(tombstone.data['createdAt'], local.createdAt);
+    expect(tombstone.data['addedBy'], ua);
+    // Sul telefono di Anna resta.
+    expect(local.deletedAt, isNull);
+    expect(local.title, 'Passaporto');
+
+    await pull(eb, tripId);
+    final other = (await document(b, id))!;
+    expect(other.deletedAt, local.updatedAt);
+    expect(other.shared, isFalse);
+    expect(other.title, 'Passaporto', reason: 'la lapide non svuota i campi');
+  });
+
+  test('la lapide di un documento che il telefono non ha si ignora', () async {
+    final tripId = await sharedWithBoth();
+    final id = newId();
+    final now = at(1);
+    await eb.applyRemote([
+      RemoteRow(
+        collection: SyncCollection.documents,
+        tripId: tripId,
+        id: id,
+        data: {
+          'id': id,
+          'tripId': tripId,
+          'shared': false,
+          'deletedAt': now,
+          'updatedAt': now,
+          'createdAt': now,
+          'addedBy': ua,
+        },
+      ),
+    ]);
+
+    expect(await document(b, id), isNull);
+  });
+
+  test('una riga non leggibile si salta, le altre si scrivono', () async {
+    final tripId = await sharedWithBoth();
+    final id = await addItem(a, tripId, 'Tempio');
+    await ea.pushPending();
+    final rows = await cloud.watchTrip(tripId).first;
+    final good = rows.firstWhere((r) => r.id == id);
+    final bad = RemoteRow(
+      collection: SyncCollection.itineraryItems,
+      tripId: tripId,
+      id: newId(),
+      data: {...good.data, 'kind': 'teletrasporto'},
+    );
+
+    await eb.applyRemote([bad, ...rows]);
+
+    expect((await item(b, id))!.title, 'Tempio');
+    expect(await item(b, bad.id), isNull);
+    expect(eb.unreadableRows, 1);
+  });
+
+  // ---------------------------------------------------------------- viaggi tolti
+
+  test('viaggio con remoteRemovedAt: nessuna riga inviata', () async {
+    final tripId = await sharedWithBoth();
+    await addItem(a, tripId, 'Tempio');
+    await (a.update(a.trips)..where((t) => t.id.equals(tripId))).write(
+      TripsCompanion(remoteRemovedAt: Value(DateTime.now().toUtc())),
+    );
+
+    final result = await ea.pushPending();
+
+    expect(result.sent, 0);
+    expect(cloud.writes, isEmpty);
+    expect(await ea.pendingRows(), 0);
+  });
+
+  test(
+    'viaggio di un altro account o non condiviso: nessuna riga inviata',
+    () async {
+      final tripId = await sharedTripOnA();
+      final other = SyncEngine(a, cloud, accountUid: 'uid-altro');
+      final result = await other.pushPending();
+      await other.stop();
+
+      expect(result.sent, 0);
+      expect(cloud.writes, isEmpty);
+
+      await TripRepository(a).createTrip(
+        title: 'Solo mio',
+        destination: 'Roma',
+        startDate: DateTime(2027, 5, 1),
+        endDate: DateTime(2027, 5, 2),
+        timeZone: 'Europe/Rome',
+        baseCurrency: 'EUR',
+      );
+      await ea.pushPending();
+      expect(written().map((r) => r.tripId).toSet(), {tripId});
+    },
+  );
+
+  test("l'organizzatore elimina: parte solo la riga del viaggio e gli altri "
+      'lo tolgono', () async {
+    final tripId = await sharedWithBoth();
+    await addItem(a, tripId, 'Tempio');
+    final remover = _RecordingRemover(b);
+    final engineB = SyncEngine(b, cloud, accountUid: ub, remover: remover);
+    await addItem(b, tripId, 'Non inviata di Bruno');
+
+    await TripRepository(a).deleteTrip(tripId);
+    final result = await ea.pushPending();
+
+    expect(result.sent, 1);
+    final row = cloud.writes.single.single;
+    expect(row.collection, SyncCollection.trips);
+    expect(row.data['deletedAt'], isNotNull);
+    cloud.writes.clear();
+    expect(await ea.pushPending(), isA<PushResult>());
+    expect(cloud.writes, isEmpty, reason: 'eliminato: non riparte');
+    // L'eco del viaggio eliminato non tocca il telefono di Anna.
+    await pull(ea, tripId);
+    expect((await trip(a, tripId))!.remoteRemovedAt, isNull);
+
+    await pull(engineB, tripId);
+    expect(remover.removed, [tripId]);
+    final onB = (await trip(b, tripId))!;
+    expect(onB.remoteRemovedAt, isNotNull);
+    expect(onB.deletedAt, isNotNull);
+    expect(await engineB.pushPending(), isA<PushResult>());
+    expect(cloud.writes, isEmpty, reason: 'nessuna riga rimandata');
+    await engineB.stop();
+  });
+
+  test('tolto dal viaggio con modifiche non inviate: niente torna al cloud, '
+      'il viaggio sparisce', () async {
+    final tripId = await sharedWithBoth();
+    cloud.online = false;
+    final pending = await addItem(b, tripId, 'Non inviata');
+    await eb.pushPending();
+    cloud.online = true;
+
+    await cloud.deleteMember(tripId, ub); // l'organizzatore toglie Bruno
+    cloud.writes.clear();
+    await pull(eb, tripId);
+    final result = await eb.pushPending();
+
+    expect(result.sent, 0);
+    expect(cloud.writes, isEmpty);
+    expect(writtenIds(), isNot(contains(pending)));
+    final onB = (await trip(b, tripId))!;
+    expect(onB.remoteRemovedAt, isNotNull);
+    expect(onB.deletedAt, isNotNull);
+    expect(await TripRepository(b).watchTrip(tripId).first, isNull);
+  });
+
+  // ---------------------------------------------------------------- categorie fisse
+
+  test('categorie fisse create da sole su A e B: una sola coppia', () async {
+    final tripId = await sharedTripOnA(); // con le categorie di Anna
+    await ea.pushPending();
+    // Bruno ha ricevuto solo viaggio e membri, poi crea le categorie offline.
+    await cloud.write([
+      RemoteRow(
+        collection: SyncCollection.members,
+        tripId: tripId,
+        id: ub,
+        data: {
+          'id': ub,
+          'tripId': tripId,
+          'uid': ub,
+          'displayName': 'Bruno',
+          'role': 'participant',
+          'createdAt': at(0),
+          'updatedAt': at(0),
+          'deletedAt': null,
+        },
+      ),
+    ]);
+    final rows = await cloud.watchTrip(tripId).first;
+    await eb.applyRemote([
+      for (final r in rows)
+        if (r.collection != SyncCollection.checklistCategories) r,
+    ]);
+    await ChecklistRepository(b).ensureFixedCategories(tripId);
+
+    await eb.pushPending();
+    await pull(ea, tripId);
+    await pull(eb, tripId);
+
+    final remote = (await cloud.watchTrip(tripId).first).where(
+      (r) => r.collection == SyncCollection.checklistCategories,
+    );
+    expect(remote, hasLength(2));
+    for (final db in [a, b]) {
+      final categories = await (db.select(
+        db.checklistCategories,
+      )..where((c) => c.tripId.equals(tripId))).get();
+      expect(categories, hasLength(2));
+      expect(categories.map((c) => c.id).toSet(), {
+        fixedCategoryId(tripId, ChecklistCategoryKind.preparation),
+        fixedCategoryId(tripId, ChecklistCategoryKind.during),
+      });
+    }
+    final onA = await a.select(a.checklistCategories).get();
+    final onB = await b.select(b.checklistCategories).get();
+    expect(
+      {for (final c in onA) c.id: c.updatedAt},
+      {for (final c in onB) c.id: c.updatedAt},
+    );
+  });
+
+  // ---------------------------------------------------------------- orari
+
+  test('pending con i microsecondi: inviata una volta, di nuovo se cambia '
+      'nello stesso millisecondo', () async {
+    final tripId = await sharedWithBoth();
+    final id = await addItem(a, tripId, 'Tempio');
+    final micro = DateTime.utc(2027, 1, 1, 10, 0, 0, 123, 456);
+    await setItem(a, id, title: 'Con µs', updatedAt: micro);
+
+    expect((await ea.pushPending()).sent, 1);
+    expect((await item(a, id))!.pushedAt, micro);
+    expect((await ea.pushPending()).sent, 0, reason: 'già inviata');
+
+    // Il trigger scrive i millisecondi: stessa ms, ma valore "minore".
+    await a.customStatement(
+      "UPDATE itinerary_items SET title = 'Dopo', "
+      "updated_at = '2027-01-01T10:00:00.123Z' WHERE id = ?",
+      [id],
+    );
+    expect((await item(a, id))!.updatedAt.isBefore(micro), isTrue);
+    expect(await ea.pendingRows(), 1);
+    expect((await ea.pushPending()).sent, 1);
+    expect(cloud.writes.last.single.data['title'], 'Dopo');
+  });
+
+  // ---------------------------------------------------------------- start e stop
+
+  test('start invia le modifiche locali e scrive quelle del cloud; stop '
+      'ferma tutto', () async {
+    final tripId = await sharedWithBoth();
+    final engineA = SyncEngine(
+      a,
+      cloud,
+      accountUid: ua,
+      debounce: Duration.zero,
+    );
+    final engineB = SyncEngine(
+      b,
+      cloud,
+      accountUid: ub,
+      debounce: Duration.zero,
+    );
+    engineA.start();
+    engineB.start();
+
+    final id = await addItem(a, tripId, 'Automatica');
+    await cloud
+        .watchTrip(tripId)
+        .firstWhere((rows) => rows.any((r) => r.id == id));
+    await b
+        .select(b.itineraryItems)
+        .watch()
+        .firstWhere((rows) => rows.any((r) => r.id == id));
+
+    await engineA.stop();
+    await engineB.stop();
+    cloud.writes.clear();
+    await addItem(a, tripId, 'Dopo lo stop');
+    await pumpEventQueue(times: 200);
+    expect(cloud.writes, isEmpty);
+  });
+}

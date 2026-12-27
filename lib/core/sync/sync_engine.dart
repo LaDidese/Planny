@@ -1,0 +1,571 @@
+import 'dart:async';
+import 'dart:developer' as developer;
+
+import 'package:drift/drift.dart';
+
+import '../../features/trips/data/trip_remover.dart';
+import '../../features/trips/data/trip_repository.dart';
+import '../database/app_database.dart';
+import '../utils/dates.dart';
+import 'remote_store.dart';
+import 'row_codec.dart';
+import 'sync_tables.dart';
+
+/// Come sta andando la sincronizzazione.
+enum SyncState {
+  /// Tutto inviato.
+  idle,
+
+  /// Ci sono righe da inviare (o l'invio è in corso).
+  pending,
+
+  /// L'ultimo invio non ha trovato la rete.
+  offline,
+
+  /// Senza account: le modifiche aspettano (lo decide chi crea il
+  /// sincronizzatore, non lui).
+  paused,
+
+  /// Il cloud ha respinto alcune righe: restano ferme finché non cambiano.
+  error,
+}
+
+class SyncStatus {
+  const SyncStatus({
+    required this.state,
+    this.pendingRows = 0,
+    this.errorMessage,
+  });
+
+  final SyncState state;
+
+  /// Righe ancora da inviare, comprese quelle respinte.
+  final int pendingRows;
+  final String? errorMessage;
+
+  @override
+  String toString() => 'SyncStatus($state, $pendingRows, $errorMessage)';
+}
+
+/// Esito di [SyncEngine.pushPending].
+class PushResult {
+  const PushResult({this.sent = 0, this.rejected = 0, this.offline = false});
+
+  /// Righe scritte nel cloud e confermate.
+  final int sent;
+
+  /// Righe respinte dal cloud in questo giro.
+  final int rejected;
+
+  /// Il giro si è fermato per mancanza di rete.
+  final bool offline;
+
+  @override
+  String toString() =>
+      'PushResult(sent: $sent, rejected: $rejected, '
+      'offline: $offline)';
+}
+
+/// Una riga da inviare: le sue colonne di sincronizzazione e la versione
+/// per il cloud.
+class _Outgoing {
+  _Outgoing(this.meta, this.row);
+
+  final SyncMeta meta;
+  final RemoteRow row;
+
+  /// Chiave del rifiuto: la stessa riga con lo stesso `updatedAt`.
+  String get rejectKey =>
+      '${meta.collection.name}/${meta.tripId}/${meta.id}'
+      '@${meta.updatedAt.microsecondsSinceEpoch}';
+}
+
+/// Una riga arrivata dal cloud, già decodificata.
+class _Incoming {
+  _Incoming(this.remote, this.row);
+
+  final RemoteRow remote;
+  final Insertable<DataClass> row;
+
+  DateTime get updatedAt => (remote.data['updatedAt']! as DateTime).toUtc();
+}
+
+/// Il sincronizzatore: manda al cloud le righe cambiate dei viaggi
+/// condivisi e scrive in Drift quelle arrivate. Vince la riga con
+/// `updatedAt` più recente; a parità resta quella del telefono.
+///
+/// Lavora solo sui viaggi "attivi": condivisi (`sharedAt`), con
+/// `accountUid` uguale all'account e non tolti (`remoteRemovedAt`).
+///
+/// Le operazioni sul database passano una alla volta da una coda (come una
+/// sezione critica in C): invio e ricezione non si intrecciano.
+class SyncEngine {
+  SyncEngine(
+    this._db,
+    this._remote, {
+    required this.accountUid,
+    this._remover,
+    this.debounce = const Duration(seconds: 2),
+    this._clock = nowUtc,
+  }) : _tables = SyncTables(_db);
+
+  final AppDatabase _db;
+  final RemoteStore _remote;
+  final String accountUid;
+
+  /// Ritardo con cui [start] raggruppa le modifiche locali prima di inviare.
+  final Duration debounce;
+
+  /// Toglie un viaggio dal telefono con i suoi file. Senza, si cancella solo
+  /// nel database (`TripRepository.deleteTrip`).
+  final TripRemover? _remover;
+  final DateTime Function() _clock;
+  final SyncTables _tables;
+
+  /// Righe respinte, che non si riprovano finché non cambiano. Solo in
+  /// memoria: dopo un riavvio dell'app si riprovano una volta.
+  final _rejected = <String>{};
+  String? _lastRejection;
+
+  /// Righe del cloud non leggibili e saltate (vedi [applyRemote]).
+  int get unreadableRows => _unreadable;
+  int _unreadable = 0;
+
+  Future<void> _queue = Future.value();
+  SyncStatus _status = const SyncStatus(state: SyncState.idle);
+  final _statusController = StreamController<SyncStatus>.broadcast();
+
+  bool _started = false;
+  Timer? _timer;
+  final _subscriptions = <StreamSubscription<Object?>>[];
+  final _tripSubscriptions = <String, StreamSubscription<List<RemoteRow>>>{};
+
+  /// Lo stato attuale, poi ogni cambiamento.
+  Stream<SyncStatus> get status => Stream.multi((controller) {
+    controller.add(_status);
+    final subscription = _statusController.stream.listen(controller.add);
+    controller.onCancel = subscription.cancel;
+  });
+
+  // ------------------------------------------------------------------ invio
+
+  /// Invia le righe da inviare dei viaggi attivi, a gruppi di
+  /// [kMaxRowsPerWrite]; `pushedAt` si scrive solo dopo la conferma.
+  ///
+  /// Un gruppo respinto si riprova riga per riga; le righe respinte si
+  /// segnano e non ripartono finché non cambiano. Senza rete si ferma e
+  /// restituisce `offline`.
+  Future<PushResult> pushPending() => _serial(() async {
+    final trips = await _pendingByTrip();
+    final waiting = trips.expand((rows) => rows).length;
+    if (waiting > 0) {
+      _emit(SyncStatus(state: SyncState.pending, pendingRows: waiting));
+    }
+
+    var sent = 0;
+    var rejected = 0;
+    var offline = false;
+    tripLoop:
+    for (final rows in trips) {
+      final toSend = [
+        for (final row in rows)
+          if (!_rejected.contains(row.rejectKey)) row,
+      ];
+      for (var start = 0; start < toSend.length; start += kMaxRowsPerWrite) {
+        final end = start + kMaxRowsPerWrite;
+        final chunk = toSend.sublist(
+          start,
+          end > toSend.length ? toSend.length : end,
+        );
+        final outcome = await _send(chunk);
+        sent += outcome.sent;
+        rejected += outcome.rejected;
+        if (outcome.offline) {
+          offline = true;
+          break tripLoop;
+        }
+      }
+    }
+
+    await _updateStatus(offline: offline);
+    return PushResult(sent: sent, rejected: rejected, offline: offline);
+  });
+
+  /// Quante righe aspettano di partire (comprese le respinte).
+  Future<int> pendingRows() async =>
+      (await _pendingByTrip()).expand((rows) => rows).length;
+
+  /// Scrive [chunk]; se il cloud lo respinge riprova a pezzi più piccoli.
+  Future<PushResult> _send(List<_Outgoing> chunk) async {
+    try {
+      await _remote.write([for (final row in chunk) row.row]);
+      await _markPushed(chunk);
+      return PushResult(sent: chunk.length);
+    } on RemoteUnavailable {
+      return const PushResult(offline: true);
+    } on RemoteRejected catch (error) {
+      _lastRejection = error.message;
+      if (chunk.length == 1) {
+        _rejected.add(chunk.single.rejectKey);
+        return const PushResult(rejected: 1);
+      }
+    }
+    // Riga per riga; il viaggio e il proprio membro restano insieme, perché
+    // le regole vogliono l'organizzatore nella stessa scrittura del viaggio.
+    var sent = 0;
+    var rejected = 0;
+    for (final unit in _units(chunk)) {
+      try {
+        await _remote.write([for (final row in unit) row.row]);
+        await _markPushed(unit);
+        sent += unit.length;
+      } on RemoteUnavailable {
+        return PushResult(sent: sent, rejected: rejected, offline: true);
+      } on RemoteRejected catch (error) {
+        _lastRejection = error.message;
+        _rejected.addAll(unit.map((row) => row.rejectKey));
+        rejected += unit.length;
+      }
+    }
+    return PushResult(sent: sent, rejected: rejected);
+  }
+
+  List<List<_Outgoing>> _units(List<_Outgoing> chunk) {
+    bool isTrip(_Outgoing row) => row.meta.collection == SyncCollection.trips;
+    bool isOwnMember(_Outgoing row) =>
+        row.meta.collection == SyncCollection.members &&
+        row.meta.id == accountUid;
+    final tripRow = chunk.where(isTrip).firstOrNull;
+    final ownMember = chunk.where(isOwnMember).firstOrNull;
+    final together = tripRow != null && ownMember != null;
+    return [
+      if (together) [tripRow, ownMember],
+      for (final row in chunk)
+        if (!together || (row != tripRow && row != ownMember)) [row],
+    ];
+  }
+
+  Future<void> _markPushed(List<_Outgoing> rows) => _db.transaction(() async {
+    for (final row in rows) {
+      await _tables.markPushed(row.meta, row.meta.updatedAt);
+    }
+  });
+
+  /// Le righe da inviare, un elenco per viaggio, nell'ordine d'invio:
+  /// viaggio, proprio membro, altri membri, poi il resto.
+  Future<List<List<_Outgoing>>> _pendingByTrip() async {
+    final result = <List<_Outgoing>>[];
+    for (final trip in await _activeTrips().get()) {
+      final rows = <_Outgoing>[];
+      if (trip.deletedAt != null) {
+        // Eliminato dall'organizzatore: parte solo la riga del viaggio.
+        final out = _outgoing(trip);
+        if (out != null) rows.add(out);
+      } else {
+        for (final collection in SyncTables.order) {
+          final found = <_Outgoing>[
+            for (final row in await _tables.rowsOf(collection, trip.id))
+              ?_outgoing(row),
+          ];
+          if (collection == SyncCollection.members) {
+            found.sort(
+              (x, y) =>
+                  (x.meta.id == accountUid ? 0 : 1) -
+                  (y.meta.id == accountUid ? 0 : 1),
+            );
+          }
+          rows.addAll(found);
+        }
+      }
+      if (rows.isNotEmpty) result.add(rows);
+    }
+    return result;
+  }
+
+  /// La versione per il cloud di [row], o null se non va inviata.
+  _Outgoing? _outgoing(DataClass row) {
+    final meta = syncMeta(row);
+    if (!isPending(meta)) return null;
+    if (row is Document && !row.shared) {
+      // Personale: non parte mai, a meno che fosse comune (già inviato):
+      // allora parte la sua "lapide", senza titolo né file.
+      if (row.pushedAt == null) return null;
+      return _Outgoing(
+        meta,
+        RemoteRow(
+          collection: SyncCollection.documents,
+          tripId: row.tripId,
+          id: row.id,
+          data: {
+            'id': row.id,
+            'tripId': row.tripId,
+            'shared': false,
+            'deletedAt': row.updatedAt.toUtc(),
+            'updatedAt': row.updatedAt.toUtc(),
+            'createdAt': row.createdAt.toUtc(),
+            'addedBy': row.addedBy,
+          },
+        ),
+      );
+    }
+    return _Outgoing(meta, RowCodec.toRemote(row));
+  }
+
+  SimpleSelectStatement<$TripsTable, Trip> _activeTrips() =>
+      _db.select(_db.trips)..where(
+        (t) =>
+            t.sharedAt.isNotNull() &
+            t.accountUid.equals(accountUid) &
+            t.remoteRemovedAt.isNull(),
+      );
+
+  Future<void> _updateStatus({required bool offline}) async {
+    final remaining = [for (final rows in await _pendingByTrip()) ...rows];
+    final keys = {for (final row in remaining) row.rejectKey};
+    // Le righe cambiate o inviate escono dall'elenco dei rifiuti.
+    _rejected.retainAll(keys);
+    if (_rejected.isNotEmpty) {
+      _emit(
+        SyncStatus(
+          state: SyncState.error,
+          pendingRows: remaining.length,
+          errorMessage:
+              '${_rejected.length} modifiche respinte dal cloud'
+              '${_lastRejection == null ? '' : ': $_lastRejection'}',
+        ),
+      );
+    } else if (offline) {
+      _emit(
+        SyncStatus(state: SyncState.offline, pendingRows: remaining.length),
+      );
+    } else {
+      _emit(
+        SyncStatus(
+          state: remaining.isEmpty ? SyncState.idle : SyncState.pending,
+          pendingRows: remaining.length,
+        ),
+      );
+    }
+  }
+
+  // ------------------------------------------------------------- ricezione
+
+  /// Scrive in Drift le righe arrivate dal cloud.
+  ///
+  /// - Una riga si scrive se manca o se il suo `updatedAt` è più recente
+  ///   di quello locale, sempre con `pushedAt = updatedAt` (non si rimanda).
+  ///   A parità resta quella locale.
+  /// - Se il cloud ha una versione più vecchia di una riga già inviata, la
+  ///   riga si rimanda: un altro telefono l'ha sovrascritta con dati vecchi.
+  /// - La lapide di un documento che il telefono non ha si ignora.
+  /// - Una riga non leggibile si salta (conta in [unreadableRows]).
+  /// - Quando [rows] contiene la riga di un viaggio, vale come l'elenco
+  ///   completo del viaggio (come `RemoteStore.watchTrip`): se il viaggio è
+  ///   eliminato o se manca il proprio membro, il viaggio si segna tolto
+  ///   (`remoteRemovedAt`) e si toglie dal telefono.
+  /// - Righe di viaggi tolti, eliminati qui o di un altro account si
+  ///   ignorano.
+  Future<void> applyRemote(List<RemoteRow> rows) => _serial(() async {
+    final byTrip = <String, List<_Incoming>>{};
+    for (final remote in rows) {
+      try {
+        final row = RowCodec.fromRemote(remote);
+        (byTrip[remote.tripId] ??= []).add(_Incoming(remote, row));
+      } on FormatException catch (error) {
+        _skip(error);
+      }
+    }
+    for (final MapEntry(key: tripId, value: incoming) in byTrip.entries) {
+      incoming.sort(
+        (x, y) =>
+            SyncTables.order.indexOf(x.remote.collection) -
+            SyncTables.order.indexOf(y.remote.collection),
+      );
+      await _applyTrip(tripId, incoming);
+    }
+  });
+
+  Future<void> _applyTrip(String tripId, List<_Incoming> incoming) async {
+    final local = await (_db.select(
+      _db.trips,
+    )..where((t) => t.id.equals(tripId))).getSingleOrNull();
+    if (local != null &&
+        (local.accountUid != accountUid ||
+            local.remoteRemovedAt != null ||
+            local.deletedAt != null)) {
+      return;
+    }
+
+    final tripRow = incoming
+        .where((i) => i.remote.collection == SyncCollection.trips)
+        .firstOrNull;
+    if (tripRow != null) {
+      final deleted = tripRow.remote.data['deletedAt'] != null;
+      final member = incoming.any(
+        (i) =>
+            i.remote.collection == SyncCollection.members &&
+            i.remote.id == accountUid &&
+            i.remote.data['deletedAt'] == null,
+      );
+      if (deleted || !member) {
+        if (local != null) await _removeLocally(tripId);
+        return;
+      }
+    } else if (local == null) {
+      return; // righe di un viaggio che il telefono non ha
+    }
+
+    await _db.transaction(() async {
+      for (final row in incoming) {
+        await _applyRow(row);
+      }
+    });
+  }
+
+  Future<void> _applyRow(_Incoming incoming) async {
+    final remote = incoming.remote;
+    final existing = await _tables.find(
+      remote.collection,
+      remote.tripId,
+      remote.id,
+    );
+    if (existing == null) {
+      if (remote.collection == SyncCollection.documents &&
+          remote.data['shared'] != true) {
+        return; // lapide di un documento mai visto
+      }
+      var row = incoming.row;
+      if (row is TripsCompanion) {
+        // Un viaggio arrivato dal cloud è condiviso con questo account.
+        row = row.copyWith(
+          sharedAt: Value(_clock()),
+          accountUid: Value(accountUid),
+        );
+      }
+      try {
+        await _tables.insert(row, remote.collection);
+      } on InvalidDataException catch (error) {
+        _skip(error);
+      }
+      return;
+    }
+
+    final meta = syncMeta(existing);
+    if (incoming.updatedAt.isAfter(meta.updatedAt)) {
+      await _tables.update(
+        remote.collection,
+        remote.tripId,
+        remote.id,
+        incoming.row,
+      );
+    } else if (incoming.updatedAt.isBefore(meta.updatedAt) &&
+        !isPending(meta)) {
+      await _tables.markPushed(meta, kResendPushedAt);
+    }
+  }
+
+  /// Il viaggio è stato tolto o eliminato da un altro: da ora il
+  /// sincronizzatore lo ignora (prima si segna, poi si cancella, così
+  /// nessuna riga riparte) e sparisce dal telefono.
+  Future<void> _removeLocally(String tripId) async {
+    await (_db.update(_db.trips)..where((t) => t.id.equals(tripId))).write(
+      TripsCompanion(remoteRemovedAt: Value(_clock())),
+    );
+    final remover = _remover;
+    if (remover != null) {
+      await remover.remove(tripId);
+    } else {
+      await TripRepository(_db).deleteTrip(tripId);
+    }
+  }
+
+  void _skip(Object error) {
+    _unreadable++;
+    developer.log('Riga saltata: $error', name: 'SyncEngine');
+  }
+
+  // ------------------------------------------------------- avvio e arresto
+
+  /// Ascolta i viaggi attivi nel cloud e le tabelle di Drift: le righe
+  /// arrivate si scrivono, le modifiche locali partono dopo [debounce].
+  void start() {
+    if (_started) return;
+    _started = true;
+    _subscriptions
+      ..add(_activeTrips().watch().listen(_watchTrips))
+      ..add(
+        _db
+            .tableUpdates(TableUpdateQuery.onAllTables(_tables.all))
+            .listen((_) => _schedulePush()),
+      );
+    _schedulePush();
+  }
+
+  /// Ferma ascolti e timer e aspetta il lavoro in corso.
+  Future<void> stop() async {
+    _started = false;
+    _timer?.cancel();
+    _timer = null;
+    for (final subscription in [
+      ..._subscriptions,
+      ..._tripSubscriptions.values,
+    ]) {
+      await subscription.cancel();
+    }
+    _subscriptions.clear();
+    _tripSubscriptions.clear();
+    await _queue;
+    if (!_statusController.isClosed) await _statusController.close();
+  }
+
+  void _watchTrips(List<Trip> trips) {
+    if (!_started) return;
+    // Un viaggio eliminato qui non riceve più niente.
+    final ids = {
+      for (final trip in trips)
+        if (trip.deletedAt == null) trip.id,
+    };
+    for (final id in _tripSubscriptions.keys.toList()) {
+      if (!ids.contains(id)) unawaited(_tripSubscriptions.remove(id)!.cancel());
+    }
+    for (final id in ids) {
+      _tripSubscriptions[id] ??= _remote
+          .watchTrip(id)
+          .listen(
+            (rows) => _quietly(applyRemote(rows)),
+            onError: (Object error) =>
+                developer.log('Ascolto fallito: $error', name: 'SyncEngine'),
+          );
+    }
+  }
+
+  void _schedulePush() {
+    if (!_started) return;
+    _timer?.cancel();
+    _timer = Timer(debounce, () {
+      if (_started) _quietly(pushPending());
+    });
+  }
+
+  /// Gli errori del lavoro in sottofondo finiscono nel log, non nell'app.
+  void _quietly(Future<Object?> work) {
+    unawaited(
+      work.then<void>(
+        (_) {},
+        onError: (Object error) =>
+            developer.log('Sincronizzazione: $error', name: 'SyncEngine'),
+      ),
+    );
+  }
+
+  Future<T> _serial<T>(Future<T> Function() task) {
+    final run = _queue.then((_) => task());
+    _queue = run.then<void>((_) {}, onError: (_) {});
+    return run;
+  }
+
+  void _emit(SyncStatus status) {
+    _status = status;
+    if (!_statusController.isClosed) _statusController.add(status);
+  }
+}
