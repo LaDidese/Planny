@@ -236,6 +236,12 @@ class SyncEngine {
     return PushResult(sent: sent, rejected: rejected, offline: offline);
   });
 
+  /// Le righe respinte di [tripId] si riprovano al prossimo invio (per
+  /// esempio dopo un nuovo "Condividi", quando il viaggio era stato
+  /// respinto): senza, resterebbero ferme fino al riavvio dell'app.
+  void retryRejected(String tripId) =>
+      _rejected.removeWhere((key) => key.split('/')[1] == tripId);
+
   /// Quante righe aspettano di partire (comprese le respinte).
   Future<int> pendingRows() async =>
       (await _pendingByTrip()).expand((rows) => rows).length;

@@ -58,7 +58,9 @@ class SharingService {
   /// [RemoteRejected]) lo stato locale resta e si riprende da lì.
   Future<void> share(String tripId, AppUser user) async {
     // Senza cloud non si segna niente: il viaggio resta solo sul telefono.
-    _cloud(user);
+    final (_, engine) = _cloud(user);
+    // Un tentativo di prima respinto (per esempio il viaggio): si riprova.
+    engine.retryRejected(tripId);
     await _db.transaction(() async {
       final trip = await _trip(tripId);
       if (trip.sharedAt == null) {

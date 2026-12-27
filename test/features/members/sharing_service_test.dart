@@ -216,6 +216,23 @@ void main() {
     expect(await service.watchInvite(tripId).first, isNull);
   });
 
+  test('viaggio respinto, poi di nuovo "Condividi": si riprova subito, '
+      'nella stessa sessione', () async {
+    cloud.rejectIds = {tripId};
+    await expectLater(
+      service.share(tripId, _anna),
+      throwsA(isA<RemoteRejected>()),
+    );
+
+    cloud.rejectIds = {};
+    await service.share(tripId, _anna);
+
+    expect((await trip()).pushedAt, isNotNull);
+    final code = (await service.watchInvite(tripId).first)!.code;
+    expect(await cloud.readInvite(code), isNotNull);
+    expect((await cloudRows()).map((r) => r.id), contains(tripId));
+  });
+
   test('senza cloud non si cambia niente', () async {
     final offline = SharingService(db);
 
