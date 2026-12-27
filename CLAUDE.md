@@ -59,8 +59,11 @@ Specifica: `docs/superpowers/specs/2026-12-26-condivisione-design.md`.
 - Uscendo dall'account i viaggi condivisi restano sul telefono, in pausa; con un altro account
   spariscono (l'app avvisa prima).
 - Telefono nuovo o app reinstallata: i viaggi dell'account che il telefono non ha affatto si
-  scaricano da soli, come entrando con un codice. Un viaggio di cui il telefono ha una riga
-  (tolto, lasciato, eliminato, o di un altro account) non torna mai da solo.
+  scaricano da soli, come entrando con un codice. Torna da solo anche un viaggio segnato tolto
+  (`remoteRemovedAt`) con lo stesso account, per esempio dopo un cambio di account A → X → A,
+  ma solo se il cloud conferma adesso che si è membri (elencato, letto senza rifiuto, non
+  eliminato, proprio membro presente). Mai un viaggio eliminato qui, di un altro account o
+  tolto/lasciato nella sessione in corso.
 - Un proprio documento reso personale resta personale anche se arriva una versione comune più
   recente: riparte la lapide, con un `updatedAt` più recente.
 - Cloud: `trips/{tripId}`, sotto `members/{uid}` e una raccolta per tabella

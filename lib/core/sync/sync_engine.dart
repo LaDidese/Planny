@@ -501,15 +501,27 @@ class SyncEngine {
   /// questa sessione.
   final _restoreTried = <String>{};
 
-  /// Scarica i viaggi dell'account che il cloud elenca e che il telefono non
-  /// ha affatto (telefono nuovo, app reinstallata), come entrando con un
-  /// codice. Un viaggio di cui il telefono ha una riga, anche tolta,
-  /// lasciata o eliminata, o di un altro account, non si tocca: non torna
-  /// mai da solo (per rientrare serve un codice).
+  /// Viaggi tolti dal telefono da questo sincronizzatore (uscita, rimozione,
+  /// eliminazione da parte di un altro): in questa sessione non tornano mai,
+  /// nemmeno con una lettura del cloud arrivata prima della cancellazione.
+  final _removedHere = <String>{};
+
+  /// Scarica i viaggi dell'account che il cloud elenca, come entrando con un
+  /// codice, quando sul telefono:
+  /// - mancano del tutto (telefono nuovo, app reinstallata);
+  /// - oppure sono segnati tolti (`remoteRemovedAt`) ma con questo stesso
+  ///   account (per esempio tolti da un cambio di account A → X → A) e il
+  ///   cloud conferma adesso che si è membri: elencati, letti senza rifiuto,
+  ///   viaggio non eliminato e proprio membro presente. La copia tolta si
+  ///   butta prima (come [applyJoinedTrip]).
+  ///
+  /// Mai un viaggio solo eliminato qui (`deletedAt` senza `remoteRemovedAt`:
+  /// la cancellazione aspetta di partire), di un altro account, tolto in
+  /// questa sessione o da cui si sta uscendo.
   Future<void> _restoreMissing(Set<String> ids) async {
     for (final tripId in ids) {
       if (!_started || _restoreTried.contains(tripId)) continue;
-      if (await _localTrip(tripId) != null) continue;
+      if (!_restorable(await _localTrip(tripId), tripId)) continue;
       _restoreTried.add(tripId);
       final List<RemoteRow> rows;
       try {
@@ -522,13 +534,41 @@ class SyncEngine {
         developer.log('Viaggio non scaricato: $error', name: 'SyncEngine');
         continue;
       }
+      if (!_confirmsMembership(tripId, rows)) continue;
       await _serial(() async {
         // Nel frattempo il viaggio può essere arrivato (ingresso con un
-        // codice) o essere stato tolto: allora non si scrive.
-        if (!_started || await _localTrip(tripId) != null) return;
+        // codice) o essere stato tolto: si ricontrolla.
+        final local = await _localTrip(tripId);
+        if (!_started || !_restorable(local, tripId)) return;
+        if (local != null) {
+          if (local.deletedAt == null) await _deleteLocally(tripId);
+          await _purge(tripId);
+        }
         await _applyDownloaded(tripId, rows);
       });
     }
+  }
+
+  bool _restorable(Trip? local, String tripId) {
+    if (_removedHere.contains(tripId) || _leaving.contains(tripId)) {
+      return false;
+    }
+    return local == null ||
+        (local.remoteRemovedAt != null && local.accountUid == accountUid);
+  }
+
+  /// L'elenco completo del viaggio dice che si è membri adesso.
+  bool _confirmsMembership(String tripId, List<RemoteRow> rows) {
+    final trip = rows
+        .where((r) => r.collection == SyncCollection.trips && r.id == tripId)
+        .firstOrNull;
+    if (trip == null || trip.data['deletedAt'] != null) return false;
+    return rows.any(
+      (r) =>
+          r.collection == SyncCollection.members &&
+          r.id == accountUid &&
+          r.data['deletedAt'] == null,
+    );
   }
 
   /// Cancella davvero le righe di un viaggio già tolto dal telefono (le
@@ -750,6 +790,7 @@ class SyncEngine {
   /// l'avviso per l'elenco (vedi `removed_trip_notices.dart`), scritto
   /// insieme al segno.
   Future<void> _removeLocally(String tripId, {bool notify = true}) async {
+    _removedHere.add(tripId);
     await _db.transaction(() async {
       final trip = await (_db.select(
         _db.trips,
