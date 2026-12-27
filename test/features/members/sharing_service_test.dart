@@ -8,6 +8,7 @@ import 'package:tplanner/core/sync/fake_remote_store.dart';
 import 'package:tplanner/core/sync/remote_store.dart';
 import 'package:tplanner/core/sync/sync_engine.dart';
 import 'package:tplanner/features/documents/data/documents_table.dart';
+import 'package:tplanner/features/expenses/data/expenses_table.dart';
 import 'package:tplanner/features/members/data/members_table.dart';
 import 'package:tplanner/features/members/data/sharing_service.dart';
 import 'package:tplanner/features/trips/data/trip_repository.dart';
@@ -65,6 +66,45 @@ void main() {
       (db.select(db.trips)..where((t) => t.id.equals(tripId))).getSingle();
 
   Future<List<Member>> members() => db.select(db.members).get();
+
+  Future<void> insertExpense(String note, {DateTime? pushedAt}) => db
+      .into(db.expenses)
+      .insert(
+        ExpensesCompanion.insert(
+          tripId: tripId,
+          amountMinor: 100,
+          currency: 'JPY',
+          baseAmountMinor: 100,
+          fxRateToBase: 1,
+          fxRateDate: DateTime.utc(2027, 4, 1),
+          fxSource: FxSource.identity,
+          category: ExpenseCategory.food,
+          date: DateTime.utc(2027, 4, 1),
+          note: Value(note),
+          pushedAt: Value(pushedAt),
+        ),
+      );
+
+  test('share: documenti e spese di prima prendono l\'organizzatore', () async {
+    await insertExpense('Cena');
+
+    await service.share(tripId, _anna);
+
+    expect((await db.select(db.documents).getSingle()).addedBy, 'ua');
+    expect((await db.select(db.expenses).getSingle()).addedBy, 'ua');
+  });
+
+  test('share: le righe già inviate restano senza autore', () async {
+    await insertExpense('Pranzo', pushedAt: DateTime.utc(2027, 1, 1));
+    await db
+        .update(db.documents)
+        .write(DocumentsCompanion(pushedAt: Value(DateTime.utc(2027, 1, 1))));
+
+    await service.share(tripId, _anna);
+
+    expect((await db.select(db.documents).getSingle()).addedBy, isNull);
+    expect((await db.select(db.expenses).getSingle()).addedBy, isNull);
+  });
 
   test(
     'share: viaggio, organizzatore e righe nel cloud; invito di 7 giorni',

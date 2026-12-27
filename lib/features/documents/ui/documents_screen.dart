@@ -187,7 +187,13 @@ class DocumentsScreen extends ConsumerWidget {
                               elsewhere.value![entry.document.id],
                             )
                           : null,
-                      onTap: () => context.push('$_base/${entry.document.id}'),
+                      // Senza il file si apre il modulo, non il
+                      // visualizzatore.
+                      onTap: () => context.push(
+                        elsewhere.value?.containsKey(entry.document.id) ?? false
+                            ? '$_base/${entry.document.id}/edit'
+                            : '$_base/${entry.document.id}',
+                      ),
                     ),
                 ],
               ),
@@ -291,7 +297,7 @@ class _DocumentTile extends StatelessWidget {
   final DocumentEntry entry;
   final String? checklistTitle;
 
-  /// "File sul telefono di …": il documento non si apre.
+  /// "File sul telefono di …": il file non si apre.
   final String? elsewhere;
   final VoidCallback onTap;
 
@@ -315,7 +321,7 @@ class _DocumentTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               maxLines: 3,
             ),
-      onTap: elsewhere == null ? onTap : null,
+      onTap: onTap,
     );
   }
 }

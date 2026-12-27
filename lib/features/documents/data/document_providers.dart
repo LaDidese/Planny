@@ -93,8 +93,10 @@ final tripChecklistDocumentsProvider =
 Iterable<({String id, String? fileName, String? addedBy})> _fileRows(
   List<Document> documents,
 ) => [
+  // Quelli personali non arrivano mai da altri telefoni: se il file manca è
+  // andato perso qui, e si ripara come sempre.
   for (final d in documents)
-    (id: d.id, fileName: d.fileName, addedBy: d.addedBy),
+    if (d.shared) (id: d.id, fileName: d.fileName, addedBy: d.addedBy),
 ];
 
 /// I documenti di un viaggio il cui file è sul telefono di un altro membro

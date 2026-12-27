@@ -88,6 +88,9 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
   /// "Visibile a tutti", solo nei viaggi condivisi; in modifica si salva se
   /// diverso da com'è nel database.
   bool _shared = false;
+
+  /// L'interruttore è stato toccato: solo allora, in modifica, si salva.
+  bool _sharedTouched = false;
   bool _saving = false;
 
   /// Per cancellare la copia temporanea del file scelto se si esce senza
@@ -123,6 +126,11 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
         (_, _) => _fillOnce(),
         fireImmediately: true,
       );
+      ref.listenManual(
+        documentsElsewhereProvider(widget.tripId),
+        (_, _) => _fillOnce(),
+        fireImmediately: true,
+      );
     }
   }
 
@@ -152,6 +160,9 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
     if (_isEdit) {
       doc = ref.read(documentProvider(widget.documentId!)).value;
       if (doc == null) return;
+      // Anche dove sta il file: "Sostituisci file" non compare dopo.
+      final elsewhere = ref.read(documentsElsewhereProvider(widget.tripId));
+      if (!elsewhere.hasValue && !elsewhere.hasError) return;
     }
 
     final itemIds = _allItems(view).map((i) => i.id).toSet();
@@ -243,7 +254,7 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
           );
         }
         final doc = ref.read(documentProvider(widget.documentId!)).value;
-        if (isSharedTrip && doc != null && doc.shared != _shared) {
+        if (_sharedTouched && doc != null && doc.shared != _shared) {
           await repo.setShared(widget.documentId!, _shared);
         }
       } else {
@@ -551,8 +562,22 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
         view == null &&
         ref.watch(documentProvider(widget.documentId!)) is AsyncData &&
         ref.watch(documentProvider(widget.documentId!)).value == null;
-    final isSharedTrip =
-        ref.watch(tripProvider(widget.tripId)).value?.sharedAt != null;
+    final trip = ref.watch(tripProvider(widget.tripId)).value;
+    final isSharedTrip = trip?.sharedAt != null;
+    // Il documento di un altro membro resta comune: decide chi l'ha aggiunto.
+    final addedBy = _isEdit
+        ? ref.watch(documentProvider(widget.documentId!)).value?.addedBy
+        : null;
+    final canChooseShared =
+        isSharedTrip && (addedBy == null || addedBy == trip?.accountUid);
+    // Senza il file qui non c'è niente da sostituire.
+    final fileElsewhere =
+        _isEdit &&
+        (ref
+                .watch(documentsElsewhereProvider(widget.tripId))
+                .value
+                ?.containsKey(widget.documentId) ??
+            false);
     final noSource = !_isEdit && widget.sourcePath == null;
     final canSave = !_saving && view != null && !noSource;
 
@@ -594,7 +619,7 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
                     _itemField(l10n, view),
                     const SizedBox(height: 8),
                     _checklistField(l10n),
-                    if (isSharedTrip) ...[
+                    if (canChooseShared) ...[
                       const SizedBox(height: AppSpacing.field),
                       SwitchListTile(
                         // Il testo allineato a quello dei campi.
@@ -606,7 +631,10 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
                         value: _shared,
                         onChanged: _saving
                             ? null
-                            : (value) => setState(() => _shared = value),
+                            : (value) => setState(() {
+                                _shared = value;
+                                _sharedTouched = true;
+                              }),
                       ),
                     ],
                     const SizedBox(height: 32),
@@ -620,15 +648,17 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
                       label: Text(l10n.formSave),
                     ),
                     if (_isEdit) ...[
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
+                      if (!fileElsewhere) ...[
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                          ),
+                          onPressed: _saving ? null : _replaceFile,
+                          icon: const Icon(Icons.swap_horiz),
+                          label: Text(l10n.documentReplaceFile),
                         ),
-                        onPressed: _saving ? null : _replaceFile,
-                        icon: const Icon(Icons.swap_horiz),
-                        label: Text(l10n.documentReplaceFile),
-                      ),
+                      ],
                       const SizedBox(height: 12),
                       // Azione distruttiva: testo rosso (colore "error").
                       TextButton.icon(

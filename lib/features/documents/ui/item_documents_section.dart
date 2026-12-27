@@ -45,8 +45,8 @@ bool _checkingFiles = false;
 /// Come [itemTicketTap], con le pagine sotto [base] (l'indirizzo dei
 /// documenti della scheda da cui si aprono, es. [checklistDocumentsPath]).
 ///
-/// Un documento con il file sul telefono di un altro non si apre: il foglio
-/// lo elenca con la scritta di chi ce l'ha.
+/// Di un documento con il file sul telefono di un altro si apre il modulo,
+/// non il visualizzatore, passando dal foglio che dice chi ha il file.
 VoidCallback? documentsTap(
   BuildContext context,
   String base,
@@ -77,14 +77,15 @@ VoidCallback? documentsTap(
             ? l10n.itemDocuments
             : l10n.itemDocumentsChoose,
         documents: documents,
-        unavailable: {
+        elsewhere: {
           for (final MapEntry(:key, :value) in elsewhere.entries)
             key: fileElsewhereLabel(l10n, value),
         },
       );
     }
     if (chosen != null && context.mounted) {
-      await context.push('$base/${chosen.id}');
+      final page = elsewhere.containsKey(chosen.id) ? '/edit' : '';
+      await context.push('$base/${chosen.id}$page');
     }
   };
 }
@@ -259,9 +260,11 @@ class ItemDocumentsSection extends ConsumerWidget {
                   subtitle: elsewhere.value?.containsKey(doc.id) ?? false
                       ? Text(fileElsewhereLabel(l10n, elsewhere.value![doc.id]))
                       : null,
-                  onTap: elsewhere.value?.containsKey(doc.id) ?? false
-                      ? null
-                      : () => context.push('$_base/${doc.id}'),
+                  onTap: () => context.push(
+                    elsewhere.value?.containsKey(doc.id) ?? false
+                        ? '$_base/${doc.id}/edit'
+                        : '$_base/${doc.id}',
+                  ),
                   trailing: IconButton(
                     icon: const Icon(Icons.link_off),
                     tooltip: l10n.itemDocumentsUnlink,

@@ -17,6 +17,7 @@ import 'package:tplanner/features/documents/data/document_repository.dart';
 import 'package:tplanner/features/documents/data/document_source_picker.dart';
 import 'package:tplanner/features/documents/data/documents_table.dart';
 import 'package:tplanner/features/documents/data/screen_brightness_controller.dart';
+import 'package:tplanner/features/documents/ui/document_form_screen.dart';
 import 'package:tplanner/features/documents/ui/document_viewer_screen.dart';
 import 'package:tplanner/features/itinerary/data/itinerary_items_table.dart';
 import 'package:tplanner/features/itinerary/data/itinerary_repository.dart';
@@ -114,6 +115,7 @@ void main() {
     String? addedBy = 'um',
     String? itemId,
     String? checklistItemId,
+    bool shared = true,
   }) => run(tester, () async {
     final row = await db
         .into(db.documents)
@@ -123,7 +125,7 @@ void main() {
             title: title,
             kind: DocumentKind.pdf,
             fileName: '$title-altrove.pdf',
-            shared: const Value(true),
+            shared: Value(shared),
             addedBy: Value(addedBy),
             itemId: Value(itemId),
             checklistItemId: Value(checklistItemId),
@@ -196,6 +198,15 @@ void main() {
   Future<void> save(WidgetTester tester) async {
     await tester.tap(find.widgetWithText(TextButton, 'Salva'));
     await settleIo(tester);
+  }
+
+  /// Il modulo del documento, senza il visualizzatore sotto.
+  void expectForm() {
+    expect(find.byType(DocumentFormScreen), findsOneWidget);
+    expect(
+      find.byType(DocumentViewerScreen, skipOffstage: false),
+      findsNothing,
+    );
   }
 
   group('repository', () {
@@ -300,7 +311,7 @@ void main() {
   });
 
   group('file sul telefono di un altro', () {
-    testWidgets('elenco: scritta con il nome, il tocco non apre', (
+    testWidgets('elenco: scritta con il nome, il tocco apre il modulo', (
       tester,
     ) async {
       await open(tester);
@@ -309,7 +320,70 @@ void main() {
       expect(find.text(_marco), findsOneWidget);
       await tester.tap(find.text('Biglietti'));
       await settleIo(tester);
-      expect(find.byType(DocumentViewerScreen), findsNothing);
+      expectForm();
+      await closeDatabase(tester, db.close);
+    });
+
+    testWidgets('quello di un altro si rinomina, senza interruttore né '
+        '"Sostituisci file"', (tester) async {
+      await open(tester);
+      await arrived(tester);
+      await go(tester, 'more/documents');
+      await tester.tap(find.text('Biglietti'));
+      await settleIo(tester);
+      expectForm();
+      expect(find.text(_switch), findsNothing);
+      expect(find.text('Sostituisci file'), findsNothing);
+      expect(find.text('Elimina'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).first, 'Volo Marco');
+      await save(tester);
+      final doc = await saved(tester, 'Volo Marco');
+      expect(doc.shared, isTrue);
+      expect(doc.addedBy, 'um');
+      expect(find.text(_marco), findsOneWidget);
+      await closeDatabase(tester, db.close);
+    });
+
+    testWidgets('quello di un altro si elimina', (tester) async {
+      await open(tester);
+      await arrived(tester);
+      await go(tester, 'more/documents');
+      await tester.tap(find.text('Biglietti'));
+      await settleIo(tester);
+      await tester.ensureVisible(find.text('Elimina'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Elimina'));
+      await settleIo(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(TextButton, 'Elimina'),
+        ),
+      );
+      await settleIo(tester);
+      expect((await saved(tester, 'Biglietti')).deletedAt, isNotNull);
+      expect(find.byType(DocumentFormScreen), findsNothing);
+      expect(find.text('Biglietti'), findsNothing);
+      await closeDatabase(tester, db.close);
+    });
+
+    testWidgets('personale, senza autore e senza file: si ripara come sempre', (
+      tester,
+    ) async {
+      await open(tester);
+      final id = await arrived(tester, addedBy: null, shared: false);
+      await go(tester, 'more/documents');
+      expect(find.textContaining('File sul telefono'), findsNothing);
+      await tester.tap(find.text('Biglietti'));
+      await settleIo(tester);
+      expect(find.byType(DocumentViewerScreen), findsOneWidget);
+      expect(find.text('Impossibile aprire il file'), findsOneWidget);
+      expect(find.text('Sostituisci file'), findsOneWidget);
+      expect(find.text('Elimina'), findsOneWidget);
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+      await go(tester, 'more/documents/$id/edit');
+      expect(find.text('Sostituisci file'), findsOneWidget);
+      expect(find.text(_switch), findsOneWidget);
       await closeDatabase(tester, db.close);
     });
 
@@ -370,18 +444,18 @@ void main() {
       await go(tester, 'more/documents/$id');
       expect(find.text(_marco), findsOneWidget);
       expect(find.text('Sostituisci file'), findsNothing);
-      expect(find.text('Elimina documento'), findsNothing);
+      expect(find.text('Elimina'), findsNothing);
       expect(find.byIcon(Icons.edit_outlined), findsNothing);
       await closeDatabase(tester, db.close);
     });
 
-    Future<void> expectSheetOnly(WidgetTester tester, Finder button) async {
+    Future<void> expectSheetThenForm(WidgetTester tester, Finder button) async {
       await tester.tap(button);
       await settleIo(tester);
       expect(find.text(_marco), findsOneWidget);
       await tester.tap(find.text(_marco));
       await settleIo(tester);
-      expect(find.byType(DocumentViewerScreen), findsNothing);
+      expectForm();
     }
 
     testWidgets('biglietto in Itinerario: foglio con la scritta', (
@@ -390,7 +464,7 @@ void main() {
       await open(tester);
       await arrived(tester, itemId: await addItem(tester));
       await go(tester, 'itinerary/days/2027-05-13');
-      await expectSheetOnly(
+      await expectSheetThenForm(
         tester,
         find.byIcon(Icons.confirmation_number_outlined),
       );
@@ -403,7 +477,7 @@ void main() {
       await open(tester);
       await arrived(tester, checklistItemId: await addTodo(tester));
       await go(tester, 'checklist');
-      await expectSheetOnly(tester, find.byIcon(Icons.attach_file));
+      await expectSheetThenForm(tester, find.byIcon(Icons.attach_file));
       await closeDatabase(tester, db.close);
     });
 
@@ -411,7 +485,7 @@ void main() {
       await open(tester, today: DateTime(2027, 5, 13, 10, 5));
       await arrived(tester, itemId: await addItem(tester));
       await go(tester, 'today');
-      await expectSheetOnly(tester, find.text('Apri il biglietto'));
+      await expectSheetThenForm(tester, find.text('Apri il biglietto'));
       await closeDatabase(tester, db.close);
     });
 
@@ -432,7 +506,7 @@ void main() {
       await closeDatabase(tester, db.close);
     });
 
-    testWidgets('modulo della voce: scritta, il tocco non apre', (
+    testWidgets('modulo della voce: scritta, il tocco apre il modulo', (
       tester,
     ) async {
       await open(tester);
@@ -444,7 +518,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Biglietti'));
       await settleIo(tester);
-      expect(find.byType(DocumentViewerScreen), findsNothing);
+      expectForm();
       await closeDatabase(tester, db.close);
     });
   });

@@ -84,8 +84,30 @@ class SharingService {
             ),
             mode: InsertMode.insertOrIgnore,
           );
+      await _signRows(tripId, user.uid);
     });
     await newInvite(tripId, user);
+  }
+
+  /// Documenti e spese di prima della condivisione sono di chi condivide:
+  /// così gli altri vedono il suo nome. Solo le righe mai inviate, per cui il
+  /// primo invio le crea: su una già nel cloud le regole non lasciano
+  /// cambiare `addedBy`.
+  Future<void> _signRows(String tripId, String uid) async {
+    await (_db.update(_db.documents)..where(
+          (d) =>
+              d.tripId.equals(tripId) &
+              d.addedBy.isNull() &
+              d.pushedAt.isNull(),
+        ))
+        .write(DocumentsCompanion(addedBy: Value(uid)));
+    await (_db.update(_db.expenses)..where(
+          (e) =>
+              e.tripId.equals(tripId) &
+              e.addedBy.isNull() &
+              e.pushedAt.isNull(),
+        ))
+        .write(ExpensesCompanion(addedBy: Value(uid)));
   }
 
   /// Crea un codice nuovo e cancella quello di prima. Restituisce il codice.
