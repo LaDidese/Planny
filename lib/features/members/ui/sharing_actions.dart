@@ -19,8 +19,9 @@ void showSharingMessage(ScaffoldMessengerState messenger, String text) {
 }
 
 /// Esegue un'operazione di condivisione e, se fallisce, lo dice in basso.
-/// Continua anche se la pagina che l'ha avviata viene chiusa.
-Future<void> runSharing(
+/// Continua anche se la pagina che l'ha avviata viene chiusa. Vero se è
+/// riuscita.
+Future<bool> runSharing(
   SharingBusy busy,
   ScaffoldMessengerState messenger,
   AppLocalizations l10n,
@@ -29,6 +30,7 @@ Future<void> runSharing(
 ) async {
   try {
     await busy.run(tripId, action);
+    return true;
   } on RemoteUnavailable {
     showSharingMessage(messenger, l10n.accountErrorNetwork);
   } on NeedsAccount {
@@ -37,6 +39,7 @@ Future<void> runSharing(
     debugPrint('Condivisione: $error');
     showSharingMessage(messenger, l10n.accountErrorUnknown);
   }
+  return false;
 }
 
 /// "Condividi viaggio": account (se manca si va ad Account), nome (se

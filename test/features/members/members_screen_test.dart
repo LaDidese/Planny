@@ -290,6 +290,32 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('dopo "Togli" il messaggio offre un nuovo codice', (
+    tester,
+  ) async {
+    await open(tester);
+    await share(tester);
+    await addBruno(tester);
+    final old = shownCode(tester);
+
+    await tap(tester, find.byTooltip('Togli Bruno'));
+    await tap(tester, find.widgetWithText(FilledButton, 'Togli'));
+
+    expect(
+      find.text('Hai tolto Bruno. Con un nuovo codice non potrà rientrare'),
+      findsOneWidget,
+    );
+    await tap(tester, find.widgetWithText(SnackBarAction, 'Nuovo codice'));
+
+    expect(shownCode(tester), isNot(old));
+    expect(await tester.runAsync(() => cloud.readInvite(old)), isNull);
+    expect(
+      find.text('Hai tolto Bruno. Con un nuovo codice non potrà rientrare'),
+      findsNothing,
+    );
+    await close(tester);
+  });
+
   testWidgets('un partecipante vede i membri ma nessuna azione', (
     tester,
   ) async {

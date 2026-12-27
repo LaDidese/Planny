@@ -2029,6 +2029,12 @@ abstract class AppLocalizations {
   /// **'Non potrà più vedere né modificare il viaggio. Potrà rientrare con un codice valido.'**
   String get memberRemoveBody;
 
+  /// No description provided for @memberRemovedNewCode.
+  ///
+  /// In it, this message translates to:
+  /// **'Hai tolto {name}. Con un nuovo codice non potrà rientrare'**
+  String memberRemovedNewCode(String name);
+
   /// No description provided for @inviteCodeTitle.
   ///
   /// In it, this message translates to:

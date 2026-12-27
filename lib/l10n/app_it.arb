@@ -487,6 +487,8 @@
   "memberRemoveTitle": "Togliere {name}?",
   "@memberRemoveTitle": { "placeholders": { "name": { "type": "String" } } },
   "memberRemoveBody": "Non potrà più vedere né modificare il viaggio. Potrà rientrare con un codice valido.",
+  "memberRemovedNewCode": "Hai tolto {name}. Con un nuovo codice non potrà rientrare",
+  "@memberRemovedNewCode": { "placeholders": { "name": { "type": "String" } } },
   "inviteCodeTitle": "Codice di invito",
   "inviteCopy": "Copia",
   "inviteCopied": "Codice copiato",

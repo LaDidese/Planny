@@ -190,16 +190,41 @@ class _InviteCard extends ConsumerWidget {
     showSharingMessage(messenger, l10n.inviteCopied);
   }
 
-  Future<void> _newCode(BuildContext context, WidgetRef ref) {
-    final service = ref.read(sharingServiceProvider);
-    return runSharing(
-      ref.read(sharingBusyProvider.notifier),
-      ScaffoldMessenger.of(context),
-      AppLocalizations.of(context),
+  Future<void> _newCode(BuildContext context, WidgetRef ref) => newInviteCode(
+    ref,
+    ScaffoldMessenger.of(context),
+    AppLocalizations.of(context),
+    tripId,
+  )();
+}
+
+/// "Nuovo codice": crea un codice e cancella quello di prima (dalla scheda
+/// del codice o dal messaggio dopo "Togli"). Prende subito da [ref] quello
+/// che serve: l'azione resta valida anche quando il widget non c'è più (la
+/// riga del membro tolto).
+Future<void> Function() newInviteCode(
+  WidgetRef ref,
+  ScaffoldMessengerState messenger,
+  AppLocalizations l10n,
+  String tripId,
+) {
+  final service = ref.read(sharingServiceProvider);
+  final busy = ref.read(sharingBusyProvider.notifier);
+  final auth = ref.read(authServiceProvider);
+  return () async {
+    final user = auth.currentUser;
+    if (user == null) {
+      showSharingMessage(messenger, l10n.shareNeedsAccount);
+      return;
+    }
+    await runSharing(
+      busy,
+      messenger,
+      l10n,
       tripId,
       () => service.newInvite(tripId, user),
     );
-  }
+  };
 }
 
 class _MemberTile extends ConsumerWidget {
@@ -263,12 +288,25 @@ class _MemberTile extends ConsumerWidget {
       ),
     );
     if (confirmed != true) return;
-    await runSharing(
+    final newCode = newInviteCode(ref, messenger, l10n, member.tripId);
+    final removed = await runSharing(
       busy,
       messenger,
       l10n,
       member.tripId,
       () => service.removeMember(member.tripId, member.uid),
     );
+    if (!removed) return;
+    // Il codice di prima vale ancora: chi è stato tolto potrebbe rientrare.
+    // Il messaggio resta finché non si sceglie (o si chiude).
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l10n.memberRemovedNewCode(member.displayName)),
+          showCloseIcon: true,
+          action: SnackBarAction(label: l10n.inviteNew, onPressed: newCode),
+        ),
+      );
   }
 }

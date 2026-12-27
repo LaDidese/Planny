@@ -1190,6 +1190,11 @@ class AppLocalizationsIt extends AppLocalizations {
       'Non potrà più vedere né modificare il viaggio. Potrà rientrare con un codice valido.';
 
   @override
+  String memberRemovedNewCode(String name) {
+    return 'Hai tolto $name. Con un nuovo codice non potrà rientrare';
+  }
+
+  @override
   String get inviteCodeTitle => 'Codice di invito';
 
   @override
