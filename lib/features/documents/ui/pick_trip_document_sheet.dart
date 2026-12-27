@@ -11,12 +11,15 @@ import 'package:tplanner/l10n/app_localizations.dart';
 /// Serve sia per scegliere tra i biglietti di una voce sia per "Già nel
 /// viaggio". [emptyText] compare quando [documents] è vuoto. [places] dice,
 /// per ID, dove un documento è già collegato: compare al posto del tipo.
+/// I documenti in [unavailable] (ID → "File sul telefono di …") mostrano
+/// quella scritta e non si possono toccare.
 Future<Document?> showDocumentChoiceSheet(
   BuildContext context, {
   required String title,
   required List<Document> documents,
   String? emptyText,
   Map<String, String> places = const {},
+  Map<String, String> unavailable = const {},
 }) {
   return showModalBottomSheet<Document>(
     context: context,
@@ -59,7 +62,8 @@ Future<Document?> showDocumentChoiceSheet(
                           leading: DocumentIconSquare(kind: doc.kind),
                           title: Text(doc.title),
                           subtitle: Text(
-                            places[doc.id] ??
+                            unavailable[doc.id] ??
+                                places[doc.id] ??
                                 switch (doc.kind) {
                                   DocumentKind.pdf => l10n.documentKindPdf,
                                   DocumentKind.image => l10n.documentKindImage,
@@ -67,7 +71,9 @@ Future<Document?> showDocumentChoiceSheet(
                             overflow: TextOverflow.ellipsis,
                             maxLines: 2,
                           ),
-                          onTap: () => Navigator.of(context).pop(doc),
+                          onTap: unavailable.containsKey(doc.id)
+                              ? null
+                              : () => Navigator.of(context).pop(doc),
                         ),
                     ],
                   ),

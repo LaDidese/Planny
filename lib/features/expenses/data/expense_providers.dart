@@ -4,6 +4,8 @@ import 'package:path_provider/path_provider.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/clock.dart';
 import '../../documents/data/document_file_store.dart';
+import '../../members/data/files_elsewhere.dart';
+import '../../members/data/member_providers.dart';
 import '../../trips/data/trip_providers.dart';
 import 'expense_repository.dart';
 import 'fx_rate_repository.dart';
@@ -64,3 +66,23 @@ final receiptFileStoreProvider = Provider<DocumentFileStore>((ref) {
 final receiptFilesProvider = Provider<ReceiptFiles>((ref) {
   return ReceiptFiles(ref.watch(receiptFileStoreProvider));
 });
+
+/// Le spese di un viaggio con lo scontrino sul telefono di un altro membro
+/// (parametro: tripId).
+final expensesElsewhereProvider = FutureProvider.family<FilesElsewhere, String>(
+  (ref, tripId) async {
+    final files = ref.watch(receiptFileStoreProvider);
+    final trip = ref.watch(tripProvider(tripId).future);
+    final expenses = ref.watch(expensesProvider(tripId).future);
+    final members = ref.watch(membersProvider(tripId).future);
+    return findFilesElsewhere(
+      trip: await trip,
+      members: await members,
+      files: files,
+      rows: [
+        for (final e in await expenses)
+          (id: e.id, fileName: e.receiptFileName, addedBy: e.addedBy),
+      ],
+    );
+  },
+);

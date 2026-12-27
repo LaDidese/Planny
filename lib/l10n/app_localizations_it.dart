@@ -1296,4 +1296,19 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get tripDeleteShared =>
       'Il viaggio sparisce anche per gli altri membri.';
+
+  @override
+  String get documentShared => 'Visibile a tutti';
+
+  @override
+  String get documentSharedHint =>
+      'Gli altri membri vedranno titolo e dettagli; il file resta sul tuo telefono';
+
+  @override
+  String fileElsewhere(String name) {
+    return 'File sul telefono di $name';
+  }
+
+  @override
+  String get fileElsewhereUnknown => 'File sul telefono di un altro membro';
 }

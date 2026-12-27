@@ -16,6 +16,7 @@ class ExpenseTile extends StatelessWidget {
     required this.baseCurrency,
     required this.onTap,
     this.onReceipt,
+    this.receiptElsewhere,
   });
 
   final Expense expense;
@@ -25,11 +26,19 @@ class ExpenseTile extends StatelessWidget {
   /// Apre lo scontrino; null se la spesa non ne ha uno.
   final VoidCallback? onReceipt;
 
+  /// "File sul telefono di …": il pulsante dello scontrino è spento.
+  final String? receiptElsewhere;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final style = categoryStyle(context, expense.category);
     final onReceipt = this.onReceipt;
+    final lines = [
+      if (expense.fxProvisional)
+        AppLocalizations.of(context).expenseRateProvisional,
+      ?receiptElsewhere,
+    ];
 
     return ListTile(
       contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 12),
@@ -44,14 +53,20 @@ class ExpenseTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
       ),
       // Cambio di riserva: si aggiorna da solo quando c'è rete.
-      subtitle: expense.fxProvisional
-          ? Text(
-              AppLocalizations.of(context).expenseRateProvisional,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            )
-          : null,
+      subtitle: lines.isEmpty
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final line in lines)
+                  Text(
+                    line,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -59,7 +74,7 @@ class ExpenseTile extends StatelessWidget {
             IconButton(
               tooltip: AppLocalizations.of(context).receiptTitle,
               icon: const Icon(Icons.receipt_long, size: 20),
-              onPressed: onReceipt,
+              onPressed: receiptElsewhere == null ? onReceipt : null,
             ),
           Column(
             mainAxisSize: MainAxisSize.min,

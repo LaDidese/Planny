@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +18,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../documents/data/document_file_store.dart';
 import '../../documents/data/documents_table.dart';
 import '../../documents/ui/add_document_sheet.dart';
+import '../../members/data/files_elsewhere.dart';
 import '../../trips/data/trip_providers.dart';
 import '../../trips/data/trip_timing.dart';
 import '../data/expense_providers.dart';
@@ -77,6 +79,11 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
 
   /// Lo scontrino attuale (nome del file in `receipts/`), o null.
   String? _receipt;
+
+  /// All'apertura: lo scontrino della spesa se è sul telefono di un altro
+  /// membro, e il suo nome.
+  String? _receiptElsewhere;
+  String? _receiptOwner;
 
   /// Scontrini copiati in questa apertura del modulo.
   final _sessionReceipts = <String>{};
@@ -143,6 +150,21 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     final last = expense == null
         ? await _repo.lastCurrency(widget.tripId)
         : null;
+    // Prima di mostrare il modulo, così lo scontrino non cambia dopo.
+    final elsewhere = expense?.receiptFileName == null
+        ? const <String, String?>{}
+        : await findFilesElsewhere(
+            trip: trip,
+            files: ref.read(receiptFileStoreProvider),
+            members: await _members(),
+            rows: [
+              (
+                id: expense!.id,
+                fileName: expense.receiptFileName,
+                addedBy: expense.addedBy,
+              ),
+            ],
+          );
     if (!mounted) return;
 
     final now = ref.read(clockProvider)();
@@ -161,6 +183,10 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
         );
         _noteController.text = expense.note ?? '';
         _receipt = expense.receiptFileName;
+        if (elsewhere.containsKey(expense.id)) {
+          _receiptElsewhere = expense.receiptFileName;
+          _receiptOwner = elsewhere[expense.id];
+        }
         if (expense.currency != trip.baseCurrency) {
           _quote = FxQuote(
             rate: expense.fxRateToBase,
@@ -179,6 +205,14 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
       }
     });
     if (expense == null) _requestQuote();
+  }
+
+  /// I membri del viaggio, letti una volta.
+  Future<List<Member>> _members() {
+    final db = ref.read(appDatabaseProvider);
+    return (db.select(db.members)
+          ..where((m) => m.tripId.equals(widget.tripId) & m.deletedAt.isNull()))
+        .get();
   }
 
   /// L'importo salvato riscritto nel campo, all'italiana e senza punti
@@ -405,6 +439,9 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
           date: _date!,
           note: _noteController.text,
           receiptFileName: _receipt,
+          addedBy: addedByFor(
+            ref.read(tripProvider(widget.tripId)).value ?? _trip,
+          ),
         );
       }
       _saved = true;
@@ -618,6 +655,9 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
               _ReceiptSection(
                 fileName: _receipt,
                 files: _receipts,
+                elsewhere: _receipt != null && _receipt == _receiptElsewhere
+                    ? fileElsewhereLabel(l10n, _receiptOwner)
+                    : null,
                 onAttach: _saving ? null : _attachReceipt,
                 onOpen: _openReceipt,
                 onRemove: _saving
@@ -675,6 +715,7 @@ class _ReceiptSection extends StatelessWidget {
   const _ReceiptSection({
     required this.fileName,
     required this.files,
+    required this.elsewhere,
     required this.onAttach,
     required this.onOpen,
     required this.onRemove,
@@ -682,6 +723,9 @@ class _ReceiptSection extends StatelessWidget {
 
   final String? fileName;
   final ReceiptFiles files;
+
+  /// "File sul telefono di …": lo scontrino non si apre.
+  final String? elsewhere;
   final VoidCallback? onAttach;
   final VoidCallback onOpen;
   final VoidCallback? onRemove;
@@ -734,20 +778,35 @@ class _ReceiptSection extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: Wrap(
-            spacing: 4,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextButton(
-                onPressed: onOpen,
-                child: Text(l10n.expenseReceiptOpen),
-              ),
-              TextButton(
-                onPressed: onAttach,
-                child: Text(l10n.expenseReceiptReplace),
-              ),
-              TextButton(
-                onPressed: onRemove,
-                child: Text(l10n.expenseReceiptRemove),
+              if (elsewhere case final label?)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 12),
+                  child: Text(
+                    label,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              Wrap(
+                spacing: 4,
+                children: [
+                  TextButton(
+                    onPressed: elsewhere == null ? onOpen : null,
+                    child: Text(l10n.expenseReceiptOpen),
+                  ),
+                  TextButton(
+                    onPressed: onAttach,
+                    child: Text(l10n.expenseReceiptReplace),
+                  ),
+                  TextButton(
+                    onPressed: onRemove,
+                    child: Text(l10n.expenseReceiptRemove),
+                  ),
+                ],
               ),
             ],
           ),

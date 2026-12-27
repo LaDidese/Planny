@@ -522,5 +522,10 @@
   "leaveTripDone": "Sei uscito dal viaggio",
   "leaveTripNeedsNetwork": "Serve la rete per uscire dal viaggio",
   "leaveTripNeedsAccount": "Per uscire dal viaggio accedi con il tuo account",
-  "tripDeleteShared": "Il viaggio sparisce anche per gli altri membri."
+  "tripDeleteShared": "Il viaggio sparisce anche per gli altri membri.",
+  "documentShared": "Visibile a tutti",
+  "documentSharedHint": "Gli altri membri vedranno titolo e dettagli; il file resta sul tuo telefono",
+  "fileElsewhere": "File sul telefono di {name}",
+  "@fileElsewhere": { "placeholders": { "name": { "type": "String" } } },
+  "fileElsewhereUnknown": "File sul telefono di un altro membro"
 }

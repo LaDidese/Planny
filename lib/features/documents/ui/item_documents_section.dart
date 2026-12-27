@@ -12,6 +12,7 @@ import 'package:tplanner/features/documents/ui/document_kind_icon.dart';
 import 'package:tplanner/features/documents/ui/documents_screen.dart';
 import 'package:tplanner/features/documents/ui/pick_trip_document_sheet.dart';
 import 'package:tplanner/features/itinerary/data/itinerary_providers.dart';
+import 'package:tplanner/features/members/data/files_elsewhere.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
 
 /// Indirizzo dei documenti aperti dall'Itinerario: le pagine si aprono
@@ -37,23 +38,51 @@ VoidCallback? itemTicketTap(
   List<Document>? documents,
 ) => documentsTap(context, itineraryDocumentsPath(tripId), documents);
 
+/// Un tocco è in attesa di sapere quali file ci sono: un secondo tocco non
+/// apre un'altra pagina.
+bool _checkingFiles = false;
+
 /// Come [itemTicketTap], con le pagine sotto [base] (l'indirizzo dei
 /// documenti della scheda da cui si aprono, es. [checklistDocumentsPath]).
+///
+/// Un documento con il file sul telefono di un altro non si apre: il foglio
+/// lo elenca con la scritta di chi ce l'ha.
 VoidCallback? documentsTap(
   BuildContext context,
   String base,
   List<Document>? documents,
 ) {
   if (documents == null || documents.isEmpty) return null;
-  if (documents.length == 1) {
-    return () => context.push('$base/${documents.single.id}');
-  }
   return () async {
-    final chosen = await showDocumentChoiceSheet(
-      context,
-      title: AppLocalizations.of(context).itemDocumentsChoose,
-      documents: documents,
-    );
+    if (_checkingFiles) return;
+    _checkingFiles = true;
+    final FilesElsewhere elsewhere;
+    try {
+      elsewhere = await readDocumentsElsewhere(
+        ProviderScope.containerOf(context, listen: false),
+        documents,
+      );
+    } finally {
+      _checkingFiles = false;
+    }
+    if (!context.mounted) return;
+    var chosen = documents.length == 1 && elsewhere.isEmpty
+        ? documents.single
+        : null;
+    if (chosen == null) {
+      final l10n = AppLocalizations.of(context);
+      chosen = await showDocumentChoiceSheet(
+        context,
+        title: documents.length == 1
+            ? l10n.itemDocuments
+            : l10n.itemDocumentsChoose,
+        documents: documents,
+        unavailable: {
+          for (final MapEntry(:key, :value) in elsewhere.entries)
+            key: fileElsewhereLabel(l10n, value),
+        },
+      );
+    }
     if (chosen != null && context.mounted) {
       await context.push('$base/${chosen.id}');
     }
@@ -203,6 +232,7 @@ class ItemDocumentsSection extends ConsumerWidget {
             )
             .value ??
         [];
+    final elsewhere = ref.watch(documentsElsewhereProvider(tripId));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -214,7 +244,8 @@ class ItemDocumentsSection extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 8),
-        if (linked.isNotEmpty)
+        // Le righe compaiono quando si sa quali file mancano.
+        if (linked.isNotEmpty && (elsewhere.hasValue || elsewhere.hasError))
           ListBlock(
             children: [
               for (final doc in linked)
@@ -225,7 +256,12 @@ class ItemDocumentsSection extends ConsumerWidget {
                   ),
                   leading: DocumentIconSquare(kind: doc.kind),
                   title: Text(doc.title),
-                  onTap: () => context.push('$_base/${doc.id}'),
+                  subtitle: elsewhere.value?.containsKey(doc.id) ?? false
+                      ? Text(fileElsewhereLabel(l10n, elsewhere.value![doc.id]))
+                      : null,
+                  onTap: elsewhere.value?.containsKey(doc.id) ?? false
+                      ? null
+                      : () => context.push('$_base/${doc.id}'),
                   trailing: IconButton(
                     icon: const Icon(Icons.link_off),
                     tooltip: l10n.itemDocumentsUnlink,

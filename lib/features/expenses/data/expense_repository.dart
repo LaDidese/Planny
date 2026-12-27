@@ -45,6 +45,7 @@ class ExpenseRepository {
     required DateTime date,
     String? note,
     String? receiptFileName,
+    String? addedBy,
   }) async {
     final id = newId();
     await _db
@@ -64,6 +65,7 @@ class ExpenseRepository {
             date: calendarDateUtc(date),
             note: Value(_cleanNote(note)),
             receiptFileName: Value(receiptFileName),
+            addedBy: Value(addedBy),
           ),
         );
     return id;

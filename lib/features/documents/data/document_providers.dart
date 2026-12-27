@@ -1,7 +1,10 @@
+import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../members/data/files_elsewhere.dart';
+import '../../members/data/member_providers.dart';
 import '../../trips/data/trip_providers.dart';
 import 'document_file_store.dart';
 import 'document_repository.dart';
@@ -86,3 +89,49 @@ final tripChecklistDocumentsProvider =
       }
       return byItem;
     });
+
+Iterable<({String id, String? fileName, String? addedBy})> _fileRows(
+  List<Document> documents,
+) => [
+  for (final d in documents)
+    (id: d.id, fileName: d.fileName, addedBy: d.addedBy),
+];
+
+/// I documenti di un viaggio il cui file è sul telefono di un altro membro
+/// (parametro: tripId).
+final documentsElsewhereProvider =
+    FutureProvider.family<FilesElsewhere, String>((ref, tripId) async {
+      final files = ref.watch(documentFileStoreProvider);
+      final trip = ref.watch(tripProvider(tripId).future);
+      final documents = ref.watch(documentsProvider(tripId).future);
+      final members = ref.watch(membersProvider(tripId).future);
+      return findFilesElsewhere(
+        trip: await trip,
+        members: await members,
+        files: files,
+        rows: _fileRows(await documents),
+      );
+    });
+
+/// Come [documentsElsewhereProvider], letto una volta sola al momento di un
+/// tocco (per i pulsanti che non tengono in ascolto il provider).
+Future<FilesElsewhere> readDocumentsElsewhere(
+  ProviderContainer container,
+  List<Document> documents,
+) async {
+  final db = container.read(appDatabaseProvider);
+  final files = container.read(documentFileStoreProvider);
+  final tripId = documents.first.tripId;
+  final trip = await (db.select(
+    db.trips,
+  )..where((t) => t.id.equals(tripId))).getSingleOrNull();
+  final members = await (db.select(
+    db.members,
+  )..where((m) => m.tripId.equals(tripId) & m.deletedAt.isNull())).get();
+  return findFilesElsewhere(
+    trip: trip,
+    members: members,
+    files: files,
+    rows: _fileRows(documents),
+  );
+}

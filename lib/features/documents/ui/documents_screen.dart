@@ -17,6 +17,7 @@ import 'package:tplanner/features/documents/ui/add_document_sheet.dart';
 import 'package:tplanner/features/documents/ui/document_kind_icon.dart';
 import 'package:tplanner/features/itinerary/data/itinerary_providers.dart';
 import 'package:tplanner/features/itinerary/data/itinerary_view.dart';
+import 'package:tplanner/features/members/data/files_elsewhere.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
 
 /// Dove sta una voce dell'itinerario: numero del giorno (null se la data
@@ -126,6 +127,10 @@ class DocumentsScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final documents = ref.watch(documentsProvider(tripId));
     final view = ref.watch(itineraryViewProvider(tripId));
+    final elsewhere = ref.watch(documentsElsewhereProvider(tripId));
+    // Si aspetta anche di sapere quali file mancano: le righe non crescono
+    // dopo essere comparse.
+    final checking = !elsewhere.hasValue && !elsewhere.hasError;
     // Le voci cancellate non ci sono: il documento vale come non collegato.
     final checklistTitles = {
       for (final i in ref.watch(checklistItemsProvider(tripId)).value ?? [])
@@ -139,7 +144,7 @@ class DocumentsScreen extends ConsumerWidget {
         title: l10n.moreDocuments,
         child: Center(child: Text(error.toString())),
       );
-    } else if (!documents.hasValue || !view.hasValue) {
+    } else if (!documents.hasValue || !view.hasValue || checking) {
       body = _UnderTitle(
         title: l10n.moreDocuments,
         child: const Center(child: CircularProgressIndicator()),
@@ -174,6 +179,14 @@ class DocumentsScreen extends ConsumerWidget {
                       entry: entry,
                       checklistTitle:
                           checklistTitles[entry.document.checklistItemId],
+                      elsewhere:
+                          elsewhere.value?.containsKey(entry.document.id) ??
+                              false
+                          ? fileElsewhereLabel(
+                              l10n,
+                              elsewhere.value![entry.document.id],
+                            )
+                          : null,
                       onTap: () => context.push('$_base/${entry.document.id}'),
                     ),
                 ],
@@ -271,29 +284,38 @@ class _DocumentTile extends StatelessWidget {
   const _DocumentTile({
     required this.entry,
     required this.checklistTitle,
+    required this.elsewhere,
     required this.onTap,
   });
 
   final DocumentEntry entry;
   final String? checklistTitle;
+
+  /// "File sul telefono di …": il documento non si apre.
+  final String? elsewhere;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final subtitle = documentPlaceLabel(
+    final place = documentPlaceLabel(
       context,
       entry,
       checklistTitle: checklistTitle,
     );
+    final lines = [?place, ?elsewhere];
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       leading: DocumentIconSquare(kind: entry.document.kind),
       title: Text(entry.document.title),
-      subtitle: subtitle == null
+      subtitle: lines.isEmpty
           ? null
-          : Text(subtitle, overflow: TextOverflow.ellipsis, maxLines: 2),
-      onTap: onTap,
+          : Text(
+              lines.join('\n'),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 3,
+            ),
+      onTap: elsewhere == null ? onTap : null,
     );
   }
 }

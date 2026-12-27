@@ -68,6 +68,8 @@ class DocumentRepository {
     required String title,
     String? itemId,
     String? checklistItemId,
+    bool shared = false,
+    String? addedBy,
   }) async {
     final id = newId();
     final fileName = await _files.import(sourcePath, id);
@@ -83,6 +85,8 @@ class DocumentRepository {
               fileName: fileName,
               itemId: Value(itemId),
               checklistItemId: Value(checklistItemId),
+              shared: Value(shared),
+              addedBy: Value(addedBy),
             ),
           );
     } catch (_) {
@@ -136,6 +140,14 @@ class DocumentRepository {
       rethrow;
     }
     if (current.fileName != fileName) await _files.delete(current.fileName);
+  }
+
+  /// Comune (visibile a tutti i membri del viaggio) o personale. `addedBy`
+  /// resta com'è.
+  Future<void> setShared(String id, bool shared) async {
+    await (_db.update(_db.documents)..where((d) => d.id.equals(id))).write(
+      DocumentsCompanion(shared: Value(shared), updatedAt: Value(nowUtc())),
+    );
   }
 
   /// Collega il documento a una voce, o lo scollega con null.

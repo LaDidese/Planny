@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:tplanner/app/theme.dart';
 import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/utils/dates.dart';
@@ -17,6 +18,8 @@ import 'package:tplanner/features/documents/data/document_providers.dart';
 import 'package:tplanner/features/documents/ui/add_document_sheet.dart';
 import 'package:tplanner/features/itinerary/data/itinerary_providers.dart';
 import 'package:tplanner/features/itinerary/data/itinerary_view.dart';
+import 'package:tplanner/features/members/data/files_elsewhere.dart';
+import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
 
 /// Modulo per creare o modificare un documento.
@@ -81,6 +84,10 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
   /// poi cancellata (il menu mostra "Nessuna") resta nel database, e
   /// l'Annulla della checklist continua a funzionare.
   bool _checklistTouched = false;
+
+  /// "Visibile a tutti", solo nei viaggi condivisi; in modifica si salva se
+  /// diverso da com'è nel database.
+  bool _shared = false;
   bool _saving = false;
 
   /// Per cancellare la copia temporanea del file scelto se si esce senza
@@ -97,6 +104,11 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
     // database riempio i campi una volta sola.
     ref.listenManual(
       itineraryViewProvider(widget.tripId),
+      (_, _) => _fillOnce(),
+      fireImmediately: true,
+    );
+    ref.listenManual(
+      tripProvider(widget.tripId),
       (_, _) => _fillOnce(),
       fireImmediately: true,
     );
@@ -134,6 +146,8 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
     if (view == null) return;
     final checklist = ref.read(checklistViewProvider(widget.tripId)).value;
     if (checklist == null) return;
+    // Anche il viaggio: l'interruttore compare insieme al resto del modulo.
+    if (!ref.read(tripProvider(widget.tripId)).hasValue) return;
     Document? doc;
     if (_isEdit) {
       doc = ref.read(documentProvider(widget.documentId!)).value;
@@ -156,6 +170,7 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
           : null;
       if (doc != null) {
         _titleController.text = doc.title;
+        _shared = doc.shared;
       }
     });
   }
@@ -210,6 +225,8 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     final repo = ref.read(documentRepositoryProvider);
+    final trip = ref.read(tripProvider(widget.tripId)).value;
+    final isSharedTrip = trip?.sharedAt != null;
     try {
       if (_isEdit) {
         await repo.updateDocument(
@@ -225,6 +242,10 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
             _liveChecklistItemId(),
           );
         }
+        final doc = ref.read(documentProvider(widget.documentId!)).value;
+        if (isSharedTrip && doc != null && doc.shared != _shared) {
+          await repo.setShared(widget.documentId!, _shared);
+        }
       } else {
         await repo.createDocument(
           tripId: widget.tripId,
@@ -234,6 +255,8 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
             ref.read(itineraryViewProvider(widget.tripId)).value ?? _view!,
           ),
           checklistItemId: _liveChecklistItemId(),
+          shared: isSharedTrip && _shared,
+          addedBy: addedByFor(trip),
         );
       }
       if (mounted) Navigator.of(context).pop();
@@ -528,6 +551,8 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
         view == null &&
         ref.watch(documentProvider(widget.documentId!)) is AsyncData &&
         ref.watch(documentProvider(widget.documentId!)).value == null;
+    final isSharedTrip =
+        ref.watch(tripProvider(widget.tripId)).value?.sharedAt != null;
     final noSource = !_isEdit && widget.sourcePath == null;
     final canSave = !_saving && view != null && !noSource;
 
@@ -569,6 +594,21 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
                     _itemField(l10n, view),
                     const SizedBox(height: 8),
                     _checklistField(l10n),
+                    if (isSharedTrip) ...[
+                      const SizedBox(height: AppSpacing.field),
+                      SwitchListTile(
+                        // Il testo allineato a quello dei campi.
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                        ),
+                        title: Text(l10n.documentShared),
+                        subtitle: Text(l10n.documentSharedHint),
+                        value: _shared,
+                        onChanged: _saving
+                            ? null
+                            : (value) => setState(() => _shared = value),
+                      ),
+                    ],
                     const SizedBox(height: 32),
                     // "Salva" pieno a tutta larghezza, alto 48.
                     FilledButton.icon(

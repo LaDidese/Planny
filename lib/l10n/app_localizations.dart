@@ -2220,6 +2220,30 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Il viaggio sparisce anche per gli altri membri.'**
   String get tripDeleteShared;
+
+  /// No description provided for @documentShared.
+  ///
+  /// In it, this message translates to:
+  /// **'Visibile a tutti'**
+  String get documentShared;
+
+  /// No description provided for @documentSharedHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Gli altri membri vedranno titolo e dettagli; il file resta sul tuo telefono'**
+  String get documentSharedHint;
+
+  /// No description provided for @fileElsewhere.
+  ///
+  /// In it, this message translates to:
+  /// **'File sul telefono di {name}'**
+  String fileElsewhere(String name);
+
+  /// No description provided for @fileElsewhereUnknown.
+  ///
+  /// In it, this message translates to:
+  /// **'File sul telefono di un altro membro'**
+  String get fileElsewhereUnknown;
 }
 
 class _AppLocalizationsDelegate

@@ -13,6 +13,7 @@ import 'package:tplanner/features/documents/data/document_providers.dart';
 import 'package:tplanner/features/documents/data/documents_table.dart';
 import 'package:tplanner/features/documents/data/screen_brightness_controller.dart';
 import 'package:tplanner/features/documents/ui/add_document_sheet.dart';
+import 'package:tplanner/features/members/data/files_elsewhere.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
 
 /// Costruisce la vista di un PDF; [onError] va chiamata se il file non si
@@ -359,6 +360,33 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
     );
   }
 
+  /// Il file è sul telefono di un altro membro: solo la scritta, senza
+  /// azioni (il documento non è di questo telefono).
+  Widget _fileElsewhere(String label) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.phone_iphone_outlined,
+              size: 64,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              label,
+              style: theme.textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _content(Document doc) {
     final key = _fileKey;
     return DocumentFileView(
@@ -379,6 +407,13 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
     final doc = _gone ? null : async.value;
     final fileShown =
         doc != null && _file != null && _fileExists == true && !_unreadable;
+    // Si guarda solo se il file manca.
+    final elsewhere = doc != null && _fileExists == false
+        ? ref.watch(documentsElsewhereProvider(widget.tripId))
+        : null;
+    final checking =
+        elsewhere != null && !elsewhere.hasValue && !elsewhere.hasError;
+    final isElsewhere = elsewhere?.value?.containsKey(doc!.id) ?? false;
 
     final Widget body;
     if (_gone) {
@@ -388,8 +423,12 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
       body = const Center(child: CircularProgressIndicator());
     } else if (doc == null) {
       body = Center(child: Text(l10n.documentNotFound));
-    } else if (_fileExists == null) {
+    } else if (_fileExists == null || checking) {
       body = const Center(child: CircularProgressIndicator());
+    } else if (isElsewhere) {
+      body = _fileElsewhere(
+        fileElsewhereLabel(l10n, elsewhere!.value![doc.id]),
+      );
     } else if (!fileShown) {
       body = _missingFile(l10n);
     } else {
@@ -409,7 +448,7 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
               selectedIcon: const Icon(Icons.brightness_high),
               onPressed: _toggleQr,
             ),
-          if (doc != null)
+          if (doc != null && !checking && !isElsewhere)
             IconButton(
               tooltip: l10n.documentEditAction,
               icon: const Icon(Icons.edit_outlined),

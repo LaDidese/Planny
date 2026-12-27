@@ -8,6 +8,7 @@ import '../../documents/data/document_file_store.dart';
 import '../../documents/data/screen_brightness_controller.dart';
 import '../../documents/ui/document_viewer_screen.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../members/data/files_elsewhere.dart';
 import '../data/expense_providers.dart';
 
 /// Lo scontrino di una spesa a tutto schermo, con la luminosità al
@@ -89,7 +90,7 @@ class _ReceiptViewerScreenState extends ConsumerState<ReceiptViewerScreen> {
     });
   }
 
-  Widget _unavailable(BuildContext context) {
+  Widget _unavailable(BuildContext context, {String? elsewhere}) {
     final theme = Theme.of(context);
     return Center(
       child: Padding(
@@ -104,7 +105,7 @@ class _ReceiptViewerScreenState extends ConsumerState<ReceiptViewerScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              AppLocalizations.of(context).receiptUnavailable,
+              elsewhere ?? AppLocalizations.of(context).receiptUnavailable,
               style: theme.textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),
@@ -124,12 +125,25 @@ class _ReceiptViewerScreenState extends ConsumerState<ReceiptViewerScreen> {
     final fileName = widget.fileName ?? async?.value?.receiptFileName;
     final loaded = async == null || async.hasValue;
 
+    // Il file manca: forse è sul telefono di un altro membro.
+    final elsewhere = expenseId != null && _exists == false
+        ? ref.watch(expensesElsewhereProvider(widget.tripId))
+        : null;
+    final checking =
+        elsewhere != null && !elsewhere.hasValue && !elsewhere.hasError;
+
     final Widget body;
     if (!loaded ||
+        checking ||
         (fileName != null && (_checkedName != fileName || _exists == null))) {
       body = const Center(child: CircularProgressIndicator());
     } else if (fileName == null || _exists != true || _unreadable) {
-      body = _unavailable(context);
+      body = _unavailable(
+        context,
+        elsewhere: elsewhere?.value?.containsKey(expenseId) ?? false
+            ? fileElsewhereLabel(l10n, elsewhere!.value![expenseId])
+            : null,
+      );
     } else {
       body = DocumentFileView(
         key: ValueKey(fileName),

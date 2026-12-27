@@ -14,6 +14,7 @@ import 'package:tplanner/features/expenses/data/expense_providers.dart';
 import 'package:tplanner/features/expenses/data/expense_summary.dart';
 import 'package:tplanner/features/expenses/ui/expense_summary_card.dart';
 import 'package:tplanner/features/expenses/ui/expense_tile.dart';
+import 'package:tplanner/features/members/data/files_elsewhere.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
 
@@ -31,12 +32,16 @@ class ExpensesScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final expenses = ref.watch(expensesProvider(tripId));
     final trip = ref.watch(tripProvider(tripId));
+    final elsewhere = ref.watch(expensesElsewhereProvider(tripId));
+    // Si aspetta anche di sapere quali scontrini mancano: le righe non
+    // crescono dopo essere comparse.
+    final checking = !elsewhere.hasValue && !elsewhere.hasError;
 
     final Widget body;
     if (expenses.hasError || trip.hasError) {
       final error = expenses.hasError ? expenses.error : trip.error;
       body = _UnderTitle(child: Center(child: Text(error.toString())));
-    } else if (!expenses.hasValue || !trip.hasValue) {
+    } else if (!expenses.hasValue || !trip.hasValue || checking) {
       body = const _UnderTitle(
         child: Center(child: CircularProgressIndicator()),
       );
@@ -91,6 +96,13 @@ class ExpensesScreen extends ConsumerWidget {
                             expense: e,
                             baseCurrency: baseCurrency,
                             onTap: () => context.push('$_base/${e.id}'),
+                            receiptElsewhere:
+                                elsewhere.value?.containsKey(e.id) ?? false
+                                ? fileElsewhereLabel(
+                                    l10n,
+                                    elsewhere.value![e.id],
+                                  )
+                                : null,
                             onReceipt: e.receiptFileName == null
                                 ? null
                                 : () => context.push('$_base/${e.id}/receipt'),
