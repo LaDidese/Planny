@@ -161,11 +161,17 @@ class SharingService {
     if (own?.role == MemberRole.organizer) {
       throw StateError('L\'organizzatore non esce dal proprio viaggio');
     }
+    // Da qui il sincronizzatore sa che l'uscita è nostra: se scopre prima
+    // della risposta del cloud di non essere più membri, niente avviso.
+    engine.beginLeave(tripId);
     try {
       await remote.deleteMember(tripId, user.uid);
     } on RemoteRejected {
       // Le regole negano di cancellare un membro che non c'è più: si era
       // già fuori (tolti dall'organizzatore o usciti da un altro telefono).
+    } catch (_) {
+      engine.cancelLeave(tripId);
+      rethrow;
     }
     await engine.forgetTrip(tripId);
   }

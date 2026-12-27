@@ -30,8 +30,12 @@ class TripSettingsScreen extends ConsumerWidget {
     final archived = trip?.archivedAt != null;
     // Nei viaggi condivisi elimina (per tutti) solo l'organizzatore; gli
     // altri escono.
-    final participant =
-        ref.watch(participantTripIdsProvider).value?.contains(tripId) ?? false;
+    final roles = ref.watch(participantTripIdsProvider).value;
+    final participant = roles?.contains(tripId) ?? false;
+    // Finché non si sa il ruolo (viaggio o ruoli non ancora letti), la riga
+    // "Elimina viaggio" c'è ma è spenta: un partecipante non deve
+    // eliminare, e la pagina non salta quando arriva la risposta.
+    final roleKnown = trip != null && (trip.sharedAt == null || roles != null);
     if (participant) {
       // Tenuti pronti (account e sincronizzatore) per "Esci dal viaggio".
       ref.watch(currentUserProvider);
@@ -86,11 +90,18 @@ class TripSettingsScreen extends ConsumerWidget {
                     )
                   else
                     ListTile(
-                      leading: Icon(Icons.delete_outline, color: scheme.error),
+                      // Spenta: i colori "disattivato" del tema.
+                      leading: Icon(
+                        Icons.delete_outline,
+                        color: roleKnown ? scheme.error : null,
+                      ),
                       title: Text(
                         l10n.tripSettingsDelete,
-                        style: TextStyle(color: scheme.error),
+                        style: roleKnown
+                            ? TextStyle(color: scheme.error)
+                            : null,
                       ),
+                      enabled: roleKnown,
                       onTap: () => _delete(context, ref),
                     ),
                 ],

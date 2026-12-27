@@ -25,6 +25,52 @@ const _carla = AppUser(
   displayName: 'Carla',
 );
 
+/// Il cloud visto da un utente, ma `deleteMember` risponde solo dopo che
+/// l'elenco dei viaggi e il rifiuto della lettura sono già arrivati e il
+/// sincronizzatore li ha elaborati: come Firestore, che toglie subito il
+/// viaggio dall'elenco (scrittura locale) e nega l'ascolto prima che la
+/// cancellazione sia confermata.
+class _SlowDelete implements RemoteStore {
+  _SlowDelete(this._cloud, String uid) : _view = _cloud.asUser(uid);
+
+  final FakeRemoteStore _cloud;
+  final RemoteStore _view;
+
+  @override
+  Future<void> deleteMember(String tripId, String uid) async {
+    await _cloud.deleteMember(tripId, uid);
+    await pumpEventQueue(times: 200);
+  }
+
+  @override
+  Future<void> write(List<RemoteRow> rows) => _view.write(rows);
+
+  @override
+  Stream<List<RemoteRow>> watchTrip(String tripId) => _view.watchTrip(tripId);
+
+  @override
+  Stream<List<String>> watchMyTripIds(String uid) => _view.watchMyTripIds(uid);
+
+  @override
+  Future<void> createInvite({
+    required String code,
+    required String tripId,
+    required String createdBy,
+    required DateTime expiresAt,
+  }) => _view.createInvite(
+    code: code,
+    tripId: tripId,
+    createdBy: createdBy,
+    expiresAt: expiresAt,
+  );
+
+  @override
+  Future<void> deleteInvite(String code) => _view.deleteInvite(code);
+
+  @override
+  Future<InviteInfo?> readInvite(String code) => _view.readInvite(code);
+}
+
 /// Uscire dal viaggio, essere tolti, eliminazione da parte
 /// dell'organizzatore: tre telefoni (Anna organizzatrice, Bruno e Carla).
 void main() {
@@ -165,6 +211,46 @@ void main() {
       expect(writtenIds(), isNot(contains(pending)));
       // Chi esce da sé non riceve "Non fai più parte di…".
       expect(await watchRemovedTripNotices(b).first, isEmpty);
+    });
+
+    test('elenco e rifiuto della lettura prima della risposta di '
+        'deleteMember: nessun avviso per chi esce da sé', () async {
+      cloud.denyNonMembers = true;
+      final remote = _SlowDelete(cloud, _bruno.uid);
+      final engine = SyncEngine(
+        b,
+        remote,
+        accountUid: _bruno.uid,
+        debounce: Duration.zero,
+      )..start();
+      await pumpEventQueue(times: 50);
+
+      await SharingService(
+        b,
+        remote: remote,
+        engine: engine,
+      ).leave(tripId, _bruno);
+      await pumpEventQueue(times: 50);
+      await engine.stop();
+
+      expect((await trip(b))!.deletedAt, isNotNull);
+      expect(await watchRemovedTripNotices(b).first, isEmpty);
+    });
+
+    test('uscita fallita (senza rete): un rifiuto che arriva dopo dà di '
+        'nuovo l\'avviso', () async {
+      cloud.online = false;
+      await expectLater(
+        serviceOf(b, eb).leave(tripId, _bruno),
+        throwsA(isA<RemoteUnavailable>()),
+      );
+      cloud.online = true;
+      // Poi l'organizzatore lo toglie davvero.
+      await serviceOf(a, ea).removeMember(tripId, _bruno.uid);
+
+      await pull(eb);
+
+      expect(await watchRemovedTripNotices(b).first, hasLength(1));
     });
 
     test('senza rete: errore e niente cambia sul telefono', () async {

@@ -160,6 +160,9 @@ class SyncEngine {
   /// Ultima lettura negata (`RemoteRejected`) di `watchTrip` per viaggio.
   final _deniedAt = <String, int>{};
 
+  /// Viaggi da cui l'utente sta uscendo (vedi [beginLeave]).
+  final _leaving = <String>{};
+
   /// Lo stato attuale, poi ogni cambiamento; finisce con [stop].
   Stream<SyncStatus> get status => Stream.multi((controller) {
     controller.add(_status);
@@ -617,8 +620,23 @@ class SyncEngine {
   /// cloud): come quando lo toglie un altro, ma senza l'avviso "Non fai più
   /// parte di…". Passa dalla coda, quindi non si intreccia con un invio, e
   /// dopo nessuna riga del viaggio parte più.
-  Future<void> forgetTrip(String tripId) =>
-      _serial(() => _removeLocally(tripId, notify: false));
+  ///
+  /// Toglie anche un avviso già scritto: se l'elenco dei viaggi e il
+  /// rifiuto della lettura sono arrivati prima della risposta del cloud, il
+  /// viaggio può essere già stato tolto "da un altro".
+  Future<void> forgetTrip(String tripId) => _serial(() async {
+    await _removeLocally(tripId, notify: false);
+    await clearRemovedTripNotice(_db, tripId);
+    _leaving.remove(tripId);
+  });
+
+  /// Si sta uscendo da [tripId] (prima di cancellare il proprio membro nel
+  /// cloud): se nel frattempo il sincronizzatore scopre di non essere più
+  /// membro, toglie il viaggio senza l'avviso "Non fai più parte di…".
+  void beginLeave(String tripId) => _leaving.add(tripId);
+
+  /// L'uscita non è riuscita: un'eventuale rimozione dopo torna ad avvisare.
+  void cancelLeave(String tripId) => _leaving.remove(tripId);
 
   /// Il viaggio è stato tolto o eliminato da un altro: da ora il
   /// sincronizzatore lo ignora (prima si segna, poi si cancella, così
@@ -634,7 +652,9 @@ class SyncEngine {
       await (_db.update(_db.trips)..where((t) => t.id.equals(tripId))).write(
         TripsCompanion(remoteRemovedAt: Value(_clock())),
       );
-      if (notify) await addRemovedTripNotice(_db, tripId, trip.title);
+      if (notify && !_leaving.contains(tripId)) {
+        await addRemovedTripNotice(_db, tripId, trip.title);
+      }
     });
     await _deleteLocally(tripId);
   }

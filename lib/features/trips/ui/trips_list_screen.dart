@@ -83,8 +83,9 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
     final l10n = AppLocalizations.of(context);
     // ref.watch: legge il provider e ricostruisce la schermata quando cambia.
     final trips = ref.watch(tripsListProvider);
-    final participant =
-        ref.watch(participantTripIdsProvider).value ?? const <String>{};
+    // null finché non si sa (prima lettura): nei viaggi condivisi niente
+    // scorrimento distruttivo finché non si sa se si elimina o si esce.
+    final participant = ref.watch(participantTripIdsProvider).value;
     final now = ref.watch(clockProvider)();
 
     return Scaffold(
@@ -175,7 +176,7 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
     List<Trip> all,
     DateTime now,
     double side,
-    Set<String> participant,
+    Set<String>? participant,
   ) {
     final l10n = AppLocalizations.of(context);
     // Quando l'elenco nuovo non ha più una riga nascosta, la si dimentica.
@@ -208,7 +209,7 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
               SectionHeader.inBlock(l10n.tripsUpcoming),
               _swipeable(
                 split.upcoming.first,
-                leave: participant.contains(split.upcoming.first.id),
+                participant: participant,
                 radius: AppShapes.extraLarge,
                 child: _FeaturedTripCard(
                   trip: split.upcoming.first,
@@ -222,7 +223,7 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
                     for (final t in others)
                       _swipeable(
                         t,
-                        leave: participant.contains(t.id),
+                        participant: participant,
                         child: _TripRow(trip: t),
                       ),
                   ],
@@ -236,7 +237,7 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
                   for (final t in split.past)
                     _swipeable(
                       t,
-                      leave: participant.contains(t.id),
+                      participant: participant,
                       child: _TripRow(trip: t, past: true),
                     ),
                 ],
@@ -249,7 +250,7 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
                   for (final t in archived)
                     _swipeable(
                       t,
-                      leave: participant.contains(t.id),
+                      participant: participant,
                       child: _TripRow(trip: t, past: true),
                     ),
                 ],
@@ -270,12 +271,15 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
   Widget _swipeable(
     Trip trip, {
     required Widget child,
-    required bool leave,
+    required Set<String>? participant,
     double? radius,
   }) {
     final l10n = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final archived = trip.archivedAt != null;
+    final leave = participant?.contains(trip.id) ?? false;
+    // Ruolo non ancora letto: un partecipante non deve poter eliminare.
+    final roleUnknown = trip.sharedAt != null && participant == null;
     final swipe = Swipeable(
       key: ValueKey(_swipeKey(trip)),
       // Destra: archivia o ripristina (secondary). Sinistra: elimina (error).
@@ -284,11 +288,13 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
         iconColor: colors.onSecondary,
         icon: archived ? Icons.unarchive_outlined : Icons.archive_outlined,
       ),
-      end: SwipeAction(
-        color: colors.error,
-        iconColor: colors.onError,
-        icon: leave ? Icons.logout : Icons.delete_outline,
-      ),
+      end: roleUnknown
+          ? null
+          : SwipeAction(
+              color: colors.error,
+              iconColor: colors.onError,
+              icon: leave ? Icons.logout : Icons.delete_outline,
+            ),
       // Fuori da un blocco (la card in evidenza): i suoi angoli.
       borderRadius: radius == null
           ? BorderRadius.zero
@@ -319,7 +325,7 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
           CustomSemanticsAction(label: l10n.leaveTrip): () async {
             if (await confirmLeaveTrip(context, trip)) _leave(trip);
           }
-        else
+        else if (!roleUnknown)
           CustomSemanticsAction(label: l10n.tripSettingsDelete): () async {
             if (await confirmDeleteTrip(context, ref, trip.id)) _delete(trip);
           },

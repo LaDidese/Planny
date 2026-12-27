@@ -21,6 +21,7 @@ import 'package:tplanner/core/utils/clock.dart';
 import 'package:tplanner/features/documents/data/document_file_store.dart';
 import 'package:tplanner/features/documents/data/document_providers.dart';
 import 'package:tplanner/features/expenses/data/expense_providers.dart';
+import 'package:tplanner/features/members/data/member_providers.dart';
 import 'package:tplanner/features/members/data/members_table.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/features/trips/data/trip_repository.dart';
@@ -353,6 +354,83 @@ void main() {
 
       expect(find.text('Serve la rete per uscire dal viaggio'), findsOneWidget);
       expect(find.text('Giappone'), findsOneWidget);
+      await closeDatabase(tester, db.close);
+    });
+  });
+
+  group('ruolo non ancora letto', () {
+    // I ruoli non arrivano mai: come i primi istanti dopo l'apertura.
+    final pendingRoles = participantTripIdsProvider.overrideWith(
+      (ref) => Stream<Set<String>>.multi((_) {}),
+    );
+
+    testWidgets('Impostazioni: "Elimina viaggio" c\'è ma è spenta', (
+      tester,
+    ) async {
+      final id = await newTrip(
+        tester,
+        'Giappone',
+        sharedWith: 'ub',
+        role: MemberRole.participant,
+      );
+
+      await pump(
+        tester,
+        location: '/trips/$id/more/settings',
+        overrides: [pendingRoles],
+      );
+
+      final tile = tester.widget<ListTile>(
+        find.widgetWithText(ListTile, 'Elimina viaggio'),
+      );
+      expect(tile.enabled, isFalse);
+      await tester.tap(find.text('Elimina viaggio'));
+      await settle(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        await tester.runAsync(() => TripRepository(db).watchTrip(id).first),
+        isNotNull,
+      );
+      await closeDatabase(tester, db.close);
+    });
+
+    testWidgets('elenco: il viaggio condiviso non si fa scorrere per '
+        'eliminare', (tester) async {
+      await newTrip(tester, 'Primo', sharedWith: 'ua');
+      await newTrip(
+        tester,
+        'Giappone',
+        start: DateTime(2027, 6, 1),
+        sharedWith: 'ub',
+        role: MemberRole.participant,
+      );
+
+      await pump(tester, overrides: [pendingRoles]);
+      await tester.drag(find.text('Giappone'), const Offset(-500, 0));
+      await settle(tester);
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Giappone'), findsOneWidget);
+      await closeDatabase(tester, db.close);
+    });
+
+    testWidgets('un viaggio non condiviso si elimina come sempre', (
+      tester,
+    ) async {
+      final id = await newTrip(tester, 'Solo qui');
+
+      await pump(
+        tester,
+        location: '/trips/$id/more/settings',
+        overrides: [pendingRoles],
+      );
+
+      expect(
+        tester
+            .widget<ListTile>(find.widgetWithText(ListTile, 'Elimina viaggio'))
+            .enabled,
+        isTrue,
+      );
       await closeDatabase(tester, db.close);
     });
   });
