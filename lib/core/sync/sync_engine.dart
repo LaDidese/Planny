@@ -176,7 +176,9 @@ class SyncEngine {
   // ------------------------------------------------------------------ invio
 
   /// Invia le righe da inviare dei viaggi attivi, a gruppi di
-  /// [kMaxRowsPerWrite]; `pushedAt` si scrive solo dopo la conferma.
+  /// [kMaxRowsPerWrite] (alla prima condivisione prima viaggio e proprio
+  /// membro da soli, vedi [_chunks]); `pushedAt` si scrive solo dopo la
+  /// conferma.
   ///
   /// Un gruppo respinto si riprova riga per riga; le righe respinte si
   /// segnano e non ripartono finché non cambiano. Senza rete si ferma e
@@ -198,12 +200,7 @@ class SyncEngine {
         for (final row in rows)
           if (!_rejected.contains(row.rejectKey)) row,
       ];
-      for (var start = 0; start < toSend.length; start += kMaxRowsPerWrite) {
-        final end = start + kMaxRowsPerWrite;
-        final chunk = toSend.sublist(
-          start,
-          end > toSend.length ? toSend.length : end,
-        );
+      for (final chunk in _chunks(toSend)) {
         final outcome = await _send(chunk);
         if (outcome.sent > 0) pushedTrips.add(rows.first.meta.tripId);
         sent += outcome.sent;
@@ -265,6 +262,37 @@ class SyncEngine {
       }
     }
     return PushResult(sent: sent, rejected: rejected);
+  }
+
+  /// Le scritture di un viaggio, al massimo [kMaxRowsPerWrite] righe
+  /// ciascuna.
+  ///
+  /// Se il viaggio o il proprio membro non sono mai partiti (prima
+  /// condivisione, ingresso con un codice), vanno da soli nella prima
+  /// scrittura e le altre righe dopo: le regole controllano le righe con
+  /// `exists`/`get`, che vedono il cloud *prima* della scrittura, quindi un
+  /// gruppo con viaggio, membro e righe insieme sarebbe sempre respinto
+  /// (vedi il test "prima condivisione" in test/firestore_rules).
+  List<List<_Outgoing>> _chunks(List<_Outgoing> rows) {
+    bool isHead(_Outgoing row) =>
+        row.meta.pushedAt == null &&
+        (row.meta.collection == SyncCollection.trips ||
+            (row.meta.collection == SyncCollection.members &&
+                row.meta.id == accountUid));
+    final head = rows.where(isHead).toList();
+    final rest = head.isEmpty
+        ? rows
+        : rows.where((row) => !isHead(row)).toList();
+    return [
+      if (head.isNotEmpty) head,
+      for (var start = 0; start < rest.length; start += kMaxRowsPerWrite)
+        rest.sublist(
+          start,
+          start + kMaxRowsPerWrite > rest.length
+              ? rest.length
+              : start + kMaxRowsPerWrite,
+        ),
+    ];
   }
 
   List<List<_Outgoing>> _units(List<_Outgoing> chunk) {

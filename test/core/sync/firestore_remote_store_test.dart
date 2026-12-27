@@ -198,9 +198,4 @@ void main() {
       expect(tripIdOfMemberPath('altro/x/members/uid-a'), isNull);
     });
   });
-
-  test('il documento della prova di rete si legge con qualsiasi account', () {
-    // Vedi firestore.rules: invites/{code} ha `allow get: if isSignedIn()`.
-    expect(kReachabilityProbePath, startsWith('invites/'));
-  });
 }

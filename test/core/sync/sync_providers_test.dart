@@ -131,6 +131,31 @@ void main() {
     },
   );
 
+  test('da un account all\'altro senza uscire: sincronizzatore nuovo, il '
+      'vecchio fermato', () async {
+    auth = FakeAuthService(signedIn: anna)..addAccount(bruno, 'password2');
+    container = make();
+    await settle();
+    final first = container.read(syncEngineProvider)!;
+    final firstDone = Completer<void>();
+    first.status.listen((_) {}, onDone: firstDone.complete);
+    final seen = <String?>[];
+    container.listen(
+      syncEngineProvider,
+      (_, engine) => seen.add(engine?.accountUid),
+    );
+
+    // Accesso con Bruno mentre Anna è dentro: l'uid passa da A a B.
+    await auth.signIn(email: bruno.email, password: 'password2');
+    await settle();
+
+    final second = container.read(syncEngineProvider)!;
+    expect(second, isNot(same(first)));
+    expect(second.accountUid, bruno.uid);
+    expect(seen, [bruno.uid], reason: 'mai passato da null');
+    await firstDone.future.timeout(const Duration(seconds: 2));
+  });
+
   test('stesso account con il nome cambiato: stesso sincronizzatore', () async {
     auth = FakeAuthService(signedIn: anna);
     container = make();
@@ -190,8 +215,15 @@ void main() {
 
     test('con l\'account: lo stato del sincronizzatore', () async {
       auth = FakeAuthService(signedIn: anna);
+      // Con un viaggio condiviso: senza sincronizzatore sarebbe `paused`.
+      await sharedTrip();
       container = make();
       final status = await statusOf(container);
+      final engine = container.read(syncEngineProvider)!;
+      final own = await engine.status.first;
+      expect(status.state, own.state);
+      expect(status.pendingRows, own.pendingRows);
+      expect(status.errorMessage, own.errorMessage);
       expect(status.state, isNot(SyncState.paused));
     });
   });

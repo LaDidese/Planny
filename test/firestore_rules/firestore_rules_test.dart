@@ -469,6 +469,37 @@ void main() {
         );
       });
 
+      // Perché SyncEngine, alla prima condivisione, manda viaggio e
+      // organizzatore da soli e le righe dopo: le regole delle righe usano
+      // exists/get, che vedono il cloud prima della scrittura.
+      test('prima condivisione: viaggio, organizzatore e righe in una sola '
+          'scrittura negati; in due scritture permessi', () async {
+        final client = as(stranger);
+        final organizerRow = memberData(newTrip, stranger, 'organizer');
+        expect(
+          await client.commit({
+            'trips/$newTrip': tripData(newTrip),
+            member(newTrip, stranger): organizerRow,
+            'trips/$newTrip/stops/s-new': stopData(newTrip, 's-new'),
+          }),
+          denied,
+        );
+        expect(
+          await client.commit({
+            'trips/$newTrip': tripData(newTrip),
+            member(newTrip, stranger): organizerRow,
+          }),
+          allowed,
+        );
+        expect(
+          await client.commit({
+            'trips/$newTrip/stops/s-new': stopData(newTrip, 's-new'),
+            'trips/$newTrip/stops/s-two': stopData(newTrip, 's-two'),
+          }),
+          allowed,
+        );
+      });
+
       test('anche in due tempi: prima il membro, poi il viaggio', () async {
         final client = as(stranger);
         expect(

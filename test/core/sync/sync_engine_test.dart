@@ -403,8 +403,41 @@ void main() {
 
   // ---------------------------------------------------------------- gruppi
 
-  test('1200 righe: 3 scritture, tutte arrivate, viaggio e organizzatore '
-      'nella prima', () async {
+  test('prima condivisione: prima viaggio e organizzatore da soli, poi le '
+      'righe, nessun rifiuto', () async {
+    // Come le regole: le righe vedono il cloud prima della scrittura.
+    cloud.rowsNeedTripBefore = true;
+    final tripId = await sharedTripOnA(); // viaggio, 2 categorie, membro
+    await addItem(a, tripId, 'Tempio');
+
+    final result = await ea.pushPending();
+
+    expect(result.rejected, 0);
+    expect(result.sent, 5);
+    expect(cloud.writes, hasLength(2));
+    expect(
+      {for (final r in cloud.writes.first) '${r.collection.name}/${r.id}'},
+      {'trips/$tripId', 'members/$ua'},
+    );
+    expect(
+      cloud.writes[1].map((r) => r.collection),
+      everyElement(isNot(anyOf(SyncCollection.trips, SyncCollection.members))),
+    );
+    expect(cloud.writes[1], hasLength(3));
+    expect(await ea.pendingRows(), 0);
+
+    // Dopo, una modifica al viaggio e una riga vanno insieme.
+    cloud.writes.clear();
+    await (a.update(a.trips)..where((t) => t.id.equals(tripId))).write(
+      const TripsCompanion(title: Value('Giappone 2027')),
+    );
+    await addItem(a, tripId, 'Castello');
+    await ea.pushPending();
+    expect(cloud.writes.map((w) => w.length), [2]);
+  });
+
+  test('1200 righe: viaggio e organizzatore da soli, poi 3 scritture, tutte '
+      'arrivate', () async {
     final tripId = await sharedTripOnA(); // viaggio, 2 categorie, membro
     await a.batch((batch) {
       batch.insertAll(a.itineraryItems, [
@@ -421,22 +454,18 @@ void main() {
     final result = await ea.pushPending();
 
     expect(result.sent, 1200);
-    expect(cloud.writes.map((w) => w.length), [500, 500, 200]);
+    expect(cloud.writes.map((w) => w.length), [2, 500, 500, 198]);
     expect(await cloud.watchTrip(tripId).first, hasLength(1200));
-    final first = cloud.writes.first;
     expect(
-      first.any((r) => r.collection == SyncCollection.trips && r.id == tripId),
-      isTrue,
-    );
-    expect(
-      first.any((r) => r.collection == SyncCollection.members && r.id == ua),
-      isTrue,
+      {for (final r in cloud.writes.first) '${r.collection.name}/${r.id}'},
+      {'trips/$tripId', 'members/$ua'},
     );
   });
 
   test('app chiusa a metà invio: tutto arriva, nessuna riga due volte con '
       'dati diversi, pushedAt solo dopo la conferma', () async {
-    final losing = _LosingConfirmation(2);
+    // Scritture: viaggio e membro, 500 confermate, 500 senza conferma.
+    final losing = _LosingConfirmation(3);
     final engine = SyncEngine(a, losing, accountUid: ua);
     final tripId = await sharedTripOnA();
     await a.batch((batch) {
@@ -453,9 +482,9 @@ void main() {
 
     final first = await engine.pushPending();
     expect(first.offline, isTrue);
-    expect(first.sent, 500);
-    // La seconda scrittura è nel cloud ma senza conferma: pushedAt resta.
-    final lost = losing.writes[1];
+    expect(first.sent, 502);
+    // La terza scrittura è nel cloud ma senza conferma: pushedAt resta.
+    final lost = losing.writes[2];
     for (final row in lost.where(
       (r) => r.collection == SyncCollection.itineraryItems,
     )) {
@@ -469,7 +498,7 @@ void main() {
     await again.stop();
 
     expect(second.offline, isFalse);
-    expect(second.sent, 700);
+    expect(second.sent, 698);
     expect(await losing.watchTrip(tripId).first, hasLength(1200));
     final versions = <String, Map<String, Object?>>{};
     for (final row in losing.writes.expand((w) => w)) {

@@ -19,6 +19,13 @@ class FakeRemoteStore implements RemoteStore {
   /// [RemoteRejected] e si chiude, come un ascolto di Firestore negato.
   bool denyNonMembers = false;
 
+  /// true simula come le regole controllano le righe di un viaggio
+  /// (`isMember`, `tripAlive` con `exists`/`get`): guardano il cloud
+  /// *prima* della scrittura. Una riga che non sia del viaggio o di un
+  /// membro è respinta se il viaggio e almeno un suo membro non c'erano
+  /// già prima di questa [write].
+  bool rowsNeedTripBefore = false;
+
   /// Il cloud visto dall'utente [uid] (serve con [denyNonMembers]).
   RemoteStore asUser(String uid) => _UserView(this, uid);
 
@@ -40,6 +47,7 @@ class FakeRemoteStore implements RemoteStore {
     _checkOnline();
     for (final row in rows) {
       _checkAllowed(row.id);
+      if (rowsNeedTripBefore) _checkTripBefore(row);
     }
     for (final row in rows) {
       final key = (row.collection, row.tripId, row.id);
@@ -56,6 +64,24 @@ class FakeRemoteStore implements RemoteStore {
       );
     }
     _changes.add(null);
+  }
+
+  void _checkTripBefore(RemoteRow row) {
+    if (row.collection == SyncCollection.trips ||
+        row.collection == SyncCollection.members) {
+      return;
+    }
+    final tripBefore = _rows.containsKey((
+      SyncCollection.trips,
+      row.tripId,
+      row.tripId,
+    ));
+    final memberBefore = _rows.keys.any(
+      (key) => key.$1 == SyncCollection.members && key.$2 == row.tripId,
+    );
+    if (!tripBefore || !memberBefore) {
+      throw RemoteRejected('viaggio non ancora nel cloud: ${row.id}');
+    }
   }
 
   @override
