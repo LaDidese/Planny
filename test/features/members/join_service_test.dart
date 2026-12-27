@@ -296,19 +296,40 @@ void main() {
     expect(await items(), ['Tempio']);
   });
 
-  test('stesso telefono, altro account: il viaggio passa a lui', () async {
+  test('viaggio di un altro account sul telefono: rifiutato', () async {
     final carla = SyncEngine(annaDb, cloud, accountUid: 'uc');
     addTearDown(carla.stop);
+    final before = await annaDb.select(annaDb.trips).getSingle();
+    final membersBefore = await annaDb.select(annaDb.members).get();
 
-    await JoinService(annaDb, remote: cloud, engine: carla).join(
+    await expectLater(
+      JoinService(annaDb, remote: cloud, engine: carla).join(
+        code,
+        const AppUser(uid: 'uc', email: 'c@e.it', displayName: 'Carla'),
+      ),
+      throwsA(isA<TripOfOtherAccount>()),
+    );
+
+    expect(cloud.writes, isEmpty);
+    expect(await annaDb.select(annaDb.trips).getSingle(), before);
+    expect(await annaDb.select(annaDb.members).get(), membersBefore);
+  });
+
+  test('tolto con un account, rientra con un altro: si riscarica', () async {
+    await service.join(code, _bruno);
+    await removeBruno();
+    final carla = SyncEngine(db, cloud, accountUid: 'uc');
+    addTearDown(carla.stop);
+
+    await JoinService(db, remote: cloud, engine: carla).join(
       code,
       const AppUser(uid: 'uc', email: 'c@e.it', displayName: 'Carla'),
     );
 
-    final trip = await (annaDb.select(annaDb.trips)).getSingle();
+    final trip = (await localTrip())!;
     expect(trip.accountUid, 'uc');
+    expect(trip.remoteRemovedAt, isNull);
     expect(trip.deletedAt, isNull);
-    final members = await annaDb.select(annaDb.members).get();
-    expect(members.map((m) => m.uid), containsAll(['ua', 'uc']));
+    expect(await items(), ['Tempio']);
   });
 }

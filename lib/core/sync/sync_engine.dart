@@ -442,25 +442,20 @@ class SyncEngine {
   /// Scrive il viaggio [tripId] appena scaricato perché ci si è entrati con
   /// un codice ([rows] è l'elenco completo, con il proprio membro).
   ///
-  /// Prima chiude i conti con quello che il telefono ha già:
-  /// - copia tolta o cancellata (si rientra dopo essere usciti): si butta
-  ///   del tutto. Le sue righe hanno l'`updatedAt` della cancellazione, più
-  ///   recente di quello del cloud: con "vince la più recente" resterebbero
-  ///   cancellate, e poi partirebbero come cancellazioni;
-  /// - viaggio di un altro account su questo telefono: passa a questo.
+  /// Una copia tolta o cancellata (si rientra dopo essere usciti) prima si
+  /// butta del tutto: le sue righe hanno l'`updatedAt` della cancellazione,
+  /// più recente di quello del cloud, quindi con "vince la più recente"
+  /// resterebbero cancellate, e poi partirebbero come cancellazioni.
+  /// Una copia viva di un altro account non si tocca (come [applyRemote]).
   Future<void> applyJoinedTrip(String tripId, List<RemoteRow> rows) =>
       _serial(() async {
         final trip = _db.select(_db.trips)..where((t) => t.id.equals(tripId));
         final local = await trip.getSingleOrNull();
-        if (local != null) {
-          if (local.remoteRemovedAt != null || local.deletedAt != null) {
-            // Rimozione rimasta a metà: prima si tolgono i file.
-            if (local.deletedAt == null) await _deleteLocally(tripId);
-            await _purge(tripId);
-          } else if (local.accountUid != accountUid) {
-            await (_db.update(_db.trips)..where((t) => t.id.equals(tripId)))
-                .write(TripsCompanion(accountUid: Value(accountUid)));
-          }
+        if (local != null &&
+            (local.remoteRemovedAt != null || local.deletedAt != null)) {
+          // Rimozione rimasta a metà: prima si tolgono i file.
+          if (local.deletedAt == null) await _deleteLocally(tripId);
+          await _purge(tripId);
         }
         // Un rifiuto di lettura di prima dell'ingresso non conta più.
         _deniedAt.remove(tripId);

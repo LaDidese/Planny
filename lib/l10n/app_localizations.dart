@@ -2113,6 +2113,12 @@ abstract class AppLocalizations {
   /// **'Sei già in questo viaggio'**
   String get joinAlreadyMember;
 
+  /// No description provided for @joinOtherAccount.
+  ///
+  /// In it, this message translates to:
+  /// **'Questo viaggio è già sul telefono con un altro account'**
+  String get joinOtherAccount;
+
   /// No description provided for @joinNeedsNetwork.
   ///
   /// In it, this message translates to:

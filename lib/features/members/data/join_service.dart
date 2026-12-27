@@ -28,6 +28,15 @@ class AlreadyMember implements Exception {
   String toString() => 'AlreadyMember';
 }
 
+/// Il viaggio è già sul telefono, condiviso con un altro account: passarlo a
+/// questo manderebbe le sue modifiche sotto un altro nome.
+class TripOfOtherAccount implements Exception {
+  const TripOfOtherAccount();
+
+  @override
+  String toString() => 'TripOfOtherAccount';
+}
+
 /// Quanto si aspetta il viaggio prima di dire "senza rete".
 const kJoinTimeout = Duration(seconds: 15);
 
@@ -53,8 +62,8 @@ class JoinService {
 
   /// Restituisce l'ID del viaggio.
   ///
-  /// Errori: [InviteInvalid], [AlreadyMember], [NeedsAccount],
-  /// [RemoteUnavailable]. Si può ripetere dopo un errore.
+  /// Errori: [InviteInvalid], [AlreadyMember], [TripOfOtherAccount],
+  /// [NeedsAccount], [RemoteUnavailable]. Si può ripetere dopo un errore.
   Future<String> join(String code, AppUser user) async {
     final normalized = normalizeInviteCode(code);
     if (!isInviteCode(normalized)) throw const InviteInvalid();
@@ -71,7 +80,7 @@ class JoinService {
       throw const InviteInvalid();
     }
     final tripId = invite.tripId;
-    if (await _isMember(tripId, user.uid)) throw const AlreadyMember();
+    await _checkLocal(tripId, user.uid);
 
     // La scrittura può essere respinta anche se si è già membri nel cloud
     // (tentativo di prima fermato al download, o ingresso da un altro
@@ -113,7 +122,7 @@ class JoinService {
     }
 
     await engine.applyJoinedTrip(tripId, rows);
-    if (!await _isMember(tripId, user.uid)) {
+    if ((await _liveTrip(tripId))?.accountUid != user.uid) {
       throw const RemoteUnavailable('viaggio non scritto');
     }
     return tripId;
@@ -141,19 +150,21 @@ class JoinService {
     );
   }
 
-  /// Il viaggio è sul telefono, condiviso con [uid], non eliminato e non
-  /// tolto.
-  Future<bool> _isMember(String tripId, String uid) async {
-    final trip =
-        await (_db.select(_db.trips)..where(
-              (t) =>
-                  t.id.equals(tripId) &
-                  t.sharedAt.isNotNull() &
-                  t.accountUid.equals(uid) &
-                  t.deletedAt.isNull() &
-                  t.remoteRemovedAt.isNull(),
-            ))
-            .getSingleOrNull();
-    return trip != null;
+  /// Prima di scrivere nel cloud: il viaggio sul telefono, se c'è ed è
+  /// vivo, non deve essere già di [uid] né di un altro account.
+  Future<void> _checkLocal(String tripId, String uid) async {
+    final account = (await _liveTrip(tripId))?.accountUid;
+    if (account == uid) throw const AlreadyMember();
+    if (account != null) throw const TripOfOtherAccount();
   }
+
+  /// Il viaggio sul telefono, non eliminato e non tolto, o null.
+  Future<Trip?> _liveTrip(String tripId) =>
+      (_db.select(_db.trips)..where(
+            (t) =>
+                t.id.equals(tripId) &
+                t.deletedAt.isNull() &
+                t.remoteRemovedAt.isNull(),
+          ))
+          .getSingleOrNull();
 }

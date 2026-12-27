@@ -92,6 +92,8 @@ class _JoinTripSheetState extends ConsumerState<JoinTripSheet> {
       error = l10n.joinInvalid;
     } on AlreadyMember {
       error = l10n.joinAlreadyMember;
+    } on TripOfOtherAccount {
+      error = l10n.joinOtherAccount;
     } on RemoteUnavailable {
       error = l10n.joinNeedsNetwork;
     } on NeedsAccount {

@@ -1235,6 +1235,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get joinAlreadyMember => 'Sei già in questo viaggio';
 
   @override
+  String get joinOtherAccount =>
+      'Questo viaggio è già sul telefono con un altro account';
+
+  @override
   String get joinNeedsNetwork => 'Serve la rete per entrare';
 
   @override

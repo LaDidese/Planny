@@ -233,6 +233,33 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('viaggio di un altro account sul telefono', (tester) async {
+    await open(tester);
+    await join(tester);
+    GoRouter.of(tester.element(find.text('Oggi di $_tripId'))).go('/trips');
+    await settle(tester);
+    // Sullo stesso telefono entra un'altra persona.
+    await tester.runAsync(() async {
+      await auth.signOut();
+      auth.addAccount(
+        const AppUser(uid: 'uc', email: 'c@e.it', displayName: 'Carla'),
+        'password1',
+      );
+      await auth.signIn(email: 'c@e.it', password: 'password1');
+    });
+    await settle(tester);
+    cloud.writes.clear();
+
+    await join(tester);
+
+    expect(
+      find.text('Questo viaggio è già sul telefono con un altro account'),
+      findsOneWidget,
+    );
+    expect(cloud.writes, isEmpty);
+    await close(tester);
+  });
+
   testWidgets('senza rete; tornata la rete si entra', (tester) async {
     await open(tester);
     cloud.online = false;

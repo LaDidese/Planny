@@ -503,6 +503,7 @@
   "joinInProgress": "Ingresso in corso",
   "joinInvalid": "Codice non valido o scaduto",
   "joinAlreadyMember": "Sei già in questo viaggio",
+  "joinOtherAccount": "Questo viaggio è già sul telefono con un altro account",
   "joinNeedsNetwork": "Serve la rete per entrare",
   "joinNeedsAccount": "Per entrare in un viaggio serve un account"
 }
