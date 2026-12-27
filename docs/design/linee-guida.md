@@ -375,12 +375,20 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
   rimpicciolisce; VoiceOver lo legge lettera per lettera), "Vale fino al …";
   poi `FilledButton.icon` "Copia" (conferma con SnackBar) e `TextButton`
   "Nuovo codice". Senza codice o scaduto, la frase al posto del codice e senza
-  "Copia".
+  "Copia". Aprendo la pagina il codice si rilegge dal cloud (così è giusto
+  anche su un altro telefono dello stesso organizzatore); finché non arriva
+  resta quello ricordato sul telefono.
 - **Elenco**: `ListBlock` di `ListTile` alte almeno 64, `AccountInitial`, nome,
   sottotitolo "Organizzatore" (che è il primo; gli altri per nome).
   L'organizzatore ha su ogni altro membro l'`IconButton`
   `person_remove_outlined`, con `AlertDialog` e `FilledButton`
-  `error`/`onError`.
+  `error`/`onError`. Tolto il membro, SnackBar "Hai tolto … Con un nuovo
+  codice non potrà rientrare" con l'azione "Nuovo codice" e la crocetta
+  (resta finché non si sceglie).
+- **Esci dal viaggio** (chi non è l'organizzatore): in fondo alla pagina, un
+  `ListBlock` con la stessa riga rossa di Impostazioni del viaggio
+  (`LeaveTripTile`, stessa conferma), spenta finché non si sa il ruolo. Sta
+  in fondo perché per l'organizzatore sparisce senza spostare niente.
 
 ### Entra con un codice
 - Da I miei viaggi; senza account SnackBar e pagina Account.

@@ -192,6 +192,8 @@ trips/{tripId}/members/{uid}        un documento per membro (id = uid)
 trips/{tripId}/{tabella}/{rowId}    stops, itineraryItems, checklistCategories,
                                     checklistItems, expenses, documents
 invites/{code}                      { tripId, createdBy, expiresAt }
+trips/{tripId}/private/invite       { code, expiresAt } (codice attivo, solo
+                                    per l'organizzatore; aggiunto il 27/12)
 ```
 - Date come `Timestamp`, importi come interi, nomi dei campi uguali a quelli di
   Drift.
@@ -229,6 +231,10 @@ invites/{code}                      { tripId, createdBy, expiresAt }
   - nessuno cambia il proprio ruolo.
 - `invites/{code}`: lo crea o cancella solo l'organizzatore del viaggio; si può
   leggere un singolo codice (per entrare) ma non elencarli.
+- `trips/{tripId}/private/invite`: legge e scrive solo l'organizzatore; si
+  scrive nella stessa scrittura di `invites/{code}` e deve indicare un invito
+  di quel viaggio (solo `code` ed `expiresAt`). Serve a mostrare e a
+  cancellare il codice da un altro telefono dello stesso organizzatore.
 - Eliminare il viaggio (`deletedAt` su `trips/{tripId}`): solo l'organizzatore.
 - **Campi che nessuno può cambiare dopo la creazione:** `id`, `tripId`,
   `createdAt`, `addedBy` (alla creazione deve essere l'utente stesso),

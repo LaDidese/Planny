@@ -58,10 +58,18 @@ Specifica: `docs/superpowers/specs/2026-12-26-condivisione-design.md`.
   `app_settings`, `archivedAt` (archiviare è personale), `coverImage` (è il percorso di un file).
 - Uscendo dall'account i viaggi condivisi restano sul telefono, in pausa; con un altro account
   spariscono (l'app avvisa prima).
+- Telefono nuovo o app reinstallata: i viaggi dell'account che il telefono non ha affatto si
+  scaricano da soli, come entrando con un codice. Un viaggio di cui il telefono ha una riga
+  (tolto, lasciato, eliminato, o di un altro account) non torna mai da solo.
+- Un proprio documento reso personale resta personale anche se arriva una versione comune più
+  recente: riparte la lapide, con un `updatedAt` più recente.
 - Cloud: `trips/{tripId}`, sotto `members/{uid}` e una raccolta per tabella
   (`stops`, `itineraryItems`, `checklistCategories`, `checklistItems`, `expenses`, `documents`),
-  più `invites/{code}`. Campi con i nomi di Drift, date `Timestamp`, importi interi.
+  più `invites/{code}` e `trips/{tripId}/private/invite` (`{code, expiresAt}`: il codice attivo,
+  scritto insieme all'invito, solo per l'organizzatore). Campi con i nomi di Drift, date
+  `Timestamp`, importi interi.
 - Codice di invito: 8 caratteri senza quelli ambigui, vale 7 giorni, uno attivo per viaggio.
+  Sul telefono la copia in `app_settings`; aprendo Membri l'organizzatore lo rilegge dal cloud.
 
 ## Modello dei dati (prima versione)
 Le tabelle sincronizzate (viaggi, membri, tappe, voci, categorie, voci della checklist, spese,
@@ -140,7 +148,7 @@ Ogni funzionalità ha due sottocartelle:
 - Dentro un viaggio, barra in basso con: **Oggi · Itinerario · Checklist · Spese · Altro**.
   In "Altro" ci sono documenti, proposte (più avanti), **Condividi viaggio** (dopo la condivisione:
   **Membri**, `/trips/:tripId/members`) e impostazioni del viaggio (modifica, archivia, elimina;
-  chi non è l'organizzatore ha "Esci dal viaggio" al posto di "Elimina").
+  chi non è l'organizzatore ha "Esci dal viaggio" al posto di "Elimina", e anche in fondo a Membri).
 - In I miei viaggi, in alto, l'icona **Entra con un codice** (foglio dal basso).
 
 ## Piano di lavoro
