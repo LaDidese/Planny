@@ -55,9 +55,11 @@ class AppDatabase extends _$AppDatabase {
   /// 10. `archived_at` sui viaggi (sezione "Archiviati");
   /// 11. tabella `app_settings` (schermata iniziale già vista);
   /// 12. condivisione: tabella `members`, colonne di sincronizzazione,
-  ///     trigger di `updated_at`, categorie fisse con ID deterministico.
+  ///     trigger di `updated_at`, categorie fisse con ID deterministico;
+  /// 13. il trigger dei viaggi ignora le colonne solo locali (archiviare un
+  ///     viaggio non è una modifica da inviare).
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   /// Come passare da una versione all'altra senza perdere i dati.
   ///
@@ -177,6 +179,12 @@ class AppDatabase extends _$AppDatabase {
           for (final trigger in allSchemaEntities.whereType<Trigger>()) {
             await m.createTrigger(trigger);
           }
+        }
+        // Chi è già alla 12 ha il trigger vecchio dei viaggi; chi arriva da
+        // prima lo ha appena creato nuovo (qui sopra).
+        if (from == 12) {
+          await m.drop(tripsUpdatedAt);
+          await m.createTrigger(tripsUpdatedAt);
         }
       });
     },

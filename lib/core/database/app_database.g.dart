@@ -7076,7 +7076,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $TripsTable trips = $TripsTable(this);
   late final Trigger tripsUpdatedAt = Trigger(
-    'CREATE TRIGGER trips_updated_at AFTER UPDATE ON trips WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at BEGIN UPDATE trips SET updated_at = strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\') WHERE id = NEW.id;END',
+    'CREATE TRIGGER trips_updated_at AFTER UPDATE ON trips WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at AND(NEW.id IS NOT OLD.id OR NEW.created_at IS NOT OLD.created_at OR NEW.deleted_at IS NOT OLD.deleted_at OR NEW.title IS NOT OLD.title OR NEW.destination IS NOT OLD.destination OR NEW.start_date IS NOT OLD.start_date OR NEW.end_date IS NOT OLD.end_date OR NEW.time_zone IS NOT OLD.time_zone OR NEW.base_currency IS NOT OLD.base_currency)BEGIN UPDATE trips SET updated_at = strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\') WHERE id = NEW.id;END',
     'trips_updated_at',
   );
   late final $MembersTable members = $MembersTable(this);

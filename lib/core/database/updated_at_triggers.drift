@@ -12,8 +12,22 @@ import '../../features/documents/data/documents_table.dart';
 -- cloud) o se segna solo l'invio (`pushed_at`). Il formato della data è
 -- quello di drift (testo ISO-8601 in UTC).
 
+-- Per i viaggi conta solo una colonna che va nel cloud: archiviare,
+-- condividere, cambiare account, segnare il viaggio tolto o la copertina
+-- (`archived_at`, `shared_at`, `account_uid`, `remote_removed_at`,
+-- `cover_image`: solo su questo telefono) non sono modifiche da inviare.
+-- Da schema 13.
 CREATE TRIGGER trips_updated_at AFTER UPDATE ON trips
 WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at
+  AND (NEW.id IS NOT OLD.id
+    OR NEW.created_at IS NOT OLD.created_at
+    OR NEW.deleted_at IS NOT OLD.deleted_at
+    OR NEW.title IS NOT OLD.title
+    OR NEW.destination IS NOT OLD.destination
+    OR NEW.start_date IS NOT OLD.start_date
+    OR NEW.end_date IS NOT OLD.end_date
+    OR NEW.time_zone IS NOT OLD.time_zone
+    OR NEW.base_currency IS NOT OLD.base_currency)
 BEGIN
   UPDATE trips SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
   WHERE id = NEW.id;

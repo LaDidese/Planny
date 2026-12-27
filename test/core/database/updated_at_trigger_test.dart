@@ -65,6 +65,53 @@ void main() {
     });
   });
 
+  group('trips', () {
+    setUp(() async {
+      await db
+          .into(db.trips)
+          .insert(
+            TripsCompanion.insert(
+              id: const Value('t'),
+              title: 'Giappone',
+              destination: 'Tokyo',
+              startDate: DateTime.utc(2027, 4, 1),
+              endDate: DateTime.utc(2027, 4, 15),
+              timeZone: 'Asia/Tokyo',
+              baseCurrency: 'JPY',
+              updatedAt: Value(old),
+            ),
+          );
+    });
+
+    Future<void> write(TripsCompanion changes) =>
+        (db.update(db.trips)..where((t) => t.id.equals('t'))).write(changes);
+
+    Future<Trip> read() => db.select(db.trips).getSingle();
+
+    test('colonne solo locali: updatedAt non cambia', () async {
+      final now = nowUtc();
+      await write(TripsCompanion(archivedAt: Value(now)));
+      await write(TripsCompanion(sharedAt: Value(now)));
+      await write(const TripsCompanion(accountUid: Value('uid')));
+      await write(TripsCompanion(remoteRemovedAt: Value(now)));
+      await write(const TripsCompanion(coverImage: Value('c.jpg')));
+      await write(TripsCompanion(pushedAt: Value(now)));
+      expect((await read()).updatedAt, old);
+    });
+
+    test('una colonna del cloud senza updatedAt: lo porta ad adesso', () async {
+      final before = beforeCommand();
+      await write(const TripsCompanion(title: Value('Giappone 2027')));
+      expect((await read()).updatedAt.isBefore(before), isFalse);
+    });
+
+    test('cancellazione senza updatedAt: lo porta ad adesso', () async {
+      final before = beforeCommand();
+      await write(TripsCompanion(deletedAt: Value(nowUtc())));
+      expect((await read()).updatedAt.isBefore(before), isFalse);
+    });
+  });
+
   group('documents', () {
     setUp(() async {
       await db

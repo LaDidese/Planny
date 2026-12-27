@@ -769,6 +769,33 @@ void main() {
     );
   });
 
+  test('archiviare un viaggio condiviso non cambia updatedAt e non invia '
+      'nulla; modificare il titolo sì', () async {
+    final tripId = await sharedWithBoth();
+    final before = (await trip(a, tripId))!.updatedAt;
+
+    await TripRepository(a).setArchived(tripId, archived: true);
+    await TripRepository(a).setArchived(tripId, archived: false);
+    await TripRepository(a).setArchived(tripId, archived: true);
+
+    expect((await trip(a, tripId))!.archivedAt, isNotNull);
+    expect((await trip(a, tripId))!.updatedAt, before);
+    expect(await ea.pendingRows(), 0);
+    expect((await ea.pushPending()).sent, 0);
+    expect(cloud.writes, isEmpty);
+
+    // Il titolo cambia senza updatedAt esplicito: ci pensa il trigger.
+    await (a.update(a.trips)..where((t) => t.id.equals(tripId))).write(
+      const TripsCompanion(title: Value('Giappone 2027')),
+    );
+    expect((await trip(a, tripId))!.updatedAt.isAfter(before), isTrue);
+    expect((await ea.pushPending()).sent, 1);
+    final row = cloud.writes.single.single;
+    expect(row.collection, SyncCollection.trips);
+    expect(row.data['title'], 'Giappone 2027');
+    expect(row.data.containsKey('archivedAt'), isFalse);
+  });
+
   // ---------------------------------------------------------------- orari
 
   test('pending con i microsecondi: inviata una volta, di nuovo se cambia '

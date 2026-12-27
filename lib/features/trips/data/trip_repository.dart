@@ -165,13 +165,12 @@ class TripRepository {
   }
 
   /// Archivia ([archived] vero) o ripristina un viaggio.
+  ///
+  /// L'archivio vale solo su questo telefono: `updatedAt` non cambia, così
+  /// un viaggio condiviso non riparte verso il cloud.
   Future<void> setArchived(String id, {required bool archived}) async {
-    final now = nowUtc();
     await (_db.update(_db.trips)..where((t) => t.id.equals(id))).write(
-      TripsCompanion(
-        archivedAt: Value(archived ? now : null),
-        updatedAt: Value(now),
-      ),
+      TripsCompanion(archivedAt: Value(archived ? nowUtc() : null)),
     );
   }
 
