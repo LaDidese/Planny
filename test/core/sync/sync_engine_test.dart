@@ -1370,6 +1370,24 @@ void main() {
       expect(cloud.writes, isEmpty);
     });
 
+    test('eliminato offline e poi nascosto da un cambio di account: dopo '
+        'A → X → A resta eliminato', () async {
+      final tripId = await sharedWithBoth();
+      cloud.online = false; // l'eliminazione non parte
+      await TripRepository(a).deleteTrip(tripId);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await AccountSwitch(a).removeTripsOfOtherAccounts('uid-x');
+      cloud.online = true;
+
+      final engine = engineOn(a, ua)..start();
+      await pumpEventQueue(times: 200);
+      await engine.stop();
+
+      final onA = (await trip(a, tripId))!;
+      expect(onA.deletedAt, isNotNull);
+      expect(onA.remoteRemovedAt, isNotNull);
+    });
+
     test('un viaggio da cui si è stati tolti (lettura negata) non torna, '
         'anche se un elenco vecchio lo mostra', () async {
       final tripId = await sharedWithBoth();

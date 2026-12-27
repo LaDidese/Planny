@@ -515,9 +515,10 @@ class SyncEngine {
   ///   viaggio non eliminato e proprio membro presente. La copia tolta si
   ///   butta prima (come [applyJoinedTrip]).
   ///
-  /// Mai un viaggio solo eliminato qui (`deletedAt` senza `remoteRemovedAt`:
-  /// la cancellazione aspetta di partire), di un altro account, tolto in
-  /// questa sessione o da cui si sta uscendo.
+  /// Mai un viaggio eliminato qui dall'utente (`deletedAt` senza
+  /// `remoteRemovedAt`, o precedente: la cancellazione aspettava di
+  /// partire), di un altro account, tolto in questa sessione o da cui si
+  /// sta uscendo.
   Future<void> _restoreMissing(Set<String> ids) async {
     for (final tripId in ids) {
       if (!_started || _restoreTried.contains(tripId)) continue;
@@ -553,8 +554,14 @@ class SyncEngine {
     if (_removedHere.contains(tripId) || _leaving.contains(tripId)) {
       return false;
     }
-    return local == null ||
-        (local.remoteRemovedAt != null && local.accountUid == accountUid);
+    if (local == null) return true;
+    final removedAt = local.remoteRemovedAt;
+    if (removedAt == null || local.accountUid != accountUid) return false;
+    // Le due rimozioni (questo sincronizzatore e il cambio di account)
+    // segnano prima `remoteRemovedAt` e poi cancellano: un `deletedAt` di
+    // prima è un'eliminazione dell'utente (mai partita), non si annulla.
+    final deletedAt = local.deletedAt;
+    return deletedAt == null || !deletedAt.isBefore(removedAt);
   }
 
   /// L'elenco completo del viaggio dice che si è membri adesso.

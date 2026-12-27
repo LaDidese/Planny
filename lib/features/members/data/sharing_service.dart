@@ -129,6 +129,9 @@ class SharingService {
     if (stale.isNotEmpty) {
       // Solo quelli che esistono (un tentativo mai arrivato non c'è, e le
       // regole negano di cancellarlo), insieme al codice attivo nel cloud.
+      // Se un altro telefono dell'organizzatore ne cancella uno tra la
+      // lettura e la scrittura, il batch è respinto (RemoteRejected): basta
+      // riprovare "Nuovo codice".
       final existing = [
         for (final code in stale)
           if (await remote.readInvite(code) != null) code,
