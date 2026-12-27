@@ -132,6 +132,15 @@ abstract class RemoteStore {
   /// L'invito [code], anche se scaduto; null se non esiste.
   Future<InviteInfo?> readInvite(String code);
 
+  /// Cancella insieme gli inviti [codes] (devono esistere: le regole
+  /// negano la cancellazione di un invito che non c'è) e il codice attivo
+  /// del viaggio. Solo l'organizzatore. Così, se poi il nuovo codice non si
+  /// crea, nessun telefono legge come attivo un codice cancellato.
+  Future<void> retireInvites({
+    required String tripId,
+    required List<String> codes,
+  });
+
   /// Il codice attivo del viaggio, come l'ha scritto [createInvite] (anche
   /// da un altro telefono dello stesso account); null se non c'è. Solo
   /// l'organizzatore lo legge: agli altri [RemoteRejected].

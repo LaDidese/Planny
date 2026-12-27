@@ -204,6 +204,14 @@ void main() {
       expect(plan.every((op) => !op.merge), isTrue);
     });
 
+    test('i vecchi inviti e il codice attivo si cancellano insieme', () {
+      expect(planRetireInvites(tripId: 't1', codes: ['ABCD2345', 'EFGH2345']), [
+        'invites/ABCD2345',
+        'invites/EFGH2345',
+        'trips/t1/private/invite',
+      ]);
+    });
+
     test('si legge; un documento non valido è respinto', () {
       final at = DateTime.utc(2027, 1, 8);
       final invite = activeInviteFromFirestore({

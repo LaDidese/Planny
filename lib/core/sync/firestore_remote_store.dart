@@ -134,6 +134,12 @@ List<FirestoreWrite> planCreateInvite({
   ),
 ];
 
+/// I documenti che [RemoteStore.retireInvites] cancella in un batch.
+List<String> planRetireInvites({
+  required String tripId,
+  required List<String> codes,
+}) => [for (final code in codes) 'invites/$code', activeInvitePath(tripId)];
+
 /// Dove sta il codice attivo del viaggio (solo per l'organizzatore).
 String activeInvitePath(String tripId) => 'trips/$tripId/private/invite';
 
@@ -320,6 +326,21 @@ class FirestoreRemoteStore implements RemoteStore {
       final batch = _db.batch();
       for (final op in plan) {
         batch.set(_db.doc(op.path), op.data);
+      }
+      return batch.commit();
+    });
+  }
+
+  @override
+  Future<void> retireInvites({
+    required String tripId,
+    required List<String> codes,
+  }) {
+    final paths = planRetireInvites(tripId: tripId, codes: codes);
+    return _write(() {
+      final batch = _db.batch();
+      for (final path in paths) {
+        batch.delete(_db.doc(path));
       }
       return batch.commit();
     });

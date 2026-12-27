@@ -125,8 +125,15 @@ class SharingService {
     // (diverso se l'ha creato un altro telefono dello stesso account).
     final old = await _read(tripId);
     final active = await remote.readActiveInvite(tripId);
-    for (final code in {?old?.invite.code, ?active?.code}) {
-      await _deleteInvite(remote, code);
+    final stale = {?old?.invite.code, ?active?.code};
+    if (stale.isNotEmpty) {
+      // Solo quelli che esistono (un tentativo mai arrivato non c'è, e le
+      // regole negano di cancellarlo), insieme al codice attivo nel cloud.
+      final existing = [
+        for (final code in stale)
+          if (await remote.readInvite(code) != null) code,
+      ];
+      await remote.retireInvites(tripId: tripId, codes: existing);
     }
 
     final code = newInviteCode(_random);
@@ -173,13 +180,15 @@ class SharingService {
     if (own?.role != MemberRole.organizer) return;
 
     final before = await _raw(tripId);
+    // Un codice ancora da confermare qui (creazione interrotta): lo
+    // sistema il prossimo "Nuovo codice", non una lettura.
+    final saved = _decode(before);
+    if (saved != null && !saved.confirmed) return;
     final active = await remote.readActiveInvite(tripId);
     if (active == null) return;
     // Nel frattempo questo telefono ha creato un codice: vale quello.
     if (await _raw(tripId) != before) return;
-    final saved = _decode(before);
     if (saved != null &&
-        saved.confirmed &&
         saved.invite.code == active.code &&
         saved.invite.expiresAt.isAtSameMomentAs(active.expiresAt)) {
       return;
@@ -287,16 +296,6 @@ class SharingService {
     if (trip.pushedAt != null && member?.pushedAt != null) return;
     if (result.offline) throw const RemoteUnavailable('viaggio non inviato');
     throw const RemoteRejected('viaggio non inviato');
-  }
-
-  Future<void> _deleteInvite(RemoteStore remote, String code) async {
-    try {
-      await remote.deleteInvite(code);
-    } on RemoteRejected {
-      // Le regole negano anche la cancellazione di un codice che non c'è
-      // (un tentativo mai arrivato): in quel caso va bene così.
-      if (await remote.readInvite(code) != null) rethrow;
-    }
   }
 
   Future<({Invite invite, bool confirmed})?> _read(String tripId) async =>

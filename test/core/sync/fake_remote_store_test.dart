@@ -291,6 +291,43 @@ void main() {
     expect(await store.readInvite('ZZZZ2345'), isNull);
   });
 
+  test("retireInvites: via gli inviti e il codice attivo, solo "
+      "l'organizzatore", () async {
+    await store.write([
+      row(
+        'o',
+        collection: SyncCollection.members,
+        data: {'uid': 'o', 'role': 'organizer'},
+      ),
+      row(
+        'p',
+        collection: SyncCollection.members,
+        data: {'uid': 'p', 'role': 'participant'},
+      ),
+    ]);
+    await store.createInvite(
+      code: 'ABCD2345',
+      tripId: 't1',
+      createdBy: 'o',
+      expiresAt: DateTime.utc(2027, 1, 8),
+    );
+
+    await expectLater(
+      store.asUser('p').retireInvites(tripId: 't1', codes: ['ABCD2345']),
+      throwsA(isA<RemoteRejected>()),
+    );
+    // Come le regole: un codice che non c'è fa respingere tutto.
+    await expectLater(
+      store.retireInvites(tripId: 't1', codes: ['ABCD2345', 'NOPE2345']),
+      throwsA(isA<RemoteRejected>()),
+    );
+    expect(await store.readInvite('ABCD2345'), isNotNull);
+
+    await store.asUser('o').retireInvites(tripId: 't1', codes: ['ABCD2345']);
+    expect(await store.readInvite('ABCD2345'), isNull);
+    expect(await store.readActiveInvite('t1'), isNull);
+  });
+
   test('senza rete anche inviti e membri falliscono', () async {
     store.online = false;
     final unavailable = throwsA(isA<RemoteUnavailable>());
@@ -307,6 +344,10 @@ void main() {
     await expectLater(store.readInvite('ABCD2345'), unavailable);
     await expectLater(store.deleteInvite('ABCD2345'), unavailable);
     await expectLater(store.readActiveInvite('t1'), unavailable);
+    await expectLater(
+      store.retireInvites(tripId: 't1', codes: const []),
+      unavailable,
+    );
     await expectLater(store.deleteMember('t1', 'u1'), unavailable);
   });
 

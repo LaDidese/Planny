@@ -114,6 +114,20 @@ class RulesClient {
     return response.statusCode;
   }
 
+  /// Più cancellazioni in un solo batch atomico.
+  Future<int> commitDeletes(List<String> paths) async {
+    final response = await _http.post(
+      Uri.parse('$_base:commit'),
+      headers: _headers,
+      body: jsonEncode({
+        'writes': [
+          for (final path in paths) {'delete': '$_root/$path'},
+        ],
+      }),
+    );
+    return response.statusCode;
+  }
+
   /// Scrive scavalcando le regole (`Bearer owner` dell'emulatore).
   Future<void> seed(String path, Map<String, Object?> fields) async {
     final response = await _http.patch(

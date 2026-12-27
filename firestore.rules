@@ -151,6 +151,7 @@ service cloud.firestore {
             && incoming().keys().hasOnly(['code', 'expiresAt'])
             && incoming().code is string
             && incoming().expiresAt is timestamp
+            && incoming().expiresAt <= request.time + duration.value(8, 'd')
             && existsAfter(invitePath)
             && getAfter(invitePath).data.tripId == tripId;
         }

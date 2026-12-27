@@ -13,11 +13,33 @@ import 'package:tplanner/features/members/data/members_table.dart';
 import 'package:tplanner/features/members/data/sharing_service.dart';
 import 'package:tplanner/features/trips/data/trip_repository.dart';
 
+/// Un cloud in cui la creazione di un invito può mancare la rete (dopo che
+/// il codice di prima è già stato cancellato).
+class _FlakyCreate extends FakeRemoteStore {
+  bool failCreate = false;
+
+  @override
+  Future<void> createInvite({
+    required String code,
+    required String tripId,
+    required String createdBy,
+    required DateTime expiresAt,
+  }) async {
+    if (failCreate) throw const RemoteUnavailable('senza rete');
+    return super.createInvite(
+      code: code,
+      tripId: tripId,
+      createdBy: createdBy,
+      expiresAt: expiresAt,
+    );
+  }
+}
+
 const _anna = AppUser(uid: 'ua', email: 'anna@esempio.it', displayName: 'Anna');
 
 void main() {
   late AppDatabase db;
-  late FakeRemoteStore cloud;
+  late _FlakyCreate cloud;
   late SyncEngine engine;
   late SharingService service;
   late String tripId;
@@ -27,7 +49,7 @@ void main() {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     now = DateTime.utc(2027, 1, 10, 12);
     db = AppDatabase(NativeDatabase.memory());
-    cloud = FakeRemoteStore()..rowsNeedTripBefore = true;
+    cloud = _FlakyCreate()..rowsNeedTripBefore = true;
     engine = SyncEngine(db, cloud, accountUid: _anna.uid);
     service = SharingService(
       db,
@@ -309,6 +331,30 @@ void main() {
         expect((await service.watchInvite(tripId).first)!.code, code);
       },
     );
+
+    test('codice nuovo non creato (senza rete): nessun telefono ricorda come '
+        'valido quello cancellato', () async {
+      final old = (await service.watchInvite(tripId).first)!.code;
+      cloud.failCreate = true;
+
+      await expectLater(
+        service.newInvite(tripId, _anna),
+        throwsA(isA<RemoteUnavailable>()),
+      );
+      expect(await cloud.readInvite(old), isNull);
+      expect(await cloud.readActiveInvite(tripId), isNull);
+
+      await service.refreshInvite(tripId, _anna);
+      await service2.refreshInvite(tripId, _anna);
+      expect(await service.watchInvite(tripId).first, isNull);
+      expect(await service2.watchInvite(tripId).first, isNull);
+
+      // Con la rete si riprova e va.
+      cloud.failCreate = false;
+      final code = await service.newInvite(tripId, _anna);
+      await service2.refreshInvite(tripId, _anna);
+      expect((await service2.watchInvite(tripId).first)!.code, code);
+    });
 
     test('un partecipante non legge il codice', () async {
       await (db2.update(db2.members)..where((m) => m.id.equals('ua'))).write(

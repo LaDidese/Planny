@@ -179,6 +179,22 @@ class FakeRemoteStore implements RemoteStore {
     return _activeInvites[tripId];
   }
 
+  @override
+  Future<void> retireInvites({
+    required String tripId,
+    required List<String> codes,
+  }) async {
+    _checkOnline();
+    for (final code in codes) {
+      _checkAllowed(code);
+      if (_invites[code]?.tripId != tripId) {
+        throw RemoteRejected('invito che non c\'è: $code');
+      }
+    }
+    codes.forEach(_invites.remove);
+    _activeInvites.remove(tripId);
+  }
+
   /// Come `isOrganizer` delle regole, per [asUser].
   void _checkOrganizer(String tripId, String uid) {
     final role = _rows[(SyncCollection.members, tripId, uid)]?.data['role'];
@@ -264,6 +280,16 @@ class _UserView implements RemoteStore {
 
   @override
   Future<void> deleteInvite(String code) => _store.deleteInvite(code);
+
+  @override
+  Future<void> retireInvites({
+    required String tripId,
+    required List<String> codes,
+  }) async {
+    _store._checkOnline();
+    _store._checkOrganizer(tripId, _uid);
+    await _store.retireInvites(tripId: tripId, codes: codes);
+  }
 
   @override
   Future<ActiveInvite?> readActiveInvite(String tripId) async {

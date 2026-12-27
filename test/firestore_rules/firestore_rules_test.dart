@@ -876,6 +876,41 @@ void main() {
           );
         });
 
+        test('scadenza al massimo 8 giorni avanti', () async {
+          expect(
+            await as(organizer).commit({
+              'invites/NEWCODE2': inviteData(trip, week),
+              privateInvite: {
+                'code': 'NEWCODE2',
+                'expiresAt': now.add(const Duration(days: 30)),
+              },
+            }),
+            denied,
+          );
+          expect(
+            await as(organizer).commit({
+              'invites/NEWCODE2': inviteData(trip, week),
+              privateInvite: privateData('NEWCODE2'),
+            }),
+            allowed,
+          );
+        });
+
+        test("l'organizzatore lo cancella insieme al vecchio invito, il "
+            'partecipante no', () async {
+          expect(
+            await as(participant)
+                .commitDeletes(['invites/$validCode', privateInvite]),
+            denied,
+          );
+          expect(
+            await as(organizer)
+                .commitDeletes(['invites/$validCode', privateInvite]),
+            allowed,
+          );
+          expect(await as(organizer).get(privateInvite), 404);
+        });
+
         test("lo cancella l'organizzatore, il partecipante no", () async {
           expect(await as(participant).delete(privateInvite), denied);
           expect(await as(organizer).delete(privateInvite), allowed);

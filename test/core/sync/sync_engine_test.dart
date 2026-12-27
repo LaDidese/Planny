@@ -105,6 +105,12 @@ class _Controlled implements RemoteStore {
       inner.readActiveInvite(tripId);
 
   @override
+  Future<void> retireInvites({
+    required String tripId,
+    required List<String> codes,
+  }) => inner.retireInvites(tripId: tripId, codes: codes);
+
+  @override
   Future<void> deleteMember(String tripId, String uid) =>
       inner.deleteMember(tripId, uid);
 }
