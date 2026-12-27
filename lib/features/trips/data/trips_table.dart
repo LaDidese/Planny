@@ -8,7 +8,7 @@ import '../../../core/database/sync_columns.dart';
 /// - la classe `Trip` (una riga della tabella);
 /// - la classe `TripsCompanion` (per inserire o modificare righe).
 @DataClassName('Trip')
-class Trips extends Table with SyncColumns {
+class Trips extends Table with SyncColumns, PushedColumn {
   TextColumn get title => text().withLength(min: 1, max: 100)();
   TextColumn get destination => text().withLength(max: 200)();
 
@@ -29,6 +29,16 @@ class Trips extends Table with SyncColumns {
   /// Quando è stato archiviato (UTC); null se non è archiviato.
   /// Un viaggio archiviato sta nella sezione "Archiviati" dell'elenco.
   DateTimeColumn get archivedAt => dateTime().nullable()();
+
+  /// Quando è stato condiviso (UTC); null se sta solo su questo telefono.
+  DateTimeColumn get sharedAt => dateTime().nullable()();
+
+  /// uid dell'account con cui il viaggio si sincronizza, se è condiviso.
+  TextColumn get accountUid => text().nullable()();
+
+  /// Quando il viaggio risulta tolto dal cloud per questo membro (uscito,
+  /// rimosso o viaggio eliminato da un altro).
+  DateTimeColumn get remoteRemovedAt => dateTime().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

@@ -53,6 +53,17 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _pushedAtMeta = const VerificationMeta(
+    'pushedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> pushedAt = GeneratedColumn<DateTime>(
+    'pushed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _titleMeta = const VerificationMeta('title');
   @override
   late final GeneratedColumn<String> title = GeneratedColumn<String>(
@@ -148,12 +159,47 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _sharedAtMeta = const VerificationMeta(
+    'sharedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> sharedAt = GeneratedColumn<DateTime>(
+    'shared_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accountUidMeta = const VerificationMeta(
+    'accountUid',
+  );
+  @override
+  late final GeneratedColumn<String> accountUid = GeneratedColumn<String>(
+    'account_uid',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _remoteRemovedAtMeta = const VerificationMeta(
+    'remoteRemovedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> remoteRemovedAt =
+      GeneratedColumn<DateTime>(
+        'remote_removed_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
     createdAt,
     updatedAt,
     deletedAt,
+    pushedAt,
     title,
     destination,
     startDate,
@@ -162,6 +208,9 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
     baseCurrency,
     coverImage,
     archivedAt,
+    sharedAt,
+    accountUid,
+    remoteRemovedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -194,6 +243,12 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
       context.handle(
         _deletedAtMeta,
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('pushed_at')) {
+      context.handle(
+        _pushedAtMeta,
+        pushedAt.isAcceptableOrUnknown(data['pushed_at']!, _pushedAtMeta),
       );
     }
     if (data.containsKey('title')) {
@@ -262,6 +317,27 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
         archivedAt.isAcceptableOrUnknown(data['archived_at']!, _archivedAtMeta),
       );
     }
+    if (data.containsKey('shared_at')) {
+      context.handle(
+        _sharedAtMeta,
+        sharedAt.isAcceptableOrUnknown(data['shared_at']!, _sharedAtMeta),
+      );
+    }
+    if (data.containsKey('account_uid')) {
+      context.handle(
+        _accountUidMeta,
+        accountUid.isAcceptableOrUnknown(data['account_uid']!, _accountUidMeta),
+      );
+    }
+    if (data.containsKey('remote_removed_at')) {
+      context.handle(
+        _remoteRemovedAtMeta,
+        remoteRemovedAt.isAcceptableOrUnknown(
+          data['remote_removed_at']!,
+          _remoteRemovedAtMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -286,6 +362,10 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
       deletedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
+      ),
+      pushedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}pushed_at'],
       ),
       title: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -319,6 +399,18 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}archived_at'],
       ),
+      sharedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}shared_at'],
+      ),
+      accountUid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_uid'],
+      ),
+      remoteRemovedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}remote_removed_at'],
+      ),
     );
   }
 
@@ -340,6 +432,10 @@ class Trip extends DataClass implements Insertable<Trip> {
 
   /// Cancellazione morbida: se non è null, il record è "cancellato".
   final DateTime? deletedAt;
+
+  /// Quando la riga è stata inviata l'ultima volta (UTC); null se mai.
+  /// Se `updatedAt` è più recente, la riga va inviata di nuovo.
+  final DateTime? pushedAt;
   final String title;
   final String destination;
 
@@ -360,11 +456,22 @@ class Trip extends DataClass implements Insertable<Trip> {
   /// Quando è stato archiviato (UTC); null se non è archiviato.
   /// Un viaggio archiviato sta nella sezione "Archiviati" dell'elenco.
   final DateTime? archivedAt;
+
+  /// Quando è stato condiviso (UTC); null se sta solo su questo telefono.
+  final DateTime? sharedAt;
+
+  /// uid dell'account con cui il viaggio si sincronizza, se è condiviso.
+  final String? accountUid;
+
+  /// Quando il viaggio risulta tolto dal cloud per questo membro (uscito,
+  /// rimosso o viaggio eliminato da un altro).
+  final DateTime? remoteRemovedAt;
   const Trip({
     required this.id,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
+    this.pushedAt,
     required this.title,
     required this.destination,
     required this.startDate,
@@ -373,6 +480,9 @@ class Trip extends DataClass implements Insertable<Trip> {
     required this.baseCurrency,
     this.coverImage,
     this.archivedAt,
+    this.sharedAt,
+    this.accountUid,
+    this.remoteRemovedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -382,6 +492,9 @@ class Trip extends DataClass implements Insertable<Trip> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || pushedAt != null) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt);
     }
     map['title'] = Variable<String>(title);
     map['destination'] = Variable<String>(destination);
@@ -395,6 +508,15 @@ class Trip extends DataClass implements Insertable<Trip> {
     if (!nullToAbsent || archivedAt != null) {
       map['archived_at'] = Variable<DateTime>(archivedAt);
     }
+    if (!nullToAbsent || sharedAt != null) {
+      map['shared_at'] = Variable<DateTime>(sharedAt);
+    }
+    if (!nullToAbsent || accountUid != null) {
+      map['account_uid'] = Variable<String>(accountUid);
+    }
+    if (!nullToAbsent || remoteRemovedAt != null) {
+      map['remote_removed_at'] = Variable<DateTime>(remoteRemovedAt);
+    }
     return map;
   }
 
@@ -406,6 +528,9 @@ class Trip extends DataClass implements Insertable<Trip> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      pushedAt: pushedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pushedAt),
       title: Value(title),
       destination: Value(destination),
       startDate: Value(startDate),
@@ -418,6 +543,15 @@ class Trip extends DataClass implements Insertable<Trip> {
       archivedAt: archivedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(archivedAt),
+      sharedAt: sharedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sharedAt),
+      accountUid: accountUid == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountUid),
+      remoteRemovedAt: remoteRemovedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteRemovedAt),
     );
   }
 
@@ -431,6 +565,7 @@ class Trip extends DataClass implements Insertable<Trip> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      pushedAt: serializer.fromJson<DateTime?>(json['pushedAt']),
       title: serializer.fromJson<String>(json['title']),
       destination: serializer.fromJson<String>(json['destination']),
       startDate: serializer.fromJson<DateTime>(json['startDate']),
@@ -439,6 +574,9 @@ class Trip extends DataClass implements Insertable<Trip> {
       baseCurrency: serializer.fromJson<String>(json['baseCurrency']),
       coverImage: serializer.fromJson<String?>(json['coverImage']),
       archivedAt: serializer.fromJson<DateTime?>(json['archivedAt']),
+      sharedAt: serializer.fromJson<DateTime?>(json['sharedAt']),
+      accountUid: serializer.fromJson<String?>(json['accountUid']),
+      remoteRemovedAt: serializer.fromJson<DateTime?>(json['remoteRemovedAt']),
     );
   }
   @override
@@ -449,6 +587,7 @@ class Trip extends DataClass implements Insertable<Trip> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'pushedAt': serializer.toJson<DateTime?>(pushedAt),
       'title': serializer.toJson<String>(title),
       'destination': serializer.toJson<String>(destination),
       'startDate': serializer.toJson<DateTime>(startDate),
@@ -457,6 +596,9 @@ class Trip extends DataClass implements Insertable<Trip> {
       'baseCurrency': serializer.toJson<String>(baseCurrency),
       'coverImage': serializer.toJson<String?>(coverImage),
       'archivedAt': serializer.toJson<DateTime?>(archivedAt),
+      'sharedAt': serializer.toJson<DateTime?>(sharedAt),
+      'accountUid': serializer.toJson<String?>(accountUid),
+      'remoteRemovedAt': serializer.toJson<DateTime?>(remoteRemovedAt),
     };
   }
 
@@ -465,6 +607,7 @@ class Trip extends DataClass implements Insertable<Trip> {
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
+    Value<DateTime?> pushedAt = const Value.absent(),
     String? title,
     String? destination,
     DateTime? startDate,
@@ -473,11 +616,15 @@ class Trip extends DataClass implements Insertable<Trip> {
     String? baseCurrency,
     Value<String?> coverImage = const Value.absent(),
     Value<DateTime?> archivedAt = const Value.absent(),
+    Value<DateTime?> sharedAt = const Value.absent(),
+    Value<String?> accountUid = const Value.absent(),
+    Value<DateTime?> remoteRemovedAt = const Value.absent(),
   }) => Trip(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    pushedAt: pushedAt.present ? pushedAt.value : this.pushedAt,
     title: title ?? this.title,
     destination: destination ?? this.destination,
     startDate: startDate ?? this.startDate,
@@ -486,6 +633,11 @@ class Trip extends DataClass implements Insertable<Trip> {
     baseCurrency: baseCurrency ?? this.baseCurrency,
     coverImage: coverImage.present ? coverImage.value : this.coverImage,
     archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
+    sharedAt: sharedAt.present ? sharedAt.value : this.sharedAt,
+    accountUid: accountUid.present ? accountUid.value : this.accountUid,
+    remoteRemovedAt: remoteRemovedAt.present
+        ? remoteRemovedAt.value
+        : this.remoteRemovedAt,
   );
   Trip copyWithCompanion(TripsCompanion data) {
     return Trip(
@@ -493,6 +645,7 @@ class Trip extends DataClass implements Insertable<Trip> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      pushedAt: data.pushedAt.present ? data.pushedAt.value : this.pushedAt,
       title: data.title.present ? data.title.value : this.title,
       destination: data.destination.present
           ? data.destination.value
@@ -509,6 +662,13 @@ class Trip extends DataClass implements Insertable<Trip> {
       archivedAt: data.archivedAt.present
           ? data.archivedAt.value
           : this.archivedAt,
+      sharedAt: data.sharedAt.present ? data.sharedAt.value : this.sharedAt,
+      accountUid: data.accountUid.present
+          ? data.accountUid.value
+          : this.accountUid,
+      remoteRemovedAt: data.remoteRemovedAt.present
+          ? data.remoteRemovedAt.value
+          : this.remoteRemovedAt,
     );
   }
 
@@ -519,6 +679,7 @@ class Trip extends DataClass implements Insertable<Trip> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
           ..write('title: $title, ')
           ..write('destination: $destination, ')
           ..write('startDate: $startDate, ')
@@ -526,7 +687,10 @@ class Trip extends DataClass implements Insertable<Trip> {
           ..write('timeZone: $timeZone, ')
           ..write('baseCurrency: $baseCurrency, ')
           ..write('coverImage: $coverImage, ')
-          ..write('archivedAt: $archivedAt')
+          ..write('archivedAt: $archivedAt, ')
+          ..write('sharedAt: $sharedAt, ')
+          ..write('accountUid: $accountUid, ')
+          ..write('remoteRemovedAt: $remoteRemovedAt')
           ..write(')'))
         .toString();
   }
@@ -537,6 +701,7 @@ class Trip extends DataClass implements Insertable<Trip> {
     createdAt,
     updatedAt,
     deletedAt,
+    pushedAt,
     title,
     destination,
     startDate,
@@ -545,6 +710,9 @@ class Trip extends DataClass implements Insertable<Trip> {
     baseCurrency,
     coverImage,
     archivedAt,
+    sharedAt,
+    accountUid,
+    remoteRemovedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -554,6 +722,7 @@ class Trip extends DataClass implements Insertable<Trip> {
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
+          other.pushedAt == this.pushedAt &&
           other.title == this.title &&
           other.destination == this.destination &&
           other.startDate == this.startDate &&
@@ -561,7 +730,10 @@ class Trip extends DataClass implements Insertable<Trip> {
           other.timeZone == this.timeZone &&
           other.baseCurrency == this.baseCurrency &&
           other.coverImage == this.coverImage &&
-          other.archivedAt == this.archivedAt);
+          other.archivedAt == this.archivedAt &&
+          other.sharedAt == this.sharedAt &&
+          other.accountUid == this.accountUid &&
+          other.remoteRemovedAt == this.remoteRemovedAt);
 }
 
 class TripsCompanion extends UpdateCompanion<Trip> {
@@ -569,6 +741,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<DateTime?> pushedAt;
   final Value<String> title;
   final Value<String> destination;
   final Value<DateTime> startDate;
@@ -577,12 +750,16 @@ class TripsCompanion extends UpdateCompanion<Trip> {
   final Value<String> baseCurrency;
   final Value<String?> coverImage;
   final Value<DateTime?> archivedAt;
+  final Value<DateTime?> sharedAt;
+  final Value<String?> accountUid;
+  final Value<DateTime?> remoteRemovedAt;
   final Value<int> rowid;
   const TripsCompanion({
     this.id = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
     this.title = const Value.absent(),
     this.destination = const Value.absent(),
     this.startDate = const Value.absent(),
@@ -591,6 +768,9 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     this.baseCurrency = const Value.absent(),
     this.coverImage = const Value.absent(),
     this.archivedAt = const Value.absent(),
+    this.sharedAt = const Value.absent(),
+    this.accountUid = const Value.absent(),
+    this.remoteRemovedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TripsCompanion.insert({
@@ -598,6 +778,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
     required String title,
     required String destination,
     required DateTime startDate,
@@ -606,6 +787,9 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     required String baseCurrency,
     this.coverImage = const Value.absent(),
     this.archivedAt = const Value.absent(),
+    this.sharedAt = const Value.absent(),
+    this.accountUid = const Value.absent(),
+    this.remoteRemovedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : title = Value(title),
        destination = Value(destination),
@@ -618,6 +802,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<DateTime>? pushedAt,
     Expression<String>? title,
     Expression<String>? destination,
     Expression<DateTime>? startDate,
@@ -626,6 +811,9 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     Expression<String>? baseCurrency,
     Expression<String>? coverImage,
     Expression<DateTime>? archivedAt,
+    Expression<DateTime>? sharedAt,
+    Expression<String>? accountUid,
+    Expression<DateTime>? remoteRemovedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -633,6 +821,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (pushedAt != null) 'pushed_at': pushedAt,
       if (title != null) 'title': title,
       if (destination != null) 'destination': destination,
       if (startDate != null) 'start_date': startDate,
@@ -641,6 +830,9 @@ class TripsCompanion extends UpdateCompanion<Trip> {
       if (baseCurrency != null) 'base_currency': baseCurrency,
       if (coverImage != null) 'cover_image': coverImage,
       if (archivedAt != null) 'archived_at': archivedAt,
+      if (sharedAt != null) 'shared_at': sharedAt,
+      if (accountUid != null) 'account_uid': accountUid,
+      if (remoteRemovedAt != null) 'remote_removed_at': remoteRemovedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -650,6 +842,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
+    Value<DateTime?>? pushedAt,
     Value<String>? title,
     Value<String>? destination,
     Value<DateTime>? startDate,
@@ -658,6 +851,9 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     Value<String>? baseCurrency,
     Value<String?>? coverImage,
     Value<DateTime?>? archivedAt,
+    Value<DateTime?>? sharedAt,
+    Value<String?>? accountUid,
+    Value<DateTime?>? remoteRemovedAt,
     Value<int>? rowid,
   }) {
     return TripsCompanion(
@@ -665,6 +861,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      pushedAt: pushedAt ?? this.pushedAt,
       title: title ?? this.title,
       destination: destination ?? this.destination,
       startDate: startDate ?? this.startDate,
@@ -673,6 +870,9 @@ class TripsCompanion extends UpdateCompanion<Trip> {
       baseCurrency: baseCurrency ?? this.baseCurrency,
       coverImage: coverImage ?? this.coverImage,
       archivedAt: archivedAt ?? this.archivedAt,
+      sharedAt: sharedAt ?? this.sharedAt,
+      accountUid: accountUid ?? this.accountUid,
+      remoteRemovedAt: remoteRemovedAt ?? this.remoteRemovedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -691,6 +891,9 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     }
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (pushedAt.present) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt.value);
     }
     if (title.present) {
       map['title'] = Variable<String>(title.value);
@@ -716,6 +919,15 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     if (archivedAt.present) {
       map['archived_at'] = Variable<DateTime>(archivedAt.value);
     }
+    if (sharedAt.present) {
+      map['shared_at'] = Variable<DateTime>(sharedAt.value);
+    }
+    if (accountUid.present) {
+      map['account_uid'] = Variable<String>(accountUid.value);
+    }
+    if (remoteRemovedAt.present) {
+      map['remote_removed_at'] = Variable<DateTime>(remoteRemovedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -729,6 +941,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
           ..write('title: $title, ')
           ..write('destination: $destination, ')
           ..write('startDate: $startDate, ')
@@ -737,6 +950,582 @@ class TripsCompanion extends UpdateCompanion<Trip> {
           ..write('baseCurrency: $baseCurrency, ')
           ..write('coverImage: $coverImage, ')
           ..write('archivedAt: $archivedAt, ')
+          ..write('sharedAt: $sharedAt, ')
+          ..write('accountUid: $accountUid, ')
+          ..write('remoteRemovedAt: $remoteRemovedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MembersTable extends Members with TableInfo<$MembersTable, Member> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MembersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newId,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: nowUtc,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: nowUtc,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pushedAtMeta = const VerificationMeta(
+    'pushedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> pushedAt = GeneratedColumn<DateTime>(
+    'pushed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tripIdMeta = const VerificationMeta('tripId');
+  @override
+  late final GeneratedColumn<String> tripId = GeneratedColumn<String>(
+    'trip_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _uidMeta = const VerificationMeta('uid');
+  @override
+  late final GeneratedColumn<String> uid = GeneratedColumn<String>(
+    'uid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _displayNameMeta = const VerificationMeta(
+    'displayName',
+  );
+  @override
+  late final GeneratedColumn<String> displayName = GeneratedColumn<String>(
+    'display_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<MemberRole, String> role =
+      GeneratedColumn<String>(
+        'role',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<MemberRole>($MembersTable.$converterrole);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    pushedAt,
+    tripId,
+    uid,
+    displayName,
+    role,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'members';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Member> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('pushed_at')) {
+      context.handle(
+        _pushedAtMeta,
+        pushedAt.isAcceptableOrUnknown(data['pushed_at']!, _pushedAtMeta),
+      );
+    }
+    if (data.containsKey('trip_id')) {
+      context.handle(
+        _tripIdMeta,
+        tripId.isAcceptableOrUnknown(data['trip_id']!, _tripIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_tripIdMeta);
+    }
+    if (data.containsKey('uid')) {
+      context.handle(
+        _uidMeta,
+        uid.isAcceptableOrUnknown(data['uid']!, _uidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_uidMeta);
+    }
+    if (data.containsKey('display_name')) {
+      context.handle(
+        _displayNameMeta,
+        displayName.isAcceptableOrUnknown(
+          data['display_name']!,
+          _displayNameMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_displayNameMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {tripId, id};
+  @override
+  Member map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Member(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      pushedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}pushed_at'],
+      ),
+      tripId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}trip_id'],
+      )!,
+      uid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uid'],
+      )!,
+      displayName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display_name'],
+      )!,
+      role: $MembersTable.$converterrole.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}role'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $MembersTable createAlias(String alias) {
+    return $MembersTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<MemberRole, String, String> $converterrole =
+      const EnumNameConverter<MemberRole>(MemberRole.values);
+}
+
+class Member extends DataClass implements Insertable<Member> {
+  /// ID UUID v4 generato sul telefono.
+  final String id;
+
+  /// Quando il record è stato creato (UTC).
+  final DateTime createdAt;
+
+  /// Ultima modifica (UTC). Servirà per capire quale versione è più recente.
+  final DateTime updatedAt;
+
+  /// Cancellazione morbida: se non è null, il record è "cancellato".
+  final DateTime? deletedAt;
+
+  /// Quando la riga è stata inviata l'ultima volta (UTC); null se mai.
+  /// Se `updatedAt` è più recente, la riga va inviata di nuovo.
+  final DateTime? pushedAt;
+
+  /// Viaggio a cui appartiene il membro (`Trips.id`).
+  final String tripId;
+
+  /// uid dell'account Firebase.
+  final String uid;
+  final String displayName;
+  final MemberRole role;
+  const Member({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    this.pushedAt,
+    required this.tripId,
+    required this.uid,
+    required this.displayName,
+    required this.role,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || pushedAt != null) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt);
+    }
+    map['trip_id'] = Variable<String>(tripId);
+    map['uid'] = Variable<String>(uid);
+    map['display_name'] = Variable<String>(displayName);
+    {
+      map['role'] = Variable<String>($MembersTable.$converterrole.toSql(role));
+    }
+    return map;
+  }
+
+  MembersCompanion toCompanion(bool nullToAbsent) {
+    return MembersCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      pushedAt: pushedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pushedAt),
+      tripId: Value(tripId),
+      uid: Value(uid),
+      displayName: Value(displayName),
+      role: Value(role),
+    );
+  }
+
+  factory Member.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Member(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      pushedAt: serializer.fromJson<DateTime?>(json['pushedAt']),
+      tripId: serializer.fromJson<String>(json['tripId']),
+      uid: serializer.fromJson<String>(json['uid']),
+      displayName: serializer.fromJson<String>(json['displayName']),
+      role: $MembersTable.$converterrole.fromJson(
+        serializer.fromJson<String>(json['role']),
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'pushedAt': serializer.toJson<DateTime?>(pushedAt),
+      'tripId': serializer.toJson<String>(tripId),
+      'uid': serializer.toJson<String>(uid),
+      'displayName': serializer.toJson<String>(displayName),
+      'role': serializer.toJson<String>(
+        $MembersTable.$converterrole.toJson(role),
+      ),
+    };
+  }
+
+  Member copyWith({
+    String? id,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    Value<DateTime?> pushedAt = const Value.absent(),
+    String? tripId,
+    String? uid,
+    String? displayName,
+    MemberRole? role,
+  }) => Member(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    pushedAt: pushedAt.present ? pushedAt.value : this.pushedAt,
+    tripId: tripId ?? this.tripId,
+    uid: uid ?? this.uid,
+    displayName: displayName ?? this.displayName,
+    role: role ?? this.role,
+  );
+  Member copyWithCompanion(MembersCompanion data) {
+    return Member(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      pushedAt: data.pushedAt.present ? data.pushedAt.value : this.pushedAt,
+      tripId: data.tripId.present ? data.tripId.value : this.tripId,
+      uid: data.uid.present ? data.uid.value : this.uid,
+      displayName: data.displayName.present
+          ? data.displayName.value
+          : this.displayName,
+      role: data.role.present ? data.role.value : this.role,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Member(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
+          ..write('tripId: $tripId, ')
+          ..write('uid: $uid, ')
+          ..write('displayName: $displayName, ')
+          ..write('role: $role')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    pushedAt,
+    tripId,
+    uid,
+    displayName,
+    role,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Member &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.pushedAt == this.pushedAt &&
+          other.tripId == this.tripId &&
+          other.uid == this.uid &&
+          other.displayName == this.displayName &&
+          other.role == this.role);
+}
+
+class MembersCompanion extends UpdateCompanion<Member> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<DateTime?> pushedAt;
+  final Value<String> tripId;
+  final Value<String> uid;
+  final Value<String> displayName;
+  final Value<MemberRole> role;
+  final Value<int> rowid;
+  const MembersCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
+    this.tripId = const Value.absent(),
+    this.uid = const Value.absent(),
+    this.displayName = const Value.absent(),
+    this.role = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MembersCompanion.insert({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
+    required String tripId,
+    required String uid,
+    required String displayName,
+    required MemberRole role,
+    this.rowid = const Value.absent(),
+  }) : tripId = Value(tripId),
+       uid = Value(uid),
+       displayName = Value(displayName),
+       role = Value(role);
+  static Insertable<Member> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<DateTime>? pushedAt,
+    Expression<String>? tripId,
+    Expression<String>? uid,
+    Expression<String>? displayName,
+    Expression<String>? role,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (pushedAt != null) 'pushed_at': pushedAt,
+      if (tripId != null) 'trip_id': tripId,
+      if (uid != null) 'uid': uid,
+      if (displayName != null) 'display_name': displayName,
+      if (role != null) 'role': role,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MembersCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<DateTime?>? pushedAt,
+    Value<String>? tripId,
+    Value<String>? uid,
+    Value<String>? displayName,
+    Value<MemberRole>? role,
+    Value<int>? rowid,
+  }) {
+    return MembersCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      pushedAt: pushedAt ?? this.pushedAt,
+      tripId: tripId ?? this.tripId,
+      uid: uid ?? this.uid,
+      displayName: displayName ?? this.displayName,
+      role: role ?? this.role,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (pushedAt.present) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt.value);
+    }
+    if (tripId.present) {
+      map['trip_id'] = Variable<String>(tripId.value);
+    }
+    if (uid.present) {
+      map['uid'] = Variable<String>(uid.value);
+    }
+    if (displayName.present) {
+      map['display_name'] = Variable<String>(displayName.value);
+    }
+    if (role.present) {
+      map['role'] = Variable<String>(
+        $MembersTable.$converterrole.toSql(role.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MembersCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
+          ..write('tripId: $tripId, ')
+          ..write('uid: $uid, ')
+          ..write('displayName: $displayName, ')
+          ..write('role: $role, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -788,6 +1577,17 @@ class $StopsTable extends Stops with TableInfo<$StopsTable, Stop> {
   @override
   late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
     'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pushedAtMeta = const VerificationMeta(
+    'pushedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> pushedAt = GeneratedColumn<DateTime>(
+    'pushed_at',
     aliasedName,
     true,
     type: DriftSqlType.dateTime,
@@ -872,6 +1672,7 @@ class $StopsTable extends Stops with TableInfo<$StopsTable, Stop> {
     createdAt,
     updatedAt,
     deletedAt,
+    pushedAt,
     tripId,
     name,
     arrivalDate,
@@ -911,6 +1712,12 @@ class $StopsTable extends Stops with TableInfo<$StopsTable, Stop> {
       context.handle(
         _deletedAtMeta,
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('pushed_at')) {
+      context.handle(
+        _pushedAtMeta,
+        pushedAt.isAcceptableOrUnknown(data['pushed_at']!, _pushedAtMeta),
       );
     }
     if (data.containsKey('trip_id')) {
@@ -994,6 +1801,10 @@ class $StopsTable extends Stops with TableInfo<$StopsTable, Stop> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
       ),
+      pushedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}pushed_at'],
+      ),
       tripId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}trip_id'],
@@ -1044,6 +1855,10 @@ class Stop extends DataClass implements Insertable<Stop> {
   /// Cancellazione morbida: se non è null, il record è "cancellato".
   final DateTime? deletedAt;
 
+  /// Quando la riga è stata inviata l'ultima volta (UTC); null se mai.
+  /// Se `updatedAt` è più recente, la riga va inviata di nuovo.
+  final DateTime? pushedAt;
+
   /// Viaggio a cui appartiene la tappa (`Trips.id`).
   final String tripId;
   final String name;
@@ -1062,6 +1877,7 @@ class Stop extends DataClass implements Insertable<Stop> {
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
+    this.pushedAt,
     required this.tripId,
     required this.name,
     required this.arrivalDate,
@@ -1078,6 +1894,9 @@ class Stop extends DataClass implements Insertable<Stop> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || pushedAt != null) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt);
     }
     map['trip_id'] = Variable<String>(tripId);
     map['name'] = Variable<String>(name);
@@ -1101,6 +1920,9 @@ class Stop extends DataClass implements Insertable<Stop> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      pushedAt: pushedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pushedAt),
       tripId: Value(tripId),
       name: Value(name),
       arrivalDate: Value(arrivalDate),
@@ -1121,6 +1943,7 @@ class Stop extends DataClass implements Insertable<Stop> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      pushedAt: serializer.fromJson<DateTime?>(json['pushedAt']),
       tripId: serializer.fromJson<String>(json['tripId']),
       name: serializer.fromJson<String>(json['name']),
       arrivalDate: serializer.fromJson<DateTime>(json['arrivalDate']),
@@ -1138,6 +1961,7 @@ class Stop extends DataClass implements Insertable<Stop> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'pushedAt': serializer.toJson<DateTime?>(pushedAt),
       'tripId': serializer.toJson<String>(tripId),
       'name': serializer.toJson<String>(name),
       'arrivalDate': serializer.toJson<DateTime>(arrivalDate),
@@ -1153,6 +1977,7 @@ class Stop extends DataClass implements Insertable<Stop> {
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
+    Value<DateTime?> pushedAt = const Value.absent(),
     String? tripId,
     String? name,
     DateTime? arrivalDate,
@@ -1165,6 +1990,7 @@ class Stop extends DataClass implements Insertable<Stop> {
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    pushedAt: pushedAt.present ? pushedAt.value : this.pushedAt,
     tripId: tripId ?? this.tripId,
     name: name ?? this.name,
     arrivalDate: arrivalDate ?? this.arrivalDate,
@@ -1179,6 +2005,7 @@ class Stop extends DataClass implements Insertable<Stop> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      pushedAt: data.pushedAt.present ? data.pushedAt.value : this.pushedAt,
       tripId: data.tripId.present ? data.tripId.value : this.tripId,
       name: data.name.present ? data.name.value : this.name,
       arrivalDate: data.arrivalDate.present
@@ -1200,6 +2027,7 @@ class Stop extends DataClass implements Insertable<Stop> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
           ..write('tripId: $tripId, ')
           ..write('name: $name, ')
           ..write('arrivalDate: $arrivalDate, ')
@@ -1217,6 +2045,7 @@ class Stop extends DataClass implements Insertable<Stop> {
     createdAt,
     updatedAt,
     deletedAt,
+    pushedAt,
     tripId,
     name,
     arrivalDate,
@@ -1233,6 +2062,7 @@ class Stop extends DataClass implements Insertable<Stop> {
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
+          other.pushedAt == this.pushedAt &&
           other.tripId == this.tripId &&
           other.name == this.name &&
           other.arrivalDate == this.arrivalDate &&
@@ -1247,6 +2077,7 @@ class StopsCompanion extends UpdateCompanion<Stop> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<DateTime?> pushedAt;
   final Value<String> tripId;
   final Value<String> name;
   final Value<DateTime> arrivalDate;
@@ -1260,6 +2091,7 @@ class StopsCompanion extends UpdateCompanion<Stop> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
     this.tripId = const Value.absent(),
     this.name = const Value.absent(),
     this.arrivalDate = const Value.absent(),
@@ -1274,6 +2106,7 @@ class StopsCompanion extends UpdateCompanion<Stop> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
     required String tripId,
     required String name,
     required DateTime arrivalDate,
@@ -1291,6 +2124,7 @@ class StopsCompanion extends UpdateCompanion<Stop> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<DateTime>? pushedAt,
     Expression<String>? tripId,
     Expression<String>? name,
     Expression<DateTime>? arrivalDate,
@@ -1305,6 +2139,7 @@ class StopsCompanion extends UpdateCompanion<Stop> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (pushedAt != null) 'pushed_at': pushedAt,
       if (tripId != null) 'trip_id': tripId,
       if (name != null) 'name': name,
       if (arrivalDate != null) 'arrival_date': arrivalDate,
@@ -1321,6 +2156,7 @@ class StopsCompanion extends UpdateCompanion<Stop> {
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
+    Value<DateTime?>? pushedAt,
     Value<String>? tripId,
     Value<String>? name,
     Value<DateTime>? arrivalDate,
@@ -1335,6 +2171,7 @@ class StopsCompanion extends UpdateCompanion<Stop> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      pushedAt: pushedAt ?? this.pushedAt,
       tripId: tripId ?? this.tripId,
       name: name ?? this.name,
       arrivalDate: arrivalDate ?? this.arrivalDate,
@@ -1360,6 +2197,9 @@ class StopsCompanion extends UpdateCompanion<Stop> {
     }
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (pushedAt.present) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt.value);
     }
     if (tripId.present) {
       map['trip_id'] = Variable<String>(tripId.value);
@@ -1395,6 +2235,7 @@ class StopsCompanion extends UpdateCompanion<Stop> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
           ..write('tripId: $tripId, ')
           ..write('name: $name, ')
           ..write('arrivalDate: $arrivalDate, ')
@@ -1454,6 +2295,17 @@ class $ItineraryItemsTable extends ItineraryItems
   @override
   late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
     'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pushedAtMeta = const VerificationMeta(
+    'pushedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> pushedAt = GeneratedColumn<DateTime>(
+    'pushed_at',
     aliasedName,
     true,
     type: DriftSqlType.dateTime,
@@ -1536,6 +2388,7 @@ class $ItineraryItemsTable extends ItineraryItems
     createdAt,
     updatedAt,
     deletedAt,
+    pushedAt,
     tripId,
     date,
     startMinutes,
@@ -1575,6 +2428,12 @@ class $ItineraryItemsTable extends ItineraryItems
       context.handle(
         _deletedAtMeta,
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('pushed_at')) {
+      context.handle(
+        _pushedAtMeta,
+        pushedAt.isAcceptableOrUnknown(data['pushed_at']!, _pushedAtMeta),
       );
     }
     if (data.containsKey('trip_id')) {
@@ -1647,6 +2506,10 @@ class $ItineraryItemsTable extends ItineraryItems
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
       ),
+      pushedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}pushed_at'],
+      ),
       tripId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}trip_id'],
@@ -1702,6 +2565,10 @@ class ItineraryItem extends DataClass implements Insertable<ItineraryItem> {
   /// Cancellazione morbida: se non è null, il record è "cancellato".
   final DateTime? deletedAt;
 
+  /// Quando la riga è stata inviata l'ultima volta (UTC); null se mai.
+  /// Se `updatedAt` è più recente, la riga va inviata di nuovo.
+  final DateTime? pushedAt;
+
   /// Viaggio a cui appartiene la voce (`Trips.id`).
   final String tripId;
 
@@ -1722,6 +2589,7 @@ class ItineraryItem extends DataClass implements Insertable<ItineraryItem> {
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
+    this.pushedAt,
     required this.tripId,
     required this.date,
     this.startMinutes,
@@ -1738,6 +2606,9 @@ class ItineraryItem extends DataClass implements Insertable<ItineraryItem> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || pushedAt != null) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt);
     }
     map['trip_id'] = Variable<String>(tripId);
     map['date'] = Variable<DateTime>(date);
@@ -1763,6 +2634,9 @@ class ItineraryItem extends DataClass implements Insertable<ItineraryItem> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      pushedAt: pushedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pushedAt),
       tripId: Value(tripId),
       date: Value(date),
       startMinutes: startMinutes == null && nullToAbsent
@@ -1785,6 +2659,7 @@ class ItineraryItem extends DataClass implements Insertable<ItineraryItem> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      pushedAt: serializer.fromJson<DateTime?>(json['pushedAt']),
       tripId: serializer.fromJson<String>(json['tripId']),
       date: serializer.fromJson<DateTime>(json['date']),
       startMinutes: serializer.fromJson<int?>(json['startMinutes']),
@@ -1804,6 +2679,7 @@ class ItineraryItem extends DataClass implements Insertable<ItineraryItem> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'pushedAt': serializer.toJson<DateTime?>(pushedAt),
       'tripId': serializer.toJson<String>(tripId),
       'date': serializer.toJson<DateTime>(date),
       'startMinutes': serializer.toJson<int?>(startMinutes),
@@ -1821,6 +2697,7 @@ class ItineraryItem extends DataClass implements Insertable<ItineraryItem> {
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
+    Value<DateTime?> pushedAt = const Value.absent(),
     String? tripId,
     DateTime? date,
     Value<int?> startMinutes = const Value.absent(),
@@ -1833,6 +2710,7 @@ class ItineraryItem extends DataClass implements Insertable<ItineraryItem> {
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    pushedAt: pushedAt.present ? pushedAt.value : this.pushedAt,
     tripId: tripId ?? this.tripId,
     date: date ?? this.date,
     startMinutes: startMinutes.present ? startMinutes.value : this.startMinutes,
@@ -1847,6 +2725,7 @@ class ItineraryItem extends DataClass implements Insertable<ItineraryItem> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      pushedAt: data.pushedAt.present ? data.pushedAt.value : this.pushedAt,
       tripId: data.tripId.present ? data.tripId.value : this.tripId,
       date: data.date.present ? data.date.value : this.date,
       startMinutes: data.startMinutes.present
@@ -1866,6 +2745,7 @@ class ItineraryItem extends DataClass implements Insertable<ItineraryItem> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
           ..write('tripId: $tripId, ')
           ..write('date: $date, ')
           ..write('startMinutes: $startMinutes, ')
@@ -1883,6 +2763,7 @@ class ItineraryItem extends DataClass implements Insertable<ItineraryItem> {
     createdAt,
     updatedAt,
     deletedAt,
+    pushedAt,
     tripId,
     date,
     startMinutes,
@@ -1899,6 +2780,7 @@ class ItineraryItem extends DataClass implements Insertable<ItineraryItem> {
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
+          other.pushedAt == this.pushedAt &&
           other.tripId == this.tripId &&
           other.date == this.date &&
           other.startMinutes == this.startMinutes &&
@@ -1913,6 +2795,7 @@ class ItineraryItemsCompanion extends UpdateCompanion<ItineraryItem> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<DateTime?> pushedAt;
   final Value<String> tripId;
   final Value<DateTime> date;
   final Value<int?> startMinutes;
@@ -1926,6 +2809,7 @@ class ItineraryItemsCompanion extends UpdateCompanion<ItineraryItem> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
     this.tripId = const Value.absent(),
     this.date = const Value.absent(),
     this.startMinutes = const Value.absent(),
@@ -1940,6 +2824,7 @@ class ItineraryItemsCompanion extends UpdateCompanion<ItineraryItem> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
     required String tripId,
     required DateTime date,
     this.startMinutes = const Value.absent(),
@@ -1957,6 +2842,7 @@ class ItineraryItemsCompanion extends UpdateCompanion<ItineraryItem> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<DateTime>? pushedAt,
     Expression<String>? tripId,
     Expression<DateTime>? date,
     Expression<int>? startMinutes,
@@ -1971,6 +2857,7 @@ class ItineraryItemsCompanion extends UpdateCompanion<ItineraryItem> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (pushedAt != null) 'pushed_at': pushedAt,
       if (tripId != null) 'trip_id': tripId,
       if (date != null) 'date': date,
       if (startMinutes != null) 'start_minutes': startMinutes,
@@ -1987,6 +2874,7 @@ class ItineraryItemsCompanion extends UpdateCompanion<ItineraryItem> {
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
+    Value<DateTime?>? pushedAt,
     Value<String>? tripId,
     Value<DateTime>? date,
     Value<int?>? startMinutes,
@@ -2001,6 +2889,7 @@ class ItineraryItemsCompanion extends UpdateCompanion<ItineraryItem> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      pushedAt: pushedAt ?? this.pushedAt,
       tripId: tripId ?? this.tripId,
       date: date ?? this.date,
       startMinutes: startMinutes ?? this.startMinutes,
@@ -2026,6 +2915,9 @@ class ItineraryItemsCompanion extends UpdateCompanion<ItineraryItem> {
     }
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (pushedAt.present) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt.value);
     }
     if (tripId.present) {
       map['trip_id'] = Variable<String>(tripId.value);
@@ -2063,6 +2955,7 @@ class ItineraryItemsCompanion extends UpdateCompanion<ItineraryItem> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
           ..write('tripId: $tripId, ')
           ..write('date: $date, ')
           ..write('startMinutes: $startMinutes, ')
@@ -2122,6 +3015,17 @@ class $ChecklistCategoriesTable extends ChecklistCategories
   @override
   late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
     'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pushedAtMeta = const VerificationMeta(
+    'pushedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> pushedAt = GeneratedColumn<DateTime>(
+    'pushed_at',
     aliasedName,
     true,
     type: DriftSqlType.dateTime,
@@ -2191,6 +3095,7 @@ class $ChecklistCategoriesTable extends ChecklistCategories
     createdAt,
     updatedAt,
     deletedAt,
+    pushedAt,
     tripId,
     name,
     kind,
@@ -2228,6 +3133,12 @@ class $ChecklistCategoriesTable extends ChecklistCategories
       context.handle(
         _deletedAtMeta,
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('pushed_at')) {
+      context.handle(
+        _pushedAtMeta,
+        pushedAt.isAcceptableOrUnknown(data['pushed_at']!, _pushedAtMeta),
       );
     }
     if (data.containsKey('trip_id')) {
@@ -2285,6 +3196,10 @@ class $ChecklistCategoriesTable extends ChecklistCategories
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
       ),
+      pushedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}pushed_at'],
+      ),
       tripId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}trip_id'],
@@ -2335,6 +3250,10 @@ class ChecklistCategory extends DataClass
   /// Cancellazione morbida: se non è null, il record è "cancellato".
   final DateTime? deletedAt;
 
+  /// Quando la riga è stata inviata l'ultima volta (UTC); null se mai.
+  /// Se `updatedAt` è più recente, la riga va inviata di nuovo.
+  final DateTime? pushedAt;
+
   /// Viaggio a cui appartiene la categoria (`Trips.id`).
   final String tripId;
 
@@ -2358,6 +3277,7 @@ class ChecklistCategory extends DataClass
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
+    this.pushedAt,
     required this.tripId,
     required this.name,
     required this.kind,
@@ -2372,6 +3292,9 @@ class ChecklistCategory extends DataClass
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || pushedAt != null) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt);
     }
     map['trip_id'] = Variable<String>(tripId);
     map['name'] = Variable<String>(name);
@@ -2393,6 +3316,9 @@ class ChecklistCategory extends DataClass
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      pushedAt: pushedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pushedAt),
       tripId: Value(tripId),
       name: Value(name),
       kind: Value(kind),
@@ -2411,6 +3337,7 @@ class ChecklistCategory extends DataClass
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      pushedAt: serializer.fromJson<DateTime?>(json['pushedAt']),
       tripId: serializer.fromJson<String>(json['tripId']),
       name: serializer.fromJson<String>(json['name']),
       kind: $ChecklistCategoriesTable.$converterkind.fromJson(
@@ -2428,6 +3355,7 @@ class ChecklistCategory extends DataClass
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'pushedAt': serializer.toJson<DateTime?>(pushedAt),
       'tripId': serializer.toJson<String>(tripId),
       'name': serializer.toJson<String>(name),
       'kind': serializer.toJson<String>(
@@ -2443,6 +3371,7 @@ class ChecklistCategory extends DataClass
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
+    Value<DateTime?> pushedAt = const Value.absent(),
     String? tripId,
     String? name,
     ChecklistCategoryKind? kind,
@@ -2453,6 +3382,7 @@ class ChecklistCategory extends DataClass
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    pushedAt: pushedAt.present ? pushedAt.value : this.pushedAt,
     tripId: tripId ?? this.tripId,
     name: name ?? this.name,
     kind: kind ?? this.kind,
@@ -2465,6 +3395,7 @@ class ChecklistCategory extends DataClass
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      pushedAt: data.pushedAt.present ? data.pushedAt.value : this.pushedAt,
       tripId: data.tripId.present ? data.tripId.value : this.tripId,
       name: data.name.present ? data.name.value : this.name,
       kind: data.kind.present ? data.kind.value : this.kind,
@@ -2480,6 +3411,7 @@ class ChecklistCategory extends DataClass
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
           ..write('tripId: $tripId, ')
           ..write('name: $name, ')
           ..write('kind: $kind, ')
@@ -2495,6 +3427,7 @@ class ChecklistCategory extends DataClass
     createdAt,
     updatedAt,
     deletedAt,
+    pushedAt,
     tripId,
     name,
     kind,
@@ -2509,6 +3442,7 @@ class ChecklistCategory extends DataClass
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
+          other.pushedAt == this.pushedAt &&
           other.tripId == this.tripId &&
           other.name == this.name &&
           other.kind == this.kind &&
@@ -2521,6 +3455,7 @@ class ChecklistCategoriesCompanion extends UpdateCompanion<ChecklistCategory> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<DateTime?> pushedAt;
   final Value<String> tripId;
   final Value<String> name;
   final Value<ChecklistCategoryKind> kind;
@@ -2532,6 +3467,7 @@ class ChecklistCategoriesCompanion extends UpdateCompanion<ChecklistCategory> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
     this.tripId = const Value.absent(),
     this.name = const Value.absent(),
     this.kind = const Value.absent(),
@@ -2544,6 +3480,7 @@ class ChecklistCategoriesCompanion extends UpdateCompanion<ChecklistCategory> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
     required String tripId,
     required String name,
     this.kind = const Value.absent(),
@@ -2558,6 +3495,7 @@ class ChecklistCategoriesCompanion extends UpdateCompanion<ChecklistCategory> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<DateTime>? pushedAt,
     Expression<String>? tripId,
     Expression<String>? name,
     Expression<String>? kind,
@@ -2570,6 +3508,7 @@ class ChecklistCategoriesCompanion extends UpdateCompanion<ChecklistCategory> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (pushedAt != null) 'pushed_at': pushedAt,
       if (tripId != null) 'trip_id': tripId,
       if (name != null) 'name': name,
       if (kind != null) 'kind': kind,
@@ -2584,6 +3523,7 @@ class ChecklistCategoriesCompanion extends UpdateCompanion<ChecklistCategory> {
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
+    Value<DateTime?>? pushedAt,
     Value<String>? tripId,
     Value<String>? name,
     Value<ChecklistCategoryKind>? kind,
@@ -2596,6 +3536,7 @@ class ChecklistCategoriesCompanion extends UpdateCompanion<ChecklistCategory> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      pushedAt: pushedAt ?? this.pushedAt,
       tripId: tripId ?? this.tripId,
       name: name ?? this.name,
       kind: kind ?? this.kind,
@@ -2619,6 +3560,9 @@ class ChecklistCategoriesCompanion extends UpdateCompanion<ChecklistCategory> {
     }
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (pushedAt.present) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt.value);
     }
     if (tripId.present) {
       map['trip_id'] = Variable<String>(tripId.value);
@@ -2650,6 +3594,7 @@ class ChecklistCategoriesCompanion extends UpdateCompanion<ChecklistCategory> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
           ..write('tripId: $tripId, ')
           ..write('name: $name, ')
           ..write('kind: $kind, ')
@@ -2707,6 +3652,17 @@ class $ChecklistItemsTable extends ChecklistItems
   @override
   late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
     'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pushedAtMeta = const VerificationMeta(
+    'pushedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> pushedAt = GeneratedColumn<DateTime>(
+    'pushed_at',
     aliasedName,
     true,
     type: DriftSqlType.dateTime,
@@ -2809,6 +3765,7 @@ class $ChecklistItemsTable extends ChecklistItems
     createdAt,
     updatedAt,
     deletedAt,
+    pushedAt,
     tripId,
     categoryId,
     title,
@@ -2849,6 +3806,12 @@ class $ChecklistItemsTable extends ChecklistItems
       context.handle(
         _deletedAtMeta,
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('pushed_at')) {
+      context.handle(
+        _pushedAtMeta,
+        pushedAt.isAcceptableOrUnknown(data['pushed_at']!, _pushedAtMeta),
       );
     }
     if (data.containsKey('trip_id')) {
@@ -2933,6 +3896,10 @@ class $ChecklistItemsTable extends ChecklistItems
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
       ),
+      pushedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}pushed_at'],
+      ),
       tripId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}trip_id'],
@@ -2986,6 +3953,10 @@ class ChecklistItem extends DataClass implements Insertable<ChecklistItem> {
 
   /// Cancellazione morbida: se non è null, il record è "cancellato".
   final DateTime? deletedAt;
+
+  /// Quando la riga è stata inviata l'ultima volta (UTC); null se mai.
+  /// Se `updatedAt` è più recente, la riga va inviata di nuovo.
+  final DateTime? pushedAt;
   final String tripId;
 
   /// Categoria della voce (`ChecklistCategories.id`).
@@ -3009,6 +3980,7 @@ class ChecklistItem extends DataClass implements Insertable<ChecklistItem> {
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
+    this.pushedAt,
     required this.tripId,
     required this.categoryId,
     required this.title,
@@ -3026,6 +3998,9 @@ class ChecklistItem extends DataClass implements Insertable<ChecklistItem> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || pushedAt != null) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt);
     }
     map['trip_id'] = Variable<String>(tripId);
     map['category_id'] = Variable<String>(categoryId);
@@ -3052,6 +4027,9 @@ class ChecklistItem extends DataClass implements Insertable<ChecklistItem> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      pushedAt: pushedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pushedAt),
       tripId: Value(tripId),
       categoryId: Value(categoryId),
       title: Value(title),
@@ -3079,6 +4057,7 @@ class ChecklistItem extends DataClass implements Insertable<ChecklistItem> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      pushedAt: serializer.fromJson<DateTime?>(json['pushedAt']),
       tripId: serializer.fromJson<String>(json['tripId']),
       categoryId: serializer.fromJson<String>(json['categoryId']),
       title: serializer.fromJson<String>(json['title']),
@@ -3097,6 +4076,7 @@ class ChecklistItem extends DataClass implements Insertable<ChecklistItem> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'pushedAt': serializer.toJson<DateTime?>(pushedAt),
       'tripId': serializer.toJson<String>(tripId),
       'categoryId': serializer.toJson<String>(categoryId),
       'title': serializer.toJson<String>(title),
@@ -3113,6 +4093,7 @@ class ChecklistItem extends DataClass implements Insertable<ChecklistItem> {
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
+    Value<DateTime?> pushedAt = const Value.absent(),
     String? tripId,
     String? categoryId,
     String? title,
@@ -3126,6 +4107,7 @@ class ChecklistItem extends DataClass implements Insertable<ChecklistItem> {
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    pushedAt: pushedAt.present ? pushedAt.value : this.pushedAt,
     tripId: tripId ?? this.tripId,
     categoryId: categoryId ?? this.categoryId,
     title: title ?? this.title,
@@ -3141,6 +4123,7 @@ class ChecklistItem extends DataClass implements Insertable<ChecklistItem> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      pushedAt: data.pushedAt.present ? data.pushedAt.value : this.pushedAt,
       tripId: data.tripId.present ? data.tripId.value : this.tripId,
       categoryId: data.categoryId.present
           ? data.categoryId.value
@@ -3165,6 +4148,7 @@ class ChecklistItem extends DataClass implements Insertable<ChecklistItem> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
           ..write('tripId: $tripId, ')
           ..write('categoryId: $categoryId, ')
           ..write('title: $title, ')
@@ -3183,6 +4167,7 @@ class ChecklistItem extends DataClass implements Insertable<ChecklistItem> {
     createdAt,
     updatedAt,
     deletedAt,
+    pushedAt,
     tripId,
     categoryId,
     title,
@@ -3200,6 +4185,7 @@ class ChecklistItem extends DataClass implements Insertable<ChecklistItem> {
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
+          other.pushedAt == this.pushedAt &&
           other.tripId == this.tripId &&
           other.categoryId == this.categoryId &&
           other.title == this.title &&
@@ -3215,6 +4201,7 @@ class ChecklistItemsCompanion extends UpdateCompanion<ChecklistItem> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<DateTime?> pushedAt;
   final Value<String> tripId;
   final Value<String> categoryId;
   final Value<String> title;
@@ -3229,6 +4216,7 @@ class ChecklistItemsCompanion extends UpdateCompanion<ChecklistItem> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
     this.tripId = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.title = const Value.absent(),
@@ -3244,6 +4232,7 @@ class ChecklistItemsCompanion extends UpdateCompanion<ChecklistItem> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
     required String tripId,
     required String categoryId,
     required String title,
@@ -3261,6 +4250,7 @@ class ChecklistItemsCompanion extends UpdateCompanion<ChecklistItem> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<DateTime>? pushedAt,
     Expression<String>? tripId,
     Expression<String>? categoryId,
     Expression<String>? title,
@@ -3276,6 +4266,7 @@ class ChecklistItemsCompanion extends UpdateCompanion<ChecklistItem> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (pushedAt != null) 'pushed_at': pushedAt,
       if (tripId != null) 'trip_id': tripId,
       if (categoryId != null) 'category_id': categoryId,
       if (title != null) 'title': title,
@@ -3293,6 +4284,7 @@ class ChecklistItemsCompanion extends UpdateCompanion<ChecklistItem> {
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
+    Value<DateTime?>? pushedAt,
     Value<String>? tripId,
     Value<String>? categoryId,
     Value<String>? title,
@@ -3308,6 +4300,7 @@ class ChecklistItemsCompanion extends UpdateCompanion<ChecklistItem> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      pushedAt: pushedAt ?? this.pushedAt,
       tripId: tripId ?? this.tripId,
       categoryId: categoryId ?? this.categoryId,
       title: title ?? this.title,
@@ -3334,6 +4327,9 @@ class ChecklistItemsCompanion extends UpdateCompanion<ChecklistItem> {
     }
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (pushedAt.present) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt.value);
     }
     if (tripId.present) {
       map['trip_id'] = Variable<String>(tripId.value);
@@ -3372,6 +4368,7 @@ class ChecklistItemsCompanion extends UpdateCompanion<ChecklistItem> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
           ..write('tripId: $tripId, ')
           ..write('categoryId: $categoryId, ')
           ..write('title: $title, ')
@@ -3380,688 +4377,6 @@ class ChecklistItemsCompanion extends UpdateCompanion<ChecklistItem> {
           ..write('done: $done, ')
           ..write('completedAt: $completedAt, ')
           ..write('position: $position, ')
-          ..write('rowid: $rowid')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class $DocumentsTable extends Documents
-    with TableInfo<$DocumentsTable, Document> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $DocumentsTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<String> id = GeneratedColumn<String>(
-    'id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    clientDefault: newId,
-  );
-  static const VerificationMeta _createdAtMeta = const VerificationMeta(
-    'createdAt',
-  );
-  @override
-  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
-    'created_at',
-    aliasedName,
-    false,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: false,
-    clientDefault: nowUtc,
-  );
-  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
-    'updatedAt',
-  );
-  @override
-  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
-    'updated_at',
-    aliasedName,
-    false,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: false,
-    clientDefault: nowUtc,
-  );
-  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
-    'deletedAt',
-  );
-  @override
-  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
-    'deleted_at',
-    aliasedName,
-    true,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _tripIdMeta = const VerificationMeta('tripId');
-  @override
-  late final GeneratedColumn<String> tripId = GeneratedColumn<String>(
-    'trip_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _titleMeta = const VerificationMeta('title');
-  @override
-  late final GeneratedColumn<String> title = GeneratedColumn<String>(
-    'title',
-    aliasedName,
-    false,
-    additionalChecks: GeneratedColumn.checkTextLength(
-      minTextLength: 1,
-      maxTextLength: 200,
-    ),
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  @override
-  late final GeneratedColumnWithTypeConverter<DocumentKind, String> kind =
-      GeneratedColumn<String>(
-        'kind',
-        aliasedName,
-        false,
-        type: DriftSqlType.string,
-        requiredDuringInsert: true,
-      ).withConverter<DocumentKind>($DocumentsTable.$converterkind);
-  static const VerificationMeta _fileNameMeta = const VerificationMeta(
-    'fileName',
-  );
-  @override
-  late final GeneratedColumn<String> fileName = GeneratedColumn<String>(
-    'file_name',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
-  @override
-  late final GeneratedColumn<String> itemId = GeneratedColumn<String>(
-    'item_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _checklistItemIdMeta = const VerificationMeta(
-    'checklistItemId',
-  );
-  @override
-  late final GeneratedColumn<String> checklistItemId = GeneratedColumn<String>(
-    'checklist_item_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
-    'expiresAt',
-  );
-  @override
-  late final GeneratedColumn<DateTime> expiresAt = GeneratedColumn<DateTime>(
-    'expires_at',
-    aliasedName,
-    true,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: false,
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    createdAt,
-    updatedAt,
-    deletedAt,
-    tripId,
-    title,
-    kind,
-    fileName,
-    itemId,
-    checklistItemId,
-    expiresAt,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'documents';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<Document> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    }
-    if (data.containsKey('created_at')) {
-      context.handle(
-        _createdAtMeta,
-        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
-      );
-    }
-    if (data.containsKey('updated_at')) {
-      context.handle(
-        _updatedAtMeta,
-        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
-      );
-    }
-    if (data.containsKey('deleted_at')) {
-      context.handle(
-        _deletedAtMeta,
-        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
-      );
-    }
-    if (data.containsKey('trip_id')) {
-      context.handle(
-        _tripIdMeta,
-        tripId.isAcceptableOrUnknown(data['trip_id']!, _tripIdMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_tripIdMeta);
-    }
-    if (data.containsKey('title')) {
-      context.handle(
-        _titleMeta,
-        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_titleMeta);
-    }
-    if (data.containsKey('file_name')) {
-      context.handle(
-        _fileNameMeta,
-        fileName.isAcceptableOrUnknown(data['file_name']!, _fileNameMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_fileNameMeta);
-    }
-    if (data.containsKey('item_id')) {
-      context.handle(
-        _itemIdMeta,
-        itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta),
-      );
-    }
-    if (data.containsKey('checklist_item_id')) {
-      context.handle(
-        _checklistItemIdMeta,
-        checklistItemId.isAcceptableOrUnknown(
-          data['checklist_item_id']!,
-          _checklistItemIdMeta,
-        ),
-      );
-    }
-    if (data.containsKey('expires_at')) {
-      context.handle(
-        _expiresAtMeta,
-        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
-      );
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  Document map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Document(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}id'],
-      )!,
-      createdAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}created_at'],
-      )!,
-      updatedAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}updated_at'],
-      )!,
-      deletedAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}deleted_at'],
-      ),
-      tripId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}trip_id'],
-      )!,
-      title: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}title'],
-      )!,
-      kind: $DocumentsTable.$converterkind.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}kind'],
-        )!,
-      ),
-      fileName: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}file_name'],
-      )!,
-      itemId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}item_id'],
-      ),
-      checklistItemId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}checklist_item_id'],
-      ),
-      expiresAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}expires_at'],
-      ),
-    );
-  }
-
-  @override
-  $DocumentsTable createAlias(String alias) {
-    return $DocumentsTable(attachedDatabase, alias);
-  }
-
-  static JsonTypeConverter2<DocumentKind, String, String> $converterkind =
-      const EnumNameConverter<DocumentKind>(DocumentKind.values);
-}
-
-class Document extends DataClass implements Insertable<Document> {
-  /// ID UUID v4 generato sul telefono.
-  final String id;
-
-  /// Quando il record è stato creato (UTC).
-  final DateTime createdAt;
-
-  /// Ultima modifica (UTC). Servirà per capire quale versione è più recente.
-  final DateTime updatedAt;
-
-  /// Cancellazione morbida: se non è null, il record è "cancellato".
-  final DateTime? deletedAt;
-
-  /// Viaggio a cui appartiene il documento (`Trips.id`).
-  final String tripId;
-  final String title;
-  final DocumentKind kind;
-
-  /// Nome del file dentro la cartella documenti, es. `<id>.pdf`.
-  final String fileName;
-
-  /// Voce dell'itinerario collegata (`ItineraryItems.id`), se c'è.
-  final String? itemId;
-
-  /// Voce della checklist collegata (`ChecklistItems.id`), se c'è.
-  /// Indipendente da [itemId]: un documento può avere entrambi i link.
-  final String? checklistItemId;
-
-  /// Scadenza facoltativa, come mezzanotte UTC (vedi `calendarDateUtc`).
-  final DateTime? expiresAt;
-  const Document({
-    required this.id,
-    required this.createdAt,
-    required this.updatedAt,
-    this.deletedAt,
-    required this.tripId,
-    required this.title,
-    required this.kind,
-    required this.fileName,
-    this.itemId,
-    this.checklistItemId,
-    this.expiresAt,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<String>(id);
-    map['created_at'] = Variable<DateTime>(createdAt);
-    map['updated_at'] = Variable<DateTime>(updatedAt);
-    if (!nullToAbsent || deletedAt != null) {
-      map['deleted_at'] = Variable<DateTime>(deletedAt);
-    }
-    map['trip_id'] = Variable<String>(tripId);
-    map['title'] = Variable<String>(title);
-    {
-      map['kind'] = Variable<String>(
-        $DocumentsTable.$converterkind.toSql(kind),
-      );
-    }
-    map['file_name'] = Variable<String>(fileName);
-    if (!nullToAbsent || itemId != null) {
-      map['item_id'] = Variable<String>(itemId);
-    }
-    if (!nullToAbsent || checklistItemId != null) {
-      map['checklist_item_id'] = Variable<String>(checklistItemId);
-    }
-    if (!nullToAbsent || expiresAt != null) {
-      map['expires_at'] = Variable<DateTime>(expiresAt);
-    }
-    return map;
-  }
-
-  DocumentsCompanion toCompanion(bool nullToAbsent) {
-    return DocumentsCompanion(
-      id: Value(id),
-      createdAt: Value(createdAt),
-      updatedAt: Value(updatedAt),
-      deletedAt: deletedAt == null && nullToAbsent
-          ? const Value.absent()
-          : Value(deletedAt),
-      tripId: Value(tripId),
-      title: Value(title),
-      kind: Value(kind),
-      fileName: Value(fileName),
-      itemId: itemId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(itemId),
-      checklistItemId: checklistItemId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(checklistItemId),
-      expiresAt: expiresAt == null && nullToAbsent
-          ? const Value.absent()
-          : Value(expiresAt),
-    );
-  }
-
-  factory Document.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Document(
-      id: serializer.fromJson<String>(json['id']),
-      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
-      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
-      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
-      tripId: serializer.fromJson<String>(json['tripId']),
-      title: serializer.fromJson<String>(json['title']),
-      kind: $DocumentsTable.$converterkind.fromJson(
-        serializer.fromJson<String>(json['kind']),
-      ),
-      fileName: serializer.fromJson<String>(json['fileName']),
-      itemId: serializer.fromJson<String?>(json['itemId']),
-      checklistItemId: serializer.fromJson<String?>(json['checklistItemId']),
-      expiresAt: serializer.fromJson<DateTime?>(json['expiresAt']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<String>(id),
-      'createdAt': serializer.toJson<DateTime>(createdAt),
-      'updatedAt': serializer.toJson<DateTime>(updatedAt),
-      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
-      'tripId': serializer.toJson<String>(tripId),
-      'title': serializer.toJson<String>(title),
-      'kind': serializer.toJson<String>(
-        $DocumentsTable.$converterkind.toJson(kind),
-      ),
-      'fileName': serializer.toJson<String>(fileName),
-      'itemId': serializer.toJson<String?>(itemId),
-      'checklistItemId': serializer.toJson<String?>(checklistItemId),
-      'expiresAt': serializer.toJson<DateTime?>(expiresAt),
-    };
-  }
-
-  Document copyWith({
-    String? id,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-    Value<DateTime?> deletedAt = const Value.absent(),
-    String? tripId,
-    String? title,
-    DocumentKind? kind,
-    String? fileName,
-    Value<String?> itemId = const Value.absent(),
-    Value<String?> checklistItemId = const Value.absent(),
-    Value<DateTime?> expiresAt = const Value.absent(),
-  }) => Document(
-    id: id ?? this.id,
-    createdAt: createdAt ?? this.createdAt,
-    updatedAt: updatedAt ?? this.updatedAt,
-    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
-    tripId: tripId ?? this.tripId,
-    title: title ?? this.title,
-    kind: kind ?? this.kind,
-    fileName: fileName ?? this.fileName,
-    itemId: itemId.present ? itemId.value : this.itemId,
-    checklistItemId: checklistItemId.present
-        ? checklistItemId.value
-        : this.checklistItemId,
-    expiresAt: expiresAt.present ? expiresAt.value : this.expiresAt,
-  );
-  Document copyWithCompanion(DocumentsCompanion data) {
-    return Document(
-      id: data.id.present ? data.id.value : this.id,
-      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
-      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
-      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
-      tripId: data.tripId.present ? data.tripId.value : this.tripId,
-      title: data.title.present ? data.title.value : this.title,
-      kind: data.kind.present ? data.kind.value : this.kind,
-      fileName: data.fileName.present ? data.fileName.value : this.fileName,
-      itemId: data.itemId.present ? data.itemId.value : this.itemId,
-      checklistItemId: data.checklistItemId.present
-          ? data.checklistItemId.value
-          : this.checklistItemId,
-      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('Document(')
-          ..write('id: $id, ')
-          ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt, ')
-          ..write('tripId: $tripId, ')
-          ..write('title: $title, ')
-          ..write('kind: $kind, ')
-          ..write('fileName: $fileName, ')
-          ..write('itemId: $itemId, ')
-          ..write('checklistItemId: $checklistItemId, ')
-          ..write('expiresAt: $expiresAt')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    id,
-    createdAt,
-    updatedAt,
-    deletedAt,
-    tripId,
-    title,
-    kind,
-    fileName,
-    itemId,
-    checklistItemId,
-    expiresAt,
-  );
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is Document &&
-          other.id == this.id &&
-          other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt &&
-          other.tripId == this.tripId &&
-          other.title == this.title &&
-          other.kind == this.kind &&
-          other.fileName == this.fileName &&
-          other.itemId == this.itemId &&
-          other.checklistItemId == this.checklistItemId &&
-          other.expiresAt == this.expiresAt);
-}
-
-class DocumentsCompanion extends UpdateCompanion<Document> {
-  final Value<String> id;
-  final Value<DateTime> createdAt;
-  final Value<DateTime> updatedAt;
-  final Value<DateTime?> deletedAt;
-  final Value<String> tripId;
-  final Value<String> title;
-  final Value<DocumentKind> kind;
-  final Value<String> fileName;
-  final Value<String?> itemId;
-  final Value<String?> checklistItemId;
-  final Value<DateTime?> expiresAt;
-  final Value<int> rowid;
-  const DocumentsCompanion({
-    this.id = const Value.absent(),
-    this.createdAt = const Value.absent(),
-    this.updatedAt = const Value.absent(),
-    this.deletedAt = const Value.absent(),
-    this.tripId = const Value.absent(),
-    this.title = const Value.absent(),
-    this.kind = const Value.absent(),
-    this.fileName = const Value.absent(),
-    this.itemId = const Value.absent(),
-    this.checklistItemId = const Value.absent(),
-    this.expiresAt = const Value.absent(),
-    this.rowid = const Value.absent(),
-  });
-  DocumentsCompanion.insert({
-    this.id = const Value.absent(),
-    this.createdAt = const Value.absent(),
-    this.updatedAt = const Value.absent(),
-    this.deletedAt = const Value.absent(),
-    required String tripId,
-    required String title,
-    required DocumentKind kind,
-    required String fileName,
-    this.itemId = const Value.absent(),
-    this.checklistItemId = const Value.absent(),
-    this.expiresAt = const Value.absent(),
-    this.rowid = const Value.absent(),
-  }) : tripId = Value(tripId),
-       title = Value(title),
-       kind = Value(kind),
-       fileName = Value(fileName);
-  static Insertable<Document> custom({
-    Expression<String>? id,
-    Expression<DateTime>? createdAt,
-    Expression<DateTime>? updatedAt,
-    Expression<DateTime>? deletedAt,
-    Expression<String>? tripId,
-    Expression<String>? title,
-    Expression<String>? kind,
-    Expression<String>? fileName,
-    Expression<String>? itemId,
-    Expression<String>? checklistItemId,
-    Expression<DateTime>? expiresAt,
-    Expression<int>? rowid,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (createdAt != null) 'created_at': createdAt,
-      if (updatedAt != null) 'updated_at': updatedAt,
-      if (deletedAt != null) 'deleted_at': deletedAt,
-      if (tripId != null) 'trip_id': tripId,
-      if (title != null) 'title': title,
-      if (kind != null) 'kind': kind,
-      if (fileName != null) 'file_name': fileName,
-      if (itemId != null) 'item_id': itemId,
-      if (checklistItemId != null) 'checklist_item_id': checklistItemId,
-      if (expiresAt != null) 'expires_at': expiresAt,
-      if (rowid != null) 'rowid': rowid,
-    });
-  }
-
-  DocumentsCompanion copyWith({
-    Value<String>? id,
-    Value<DateTime>? createdAt,
-    Value<DateTime>? updatedAt,
-    Value<DateTime?>? deletedAt,
-    Value<String>? tripId,
-    Value<String>? title,
-    Value<DocumentKind>? kind,
-    Value<String>? fileName,
-    Value<String?>? itemId,
-    Value<String?>? checklistItemId,
-    Value<DateTime?>? expiresAt,
-    Value<int>? rowid,
-  }) {
-    return DocumentsCompanion(
-      id: id ?? this.id,
-      createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-      deletedAt: deletedAt ?? this.deletedAt,
-      tripId: tripId ?? this.tripId,
-      title: title ?? this.title,
-      kind: kind ?? this.kind,
-      fileName: fileName ?? this.fileName,
-      itemId: itemId ?? this.itemId,
-      checklistItemId: checklistItemId ?? this.checklistItemId,
-      expiresAt: expiresAt ?? this.expiresAt,
-      rowid: rowid ?? this.rowid,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<String>(id.value);
-    }
-    if (createdAt.present) {
-      map['created_at'] = Variable<DateTime>(createdAt.value);
-    }
-    if (updatedAt.present) {
-      map['updated_at'] = Variable<DateTime>(updatedAt.value);
-    }
-    if (deletedAt.present) {
-      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
-    }
-    if (tripId.present) {
-      map['trip_id'] = Variable<String>(tripId.value);
-    }
-    if (title.present) {
-      map['title'] = Variable<String>(title.value);
-    }
-    if (kind.present) {
-      map['kind'] = Variable<String>(
-        $DocumentsTable.$converterkind.toSql(kind.value),
-      );
-    }
-    if (fileName.present) {
-      map['file_name'] = Variable<String>(fileName.value);
-    }
-    if (itemId.present) {
-      map['item_id'] = Variable<String>(itemId.value);
-    }
-    if (checklistItemId.present) {
-      map['checklist_item_id'] = Variable<String>(checklistItemId.value);
-    }
-    if (expiresAt.present) {
-      map['expires_at'] = Variable<DateTime>(expiresAt.value);
-    }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('DocumentsCompanion(')
-          ..write('id: $id, ')
-          ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt, ')
-          ..write('tripId: $tripId, ')
-          ..write('title: $title, ')
-          ..write('kind: $kind, ')
-          ..write('fileName: $fileName, ')
-          ..write('itemId: $itemId, ')
-          ..write('checklistItemId: $checklistItemId, ')
-          ..write('expiresAt: $expiresAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4113,6 +4428,17 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
   @override
   late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
     'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pushedAtMeta = const VerificationMeta(
+    'pushedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> pushedAt = GeneratedColumn<DateTime>(
+    'pushed_at',
     aliasedName,
     true,
     type: DriftSqlType.dateTime,
@@ -4260,12 +4586,24 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _addedByMeta = const VerificationMeta(
+    'addedBy',
+  );
+  @override
+  late final GeneratedColumn<String> addedBy = GeneratedColumn<String>(
+    'added_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
     createdAt,
     updatedAt,
     deletedAt,
+    pushedAt,
     tripId,
     amountMinor,
     currency,
@@ -4279,6 +4617,7 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     note,
     receiptFileName,
     payerId,
+    addedBy,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4311,6 +4650,12 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
       context.handle(
         _deletedAtMeta,
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('pushed_at')) {
+      context.handle(
+        _pushedAtMeta,
+        pushedAt.isAcceptableOrUnknown(data['pushed_at']!, _pushedAtMeta),
       );
     }
     if (data.containsKey('trip_id')) {
@@ -4411,6 +4756,12 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         payerId.isAcceptableOrUnknown(data['payer_id']!, _payerIdMeta),
       );
     }
+    if (data.containsKey('added_by')) {
+      context.handle(
+        _addedByMeta,
+        addedBy.isAcceptableOrUnknown(data['added_by']!, _addedByMeta),
+      );
+    }
     return context;
   }
 
@@ -4435,6 +4786,10 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
       deletedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
+      ),
+      pushedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}pushed_at'],
       ),
       tripId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -4492,6 +4847,10 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         DriftSqlType.string,
         data['${effectivePrefix}payer_id'],
       ),
+      addedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}added_by'],
+      ),
     );
   }
 
@@ -4520,6 +4879,10 @@ class Expense extends DataClass implements Insertable<Expense> {
 
   /// Cancellazione morbida: se non è null, il record è "cancellato".
   final DateTime? deletedAt;
+
+  /// Quando la riga è stata inviata l'ultima volta (UTC); null se mai.
+  /// Se `updatedAt` è più recente, la riga va inviata di nuovo.
+  final DateTime? pushedAt;
 
   /// Viaggio a cui appartiene la spesa (`Trips.id`).
   final String tripId;
@@ -4555,11 +4918,15 @@ class Expense extends DataClass implements Insertable<Expense> {
 
   /// Chi ha pagato (`Members.id`). Sempre null finché l'app si usa da soli.
   final String? payerId;
+
+  /// uid di chi ha aggiunto la spesa, nei viaggi condivisi.
+  final String? addedBy;
   const Expense({
     required this.id,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
+    this.pushedAt,
     required this.tripId,
     required this.amountMinor,
     required this.currency,
@@ -4573,6 +4940,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     this.note,
     this.receiptFileName,
     this.payerId,
+    this.addedBy,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4582,6 +4950,9 @@ class Expense extends DataClass implements Insertable<Expense> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || pushedAt != null) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt);
     }
     map['trip_id'] = Variable<String>(tripId);
     map['amount_minor'] = Variable<int>(amountMinor);
@@ -4610,6 +4981,9 @@ class Expense extends DataClass implements Insertable<Expense> {
     if (!nullToAbsent || payerId != null) {
       map['payer_id'] = Variable<String>(payerId);
     }
+    if (!nullToAbsent || addedBy != null) {
+      map['added_by'] = Variable<String>(addedBy);
+    }
     return map;
   }
 
@@ -4621,6 +4995,9 @@ class Expense extends DataClass implements Insertable<Expense> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      pushedAt: pushedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pushedAt),
       tripId: Value(tripId),
       amountMinor: Value(amountMinor),
       currency: Value(currency),
@@ -4638,6 +5015,9 @@ class Expense extends DataClass implements Insertable<Expense> {
       payerId: payerId == null && nullToAbsent
           ? const Value.absent()
           : Value(payerId),
+      addedBy: addedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(addedBy),
     );
   }
 
@@ -4651,6 +5031,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      pushedAt: serializer.fromJson<DateTime?>(json['pushedAt']),
       tripId: serializer.fromJson<String>(json['tripId']),
       amountMinor: serializer.fromJson<int>(json['amountMinor']),
       currency: serializer.fromJson<String>(json['currency']),
@@ -4668,6 +5049,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       note: serializer.fromJson<String?>(json['note']),
       receiptFileName: serializer.fromJson<String?>(json['receiptFileName']),
       payerId: serializer.fromJson<String?>(json['payerId']),
+      addedBy: serializer.fromJson<String?>(json['addedBy']),
     );
   }
   @override
@@ -4678,6 +5060,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'pushedAt': serializer.toJson<DateTime?>(pushedAt),
       'tripId': serializer.toJson<String>(tripId),
       'amountMinor': serializer.toJson<int>(amountMinor),
       'currency': serializer.toJson<String>(currency),
@@ -4695,6 +5078,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       'note': serializer.toJson<String?>(note),
       'receiptFileName': serializer.toJson<String?>(receiptFileName),
       'payerId': serializer.toJson<String?>(payerId),
+      'addedBy': serializer.toJson<String?>(addedBy),
     };
   }
 
@@ -4703,6 +5087,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
+    Value<DateTime?> pushedAt = const Value.absent(),
     String? tripId,
     int? amountMinor,
     String? currency,
@@ -4716,11 +5101,13 @@ class Expense extends DataClass implements Insertable<Expense> {
     Value<String?> note = const Value.absent(),
     Value<String?> receiptFileName = const Value.absent(),
     Value<String?> payerId = const Value.absent(),
+    Value<String?> addedBy = const Value.absent(),
   }) => Expense(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    pushedAt: pushedAt.present ? pushedAt.value : this.pushedAt,
     tripId: tripId ?? this.tripId,
     amountMinor: amountMinor ?? this.amountMinor,
     currency: currency ?? this.currency,
@@ -4736,6 +5123,7 @@ class Expense extends DataClass implements Insertable<Expense> {
         ? receiptFileName.value
         : this.receiptFileName,
     payerId: payerId.present ? payerId.value : this.payerId,
+    addedBy: addedBy.present ? addedBy.value : this.addedBy,
   );
   Expense copyWithCompanion(ExpensesCompanion data) {
     return Expense(
@@ -4743,6 +5131,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      pushedAt: data.pushedAt.present ? data.pushedAt.value : this.pushedAt,
       tripId: data.tripId.present ? data.tripId.value : this.tripId,
       amountMinor: data.amountMinor.present
           ? data.amountMinor.value
@@ -4768,6 +5157,7 @@ class Expense extends DataClass implements Insertable<Expense> {
           ? data.receiptFileName.value
           : this.receiptFileName,
       payerId: data.payerId.present ? data.payerId.value : this.payerId,
+      addedBy: data.addedBy.present ? data.addedBy.value : this.addedBy,
     );
   }
 
@@ -4778,6 +5168,7 @@ class Expense extends DataClass implements Insertable<Expense> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
           ..write('tripId: $tripId, ')
           ..write('amountMinor: $amountMinor, ')
           ..write('currency: $currency, ')
@@ -4790,7 +5181,8 @@ class Expense extends DataClass implements Insertable<Expense> {
           ..write('date: $date, ')
           ..write('note: $note, ')
           ..write('receiptFileName: $receiptFileName, ')
-          ..write('payerId: $payerId')
+          ..write('payerId: $payerId, ')
+          ..write('addedBy: $addedBy')
           ..write(')'))
         .toString();
   }
@@ -4801,6 +5193,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     createdAt,
     updatedAt,
     deletedAt,
+    pushedAt,
     tripId,
     amountMinor,
     currency,
@@ -4814,6 +5207,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     note,
     receiptFileName,
     payerId,
+    addedBy,
   );
   @override
   bool operator ==(Object other) =>
@@ -4823,6 +5217,7 @@ class Expense extends DataClass implements Insertable<Expense> {
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
+          other.pushedAt == this.pushedAt &&
           other.tripId == this.tripId &&
           other.amountMinor == this.amountMinor &&
           other.currency == this.currency &&
@@ -4835,7 +5230,8 @@ class Expense extends DataClass implements Insertable<Expense> {
           other.date == this.date &&
           other.note == this.note &&
           other.receiptFileName == this.receiptFileName &&
-          other.payerId == this.payerId);
+          other.payerId == this.payerId &&
+          other.addedBy == this.addedBy);
 }
 
 class ExpensesCompanion extends UpdateCompanion<Expense> {
@@ -4843,6 +5239,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<DateTime?> pushedAt;
   final Value<String> tripId;
   final Value<int> amountMinor;
   final Value<String> currency;
@@ -4856,12 +5253,14 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
   final Value<String?> note;
   final Value<String?> receiptFileName;
   final Value<String?> payerId;
+  final Value<String?> addedBy;
   final Value<int> rowid;
   const ExpensesCompanion({
     this.id = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
     this.tripId = const Value.absent(),
     this.amountMinor = const Value.absent(),
     this.currency = const Value.absent(),
@@ -4875,6 +5274,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.note = const Value.absent(),
     this.receiptFileName = const Value.absent(),
     this.payerId = const Value.absent(),
+    this.addedBy = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ExpensesCompanion.insert({
@@ -4882,6 +5282,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
     required String tripId,
     required int amountMinor,
     required String currency,
@@ -4895,6 +5296,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.note = const Value.absent(),
     this.receiptFileName = const Value.absent(),
     this.payerId = const Value.absent(),
+    this.addedBy = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : tripId = Value(tripId),
        amountMinor = Value(amountMinor),
@@ -4910,6 +5312,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<DateTime>? pushedAt,
     Expression<String>? tripId,
     Expression<int>? amountMinor,
     Expression<String>? currency,
@@ -4923,6 +5326,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Expression<String>? note,
     Expression<String>? receiptFileName,
     Expression<String>? payerId,
+    Expression<String>? addedBy,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4930,6 +5334,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (pushedAt != null) 'pushed_at': pushedAt,
       if (tripId != null) 'trip_id': tripId,
       if (amountMinor != null) 'amount_minor': amountMinor,
       if (currency != null) 'currency': currency,
@@ -4943,6 +5348,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       if (note != null) 'note': note,
       if (receiptFileName != null) 'receipt_file_name': receiptFileName,
       if (payerId != null) 'payer_id': payerId,
+      if (addedBy != null) 'added_by': addedBy,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4952,6 +5358,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
+    Value<DateTime?>? pushedAt,
     Value<String>? tripId,
     Value<int>? amountMinor,
     Value<String>? currency,
@@ -4965,6 +5372,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Value<String?>? note,
     Value<String?>? receiptFileName,
     Value<String?>? payerId,
+    Value<String?>? addedBy,
     Value<int>? rowid,
   }) {
     return ExpensesCompanion(
@@ -4972,6 +5380,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      pushedAt: pushedAt ?? this.pushedAt,
       tripId: tripId ?? this.tripId,
       amountMinor: amountMinor ?? this.amountMinor,
       currency: currency ?? this.currency,
@@ -4985,6 +5394,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       note: note ?? this.note,
       receiptFileName: receiptFileName ?? this.receiptFileName,
       payerId: payerId ?? this.payerId,
+      addedBy: addedBy ?? this.addedBy,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -5003,6 +5413,9 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     }
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (pushedAt.present) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt.value);
     }
     if (tripId.present) {
       map['trip_id'] = Variable<String>(tripId.value);
@@ -5047,6 +5460,9 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     if (payerId.present) {
       map['payer_id'] = Variable<String>(payerId.value);
     }
+    if (addedBy.present) {
+      map['added_by'] = Variable<String>(addedBy.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -5060,6 +5476,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
           ..write('tripId: $tripId, ')
           ..write('amountMinor: $amountMinor, ')
           ..write('currency: $currency, ')
@@ -5073,6 +5490,841 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
           ..write('note: $note, ')
           ..write('receiptFileName: $receiptFileName, ')
           ..write('payerId: $payerId, ')
+          ..write('addedBy: $addedBy, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DocumentsTable extends Documents
+    with TableInfo<$DocumentsTable, Document> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DocumentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newId,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: nowUtc,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: nowUtc,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pushedAtMeta = const VerificationMeta(
+    'pushedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> pushedAt = GeneratedColumn<DateTime>(
+    'pushed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tripIdMeta = const VerificationMeta('tripId');
+  @override
+  late final GeneratedColumn<String> tripId = GeneratedColumn<String>(
+    'trip_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 200,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DocumentKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<DocumentKind>($DocumentsTable.$converterkind);
+  static const VerificationMeta _fileNameMeta = const VerificationMeta(
+    'fileName',
+  );
+  @override
+  late final GeneratedColumn<String> fileName = GeneratedColumn<String>(
+    'file_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
+  @override
+  late final GeneratedColumn<String> itemId = GeneratedColumn<String>(
+    'item_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _checklistItemIdMeta = const VerificationMeta(
+    'checklistItemId',
+  );
+  @override
+  late final GeneratedColumn<String> checklistItemId = GeneratedColumn<String>(
+    'checklist_item_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
+    'expiresAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> expiresAt = GeneratedColumn<DateTime>(
+    'expires_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sharedMeta = const VerificationMeta('shared');
+  @override
+  late final GeneratedColumn<bool> shared = GeneratedColumn<bool>(
+    'shared',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("shared" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _addedByMeta = const VerificationMeta(
+    'addedBy',
+  );
+  @override
+  late final GeneratedColumn<String> addedBy = GeneratedColumn<String>(
+    'added_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    pushedAt,
+    tripId,
+    title,
+    kind,
+    fileName,
+    itemId,
+    checklistItemId,
+    expiresAt,
+    shared,
+    addedBy,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'documents';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Document> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('pushed_at')) {
+      context.handle(
+        _pushedAtMeta,
+        pushedAt.isAcceptableOrUnknown(data['pushed_at']!, _pushedAtMeta),
+      );
+    }
+    if (data.containsKey('trip_id')) {
+      context.handle(
+        _tripIdMeta,
+        tripId.isAcceptableOrUnknown(data['trip_id']!, _tripIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_tripIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('file_name')) {
+      context.handle(
+        _fileNameMeta,
+        fileName.isAcceptableOrUnknown(data['file_name']!, _fileNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileNameMeta);
+    }
+    if (data.containsKey('item_id')) {
+      context.handle(
+        _itemIdMeta,
+        itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta),
+      );
+    }
+    if (data.containsKey('checklist_item_id')) {
+      context.handle(
+        _checklistItemIdMeta,
+        checklistItemId.isAcceptableOrUnknown(
+          data['checklist_item_id']!,
+          _checklistItemIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('expires_at')) {
+      context.handle(
+        _expiresAtMeta,
+        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
+      );
+    }
+    if (data.containsKey('shared')) {
+      context.handle(
+        _sharedMeta,
+        shared.isAcceptableOrUnknown(data['shared']!, _sharedMeta),
+      );
+    }
+    if (data.containsKey('added_by')) {
+      context.handle(
+        _addedByMeta,
+        addedBy.isAcceptableOrUnknown(data['added_by']!, _addedByMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Document map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Document(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      pushedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}pushed_at'],
+      ),
+      tripId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}trip_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      kind: $DocumentsTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      fileName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_name'],
+      )!,
+      itemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_id'],
+      ),
+      checklistItemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}checklist_item_id'],
+      ),
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}expires_at'],
+      ),
+      shared: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}shared'],
+      )!,
+      addedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}added_by'],
+      ),
+    );
+  }
+
+  @override
+  $DocumentsTable createAlias(String alias) {
+    return $DocumentsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<DocumentKind, String, String> $converterkind =
+      const EnumNameConverter<DocumentKind>(DocumentKind.values);
+}
+
+class Document extends DataClass implements Insertable<Document> {
+  /// ID UUID v4 generato sul telefono.
+  final String id;
+
+  /// Quando il record è stato creato (UTC).
+  final DateTime createdAt;
+
+  /// Ultima modifica (UTC). Servirà per capire quale versione è più recente.
+  final DateTime updatedAt;
+
+  /// Cancellazione morbida: se non è null, il record è "cancellato".
+  final DateTime? deletedAt;
+
+  /// Quando la riga è stata inviata l'ultima volta (UTC); null se mai.
+  /// Se `updatedAt` è più recente, la riga va inviata di nuovo.
+  final DateTime? pushedAt;
+
+  /// Viaggio a cui appartiene il documento (`Trips.id`).
+  final String tripId;
+  final String title;
+  final DocumentKind kind;
+
+  /// Nome del file dentro la cartella documenti, es. `<id>.pdf`.
+  final String fileName;
+
+  /// Voce dell'itinerario collegata (`ItineraryItems.id`), se c'è.
+  final String? itemId;
+
+  /// Voce della checklist collegata (`ChecklistItems.id`), se c'è.
+  /// Indipendente da [itemId]: un documento può avere entrambi i link.
+  final String? checklistItemId;
+
+  /// Scadenza facoltativa, come mezzanotte UTC (vedi `calendarDateUtc`).
+  final DateTime? expiresAt;
+
+  /// true se è comune a tutti i membri; false (personale) non va nel cloud.
+  final bool shared;
+
+  /// uid di chi ha aggiunto il documento, nei viaggi condivisi.
+  final String? addedBy;
+  const Document({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    this.pushedAt,
+    required this.tripId,
+    required this.title,
+    required this.kind,
+    required this.fileName,
+    this.itemId,
+    this.checklistItemId,
+    this.expiresAt,
+    required this.shared,
+    this.addedBy,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || pushedAt != null) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt);
+    }
+    map['trip_id'] = Variable<String>(tripId);
+    map['title'] = Variable<String>(title);
+    {
+      map['kind'] = Variable<String>(
+        $DocumentsTable.$converterkind.toSql(kind),
+      );
+    }
+    map['file_name'] = Variable<String>(fileName);
+    if (!nullToAbsent || itemId != null) {
+      map['item_id'] = Variable<String>(itemId);
+    }
+    if (!nullToAbsent || checklistItemId != null) {
+      map['checklist_item_id'] = Variable<String>(checklistItemId);
+    }
+    if (!nullToAbsent || expiresAt != null) {
+      map['expires_at'] = Variable<DateTime>(expiresAt);
+    }
+    map['shared'] = Variable<bool>(shared);
+    if (!nullToAbsent || addedBy != null) {
+      map['added_by'] = Variable<String>(addedBy);
+    }
+    return map;
+  }
+
+  DocumentsCompanion toCompanion(bool nullToAbsent) {
+    return DocumentsCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      pushedAt: pushedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pushedAt),
+      tripId: Value(tripId),
+      title: Value(title),
+      kind: Value(kind),
+      fileName: Value(fileName),
+      itemId: itemId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(itemId),
+      checklistItemId: checklistItemId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(checklistItemId),
+      expiresAt: expiresAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(expiresAt),
+      shared: Value(shared),
+      addedBy: addedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(addedBy),
+    );
+  }
+
+  factory Document.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Document(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      pushedAt: serializer.fromJson<DateTime?>(json['pushedAt']),
+      tripId: serializer.fromJson<String>(json['tripId']),
+      title: serializer.fromJson<String>(json['title']),
+      kind: $DocumentsTable.$converterkind.fromJson(
+        serializer.fromJson<String>(json['kind']),
+      ),
+      fileName: serializer.fromJson<String>(json['fileName']),
+      itemId: serializer.fromJson<String?>(json['itemId']),
+      checklistItemId: serializer.fromJson<String?>(json['checklistItemId']),
+      expiresAt: serializer.fromJson<DateTime?>(json['expiresAt']),
+      shared: serializer.fromJson<bool>(json['shared']),
+      addedBy: serializer.fromJson<String?>(json['addedBy']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'pushedAt': serializer.toJson<DateTime?>(pushedAt),
+      'tripId': serializer.toJson<String>(tripId),
+      'title': serializer.toJson<String>(title),
+      'kind': serializer.toJson<String>(
+        $DocumentsTable.$converterkind.toJson(kind),
+      ),
+      'fileName': serializer.toJson<String>(fileName),
+      'itemId': serializer.toJson<String?>(itemId),
+      'checklistItemId': serializer.toJson<String?>(checklistItemId),
+      'expiresAt': serializer.toJson<DateTime?>(expiresAt),
+      'shared': serializer.toJson<bool>(shared),
+      'addedBy': serializer.toJson<String?>(addedBy),
+    };
+  }
+
+  Document copyWith({
+    String? id,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    Value<DateTime?> pushedAt = const Value.absent(),
+    String? tripId,
+    String? title,
+    DocumentKind? kind,
+    String? fileName,
+    Value<String?> itemId = const Value.absent(),
+    Value<String?> checklistItemId = const Value.absent(),
+    Value<DateTime?> expiresAt = const Value.absent(),
+    bool? shared,
+    Value<String?> addedBy = const Value.absent(),
+  }) => Document(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    pushedAt: pushedAt.present ? pushedAt.value : this.pushedAt,
+    tripId: tripId ?? this.tripId,
+    title: title ?? this.title,
+    kind: kind ?? this.kind,
+    fileName: fileName ?? this.fileName,
+    itemId: itemId.present ? itemId.value : this.itemId,
+    checklistItemId: checklistItemId.present
+        ? checklistItemId.value
+        : this.checklistItemId,
+    expiresAt: expiresAt.present ? expiresAt.value : this.expiresAt,
+    shared: shared ?? this.shared,
+    addedBy: addedBy.present ? addedBy.value : this.addedBy,
+  );
+  Document copyWithCompanion(DocumentsCompanion data) {
+    return Document(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      pushedAt: data.pushedAt.present ? data.pushedAt.value : this.pushedAt,
+      tripId: data.tripId.present ? data.tripId.value : this.tripId,
+      title: data.title.present ? data.title.value : this.title,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      fileName: data.fileName.present ? data.fileName.value : this.fileName,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      checklistItemId: data.checklistItemId.present
+          ? data.checklistItemId.value
+          : this.checklistItemId,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      shared: data.shared.present ? data.shared.value : this.shared,
+      addedBy: data.addedBy.present ? data.addedBy.value : this.addedBy,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Document(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
+          ..write('tripId: $tripId, ')
+          ..write('title: $title, ')
+          ..write('kind: $kind, ')
+          ..write('fileName: $fileName, ')
+          ..write('itemId: $itemId, ')
+          ..write('checklistItemId: $checklistItemId, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('shared: $shared, ')
+          ..write('addedBy: $addedBy')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    pushedAt,
+    tripId,
+    title,
+    kind,
+    fileName,
+    itemId,
+    checklistItemId,
+    expiresAt,
+    shared,
+    addedBy,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Document &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.pushedAt == this.pushedAt &&
+          other.tripId == this.tripId &&
+          other.title == this.title &&
+          other.kind == this.kind &&
+          other.fileName == this.fileName &&
+          other.itemId == this.itemId &&
+          other.checklistItemId == this.checklistItemId &&
+          other.expiresAt == this.expiresAt &&
+          other.shared == this.shared &&
+          other.addedBy == this.addedBy);
+}
+
+class DocumentsCompanion extends UpdateCompanion<Document> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<DateTime?> pushedAt;
+  final Value<String> tripId;
+  final Value<String> title;
+  final Value<DocumentKind> kind;
+  final Value<String> fileName;
+  final Value<String?> itemId;
+  final Value<String?> checklistItemId;
+  final Value<DateTime?> expiresAt;
+  final Value<bool> shared;
+  final Value<String?> addedBy;
+  final Value<int> rowid;
+  const DocumentsCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
+    this.tripId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.fileName = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.checklistItemId = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.shared = const Value.absent(),
+    this.addedBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DocumentsCompanion.insert({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.pushedAt = const Value.absent(),
+    required String tripId,
+    required String title,
+    required DocumentKind kind,
+    required String fileName,
+    this.itemId = const Value.absent(),
+    this.checklistItemId = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.shared = const Value.absent(),
+    this.addedBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : tripId = Value(tripId),
+       title = Value(title),
+       kind = Value(kind),
+       fileName = Value(fileName);
+  static Insertable<Document> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<DateTime>? pushedAt,
+    Expression<String>? tripId,
+    Expression<String>? title,
+    Expression<String>? kind,
+    Expression<String>? fileName,
+    Expression<String>? itemId,
+    Expression<String>? checklistItemId,
+    Expression<DateTime>? expiresAt,
+    Expression<bool>? shared,
+    Expression<String>? addedBy,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (pushedAt != null) 'pushed_at': pushedAt,
+      if (tripId != null) 'trip_id': tripId,
+      if (title != null) 'title': title,
+      if (kind != null) 'kind': kind,
+      if (fileName != null) 'file_name': fileName,
+      if (itemId != null) 'item_id': itemId,
+      if (checklistItemId != null) 'checklist_item_id': checklistItemId,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (shared != null) 'shared': shared,
+      if (addedBy != null) 'added_by': addedBy,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DocumentsCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<DateTime?>? pushedAt,
+    Value<String>? tripId,
+    Value<String>? title,
+    Value<DocumentKind>? kind,
+    Value<String>? fileName,
+    Value<String?>? itemId,
+    Value<String?>? checklistItemId,
+    Value<DateTime?>? expiresAt,
+    Value<bool>? shared,
+    Value<String?>? addedBy,
+    Value<int>? rowid,
+  }) {
+    return DocumentsCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      pushedAt: pushedAt ?? this.pushedAt,
+      tripId: tripId ?? this.tripId,
+      title: title ?? this.title,
+      kind: kind ?? this.kind,
+      fileName: fileName ?? this.fileName,
+      itemId: itemId ?? this.itemId,
+      checklistItemId: checklistItemId ?? this.checklistItemId,
+      expiresAt: expiresAt ?? this.expiresAt,
+      shared: shared ?? this.shared,
+      addedBy: addedBy ?? this.addedBy,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (pushedAt.present) {
+      map['pushed_at'] = Variable<DateTime>(pushedAt.value);
+    }
+    if (tripId.present) {
+      map['trip_id'] = Variable<String>(tripId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $DocumentsTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (fileName.present) {
+      map['file_name'] = Variable<String>(fileName.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = Variable<String>(itemId.value);
+    }
+    if (checklistItemId.present) {
+      map['checklist_item_id'] = Variable<String>(checklistItemId.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<DateTime>(expiresAt.value);
+    }
+    if (shared.present) {
+      map['shared'] = Variable<bool>(shared.value);
+    }
+    if (addedBy.present) {
+      map['added_by'] = Variable<String>(addedBy.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DocumentsCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('pushedAt: $pushedAt, ')
+          ..write('tripId: $tripId, ')
+          ..write('title: $title, ')
+          ..write('kind: $kind, ')
+          ..write('fileName: $fileName, ')
+          ..write('itemId: $itemId, ')
+          ..write('checklistItemId: $checklistItemId, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('shared: $shared, ')
+          ..write('addedBy: $addedBy, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5823,13 +7075,46 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $TripsTable trips = $TripsTable(this);
+  late final Trigger tripsUpdatedAt = Trigger(
+    'CREATE TRIGGER trips_updated_at AFTER UPDATE ON trips WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at BEGIN UPDATE trips SET updated_at = strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\') WHERE id = NEW.id;END',
+    'trips_updated_at',
+  );
+  late final $MembersTable members = $MembersTable(this);
+  late final Trigger membersUpdatedAt = Trigger(
+    'CREATE TRIGGER members_updated_at AFTER UPDATE ON members WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at BEGIN UPDATE members SET updated_at = strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\') WHERE id = NEW.id AND trip_id = NEW.trip_id;END',
+    'members_updated_at',
+  );
   late final $StopsTable stops = $StopsTable(this);
+  late final Trigger stopsUpdatedAt = Trigger(
+    'CREATE TRIGGER stops_updated_at AFTER UPDATE ON stops WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at BEGIN UPDATE stops SET updated_at = strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\') WHERE id = NEW.id;END',
+    'stops_updated_at',
+  );
   late final $ItineraryItemsTable itineraryItems = $ItineraryItemsTable(this);
+  late final Trigger itineraryItemsUpdatedAt = Trigger(
+    'CREATE TRIGGER itinerary_items_updated_at AFTER UPDATE ON itinerary_items WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at BEGIN UPDATE itinerary_items SET updated_at = strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\') WHERE id = NEW.id;END',
+    'itinerary_items_updated_at',
+  );
   late final $ChecklistCategoriesTable checklistCategories =
       $ChecklistCategoriesTable(this);
+  late final Trigger checklistCategoriesUpdatedAt = Trigger(
+    'CREATE TRIGGER checklist_categories_updated_at AFTER UPDATE ON checklist_categories WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at BEGIN UPDATE checklist_categories SET updated_at = strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\') WHERE id = NEW.id;END',
+    'checklist_categories_updated_at',
+  );
   late final $ChecklistItemsTable checklistItems = $ChecklistItemsTable(this);
-  late final $DocumentsTable documents = $DocumentsTable(this);
+  late final Trigger checklistItemsUpdatedAt = Trigger(
+    'CREATE TRIGGER checklist_items_updated_at AFTER UPDATE ON checklist_items WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at BEGIN UPDATE checklist_items SET updated_at = strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\') WHERE id = NEW.id;END',
+    'checklist_items_updated_at',
+  );
   late final $ExpensesTable expenses = $ExpensesTable(this);
+  late final Trigger expensesUpdatedAt = Trigger(
+    'CREATE TRIGGER expenses_updated_at AFTER UPDATE ON expenses WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at BEGIN UPDATE expenses SET updated_at = strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\') WHERE id = NEW.id;END',
+    'expenses_updated_at',
+  );
+  late final $DocumentsTable documents = $DocumentsTable(this);
+  late final Trigger documentsUpdatedAt = Trigger(
+    'CREATE TRIGGER documents_updated_at AFTER UPDATE ON documents WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at BEGIN UPDATE documents SET updated_at = strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\') WHERE id = NEW.id;END',
+    'documents_updated_at',
+  );
   late final $FxRatesTable fxRates = $FxRatesTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
   @override
@@ -5838,15 +7123,83 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     trips,
+    tripsUpdatedAt,
+    members,
+    membersUpdatedAt,
     stops,
+    stopsUpdatedAt,
     itineraryItems,
+    itineraryItemsUpdatedAt,
     checklistCategories,
+    checklistCategoriesUpdatedAt,
     checklistItems,
-    documents,
+    checklistItemsUpdatedAt,
     expenses,
+    expensesUpdatedAt,
+    documents,
+    documentsUpdatedAt,
     fxRates,
     appSettings,
   ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'trips',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('trips', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'members',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('members', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'stops',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('stops', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'itinerary_items',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('itinerary_items', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'checklist_categories',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('checklist_categories', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'checklist_items',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('checklist_items', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'expenses',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('expenses', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'documents',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('documents', kind: UpdateKind.update)],
+    ),
+  ]);
   @override
   DriftDatabaseOptions get options =>
       const DriftDatabaseOptions(storeDateTimeAsText: true);
@@ -5857,6 +7210,7 @@ typedef $$TripsTableCreateCompanionBuilder = TripsCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<DateTime?> pushedAt,
   required String title,
   required String destination,
   required DateTime startDate,
@@ -5865,6 +7219,9 @@ typedef $$TripsTableCreateCompanionBuilder = TripsCompanion Function({
   required String baseCurrency,
   Value<String?> coverImage,
   Value<DateTime?> archivedAt,
+  Value<DateTime?> sharedAt,
+  Value<String?> accountUid,
+  Value<DateTime?> remoteRemovedAt,
   Value<int> rowid,
 });
 typedef $$TripsTableUpdateCompanionBuilder = TripsCompanion Function({
@@ -5872,6 +7229,7 @@ typedef $$TripsTableUpdateCompanionBuilder = TripsCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<DateTime?> pushedAt,
   Value<String> title,
   Value<String> destination,
   Value<DateTime> startDate,
@@ -5880,6 +7238,9 @@ typedef $$TripsTableUpdateCompanionBuilder = TripsCompanion Function({
   Value<String> baseCurrency,
   Value<String?> coverImage,
   Value<DateTime?> archivedAt,
+  Value<DateTime?> sharedAt,
+  Value<String?> accountUid,
+  Value<DateTime?> remoteRemovedAt,
   Value<int> rowid,
 });
 
@@ -5908,6 +7269,11 @@ class $$TripsTableFilterComposer extends Composer<_$AppDatabase, $TripsTable> {
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5950,6 +7316,21 @@ class $$TripsTableFilterComposer extends Composer<_$AppDatabase, $TripsTable> {
     column: $table.archivedAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<DateTime> get sharedAt => $composableBuilder(
+    column: $table.sharedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountUid => $composableBuilder(
+    column: $table.accountUid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get remoteRemovedAt => $composableBuilder(
+    column: $table.remoteRemovedAt,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$TripsTableOrderingComposer
@@ -5978,6 +7359,11 @@ class $$TripsTableOrderingComposer
 
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -6020,6 +7406,21 @@ class $$TripsTableOrderingComposer
     column: $table.archivedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<DateTime> get sharedAt => $composableBuilder(
+    column: $table.sharedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountUid => $composableBuilder(
+    column: $table.accountUid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get remoteRemovedAt => $composableBuilder(
+    column: $table.remoteRemovedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TripsTableAnnotationComposer
@@ -6042,6 +7443,9 @@ class $$TripsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get pushedAt =>
+      $composableBuilder(column: $table.pushedAt, builder: (column) => column);
 
   GeneratedColumn<String> get title =>
       $composableBuilder(column: $table.title, builder: (column) => column);
@@ -6072,6 +7476,19 @@ class $$TripsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get archivedAt => $composableBuilder(
     column: $table.archivedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get sharedAt =>
+      $composableBuilder(column: $table.sharedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get accountUid => $composableBuilder(
+    column: $table.accountUid,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get remoteRemovedAt => $composableBuilder(
+    column: $table.remoteRemovedAt,
     builder: (column) => column,
   );
 }
@@ -6108,6 +7525,7 @@ class $$TripsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
                 Value<String> title = const Value.absent(),
                 Value<String> destination = const Value.absent(),
                 Value<DateTime> startDate = const Value.absent(),
@@ -6116,12 +7534,16 @@ class $$TripsTableTableManager
                 Value<String> baseCurrency = const Value.absent(),
                 Value<String?> coverImage = const Value.absent(),
                 Value<DateTime?> archivedAt = const Value.absent(),
+                Value<DateTime?> sharedAt = const Value.absent(),
+                Value<String?> accountUid = const Value.absent(),
+                Value<DateTime?> remoteRemovedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TripsCompanion(
                 id: id,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pushedAt: pushedAt,
                 title: title,
                 destination: destination,
                 startDate: startDate,
@@ -6130,6 +7552,9 @@ class $$TripsTableTableManager
                 baseCurrency: baseCurrency,
                 coverImage: coverImage,
                 archivedAt: archivedAt,
+                sharedAt: sharedAt,
+                accountUid: accountUid,
+                remoteRemovedAt: remoteRemovedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6138,6 +7563,7 @@ class $$TripsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
                 required String title,
                 required String destination,
                 required DateTime startDate,
@@ -6146,12 +7572,16 @@ class $$TripsTableTableManager
                 required String baseCurrency,
                 Value<String?> coverImage = const Value.absent(),
                 Value<DateTime?> archivedAt = const Value.absent(),
+                Value<DateTime?> sharedAt = const Value.absent(),
+                Value<String?> accountUid = const Value.absent(),
+                Value<DateTime?> remoteRemovedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TripsCompanion.insert(
                 id: id,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pushedAt: pushedAt,
                 title: title,
                 destination: destination,
                 startDate: startDate,
@@ -6160,6 +7590,9 @@ class $$TripsTableTableManager
                 baseCurrency: baseCurrency,
                 coverImage: coverImage,
                 archivedAt: archivedAt,
+                sharedAt: sharedAt,
+                accountUid: accountUid,
+                remoteRemovedAt: remoteRemovedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -6193,11 +7626,292 @@ typedef $$TripsTableProcessedTableManager =
       Trip,
       PrefetchHooks Function()
     >;
+typedef $$MembersTableCreateCompanionBuilder = MembersCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<DateTime?> pushedAt,
+  required String tripId,
+  required String uid,
+  required String displayName,
+  required MemberRole role,
+  Value<int> rowid,
+});
+typedef $$MembersTableUpdateCompanionBuilder = MembersCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<DateTime?> pushedAt,
+  Value<String> tripId,
+  Value<String> uid,
+  Value<String> displayName,
+  Value<MemberRole> role,
+  Value<int> rowid,
+});
+
+class $$MembersTableFilterComposer
+    extends Composer<_$AppDatabase, $MembersTable> {
+  $$MembersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tripId => $composableBuilder(
+    column: $table.tripId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uid => $composableBuilder(
+    column: $table.uid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<MemberRole, MemberRole, String> get role =>
+      $composableBuilder(
+        column: $table.role,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+}
+
+class $$MembersTableOrderingComposer
+    extends Composer<_$AppDatabase, $MembersTable> {
+  $$MembersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tripId => $composableBuilder(
+    column: $table.tripId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get uid => $composableBuilder(
+    column: $table.uid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get role => $composableBuilder(
+    column: $table.role,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MembersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MembersTable> {
+  $$MembersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get pushedAt =>
+      $composableBuilder(column: $table.pushedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get tripId =>
+      $composableBuilder(column: $table.tripId, builder: (column) => column);
+
+  GeneratedColumn<String> get uid =>
+      $composableBuilder(column: $table.uid, builder: (column) => column);
+
+  GeneratedColumn<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<MemberRole, String> get role =>
+      $composableBuilder(column: $table.role, builder: (column) => column);
+}
+
+class $$MembersTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MembersTable,
+          Member,
+          $$MembersTableFilterComposer,
+          $$MembersTableOrderingComposer,
+          $$MembersTableAnnotationComposer,
+          $$MembersTableCreateCompanionBuilder,
+          $$MembersTableUpdateCompanionBuilder,
+          (Member, BaseReferences<_$AppDatabase, $MembersTable, Member>),
+          Member,
+          PrefetchHooks Function()
+        > {
+  $$MembersTableTableManager(_$AppDatabase db, $MembersTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MembersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MembersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MembersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
+                Value<String> tripId = const Value.absent(),
+                Value<String> uid = const Value.absent(),
+                Value<String> displayName = const Value.absent(),
+                Value<MemberRole> role = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MembersCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                pushedAt: pushedAt,
+                tripId: tripId,
+                uid: uid,
+                displayName: displayName,
+                role: role,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
+                required String tripId,
+                required String uid,
+                required String displayName,
+                required MemberRole role,
+                Value<int> rowid = const Value.absent(),
+              }) => MembersCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                pushedAt: pushedAt,
+                tripId: tripId,
+                uid: uid,
+                displayName: displayName,
+                role: role,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MembersTable, Member>(table),
+                  BaseReferences<_$AppDatabase, $MembersTable, Member>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MembersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MembersTable,
+      Member,
+      $$MembersTableFilterComposer,
+      $$MembersTableOrderingComposer,
+      $$MembersTableAnnotationComposer,
+      $$MembersTableCreateCompanionBuilder,
+      $$MembersTableUpdateCompanionBuilder,
+      (Member, BaseReferences<_$AppDatabase, $MembersTable, Member>),
+      Member,
+      PrefetchHooks Function()
+    >;
 typedef $$StopsTableCreateCompanionBuilder = StopsCompanion Function({
   Value<String> id,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<DateTime?> pushedAt,
   required String tripId,
   required String name,
   required DateTime arrivalDate,
@@ -6212,6 +7926,7 @@ typedef $$StopsTableUpdateCompanionBuilder = StopsCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<DateTime?> pushedAt,
   Value<String> tripId,
   Value<String> name,
   Value<DateTime> arrivalDate,
@@ -6247,6 +7962,11 @@ class $$StopsTableFilterComposer extends Composer<_$AppDatabase, $StopsTable> {
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6315,6 +8035,11 @@ class $$StopsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get tripId => $composableBuilder(
     column: $table.tripId,
     builder: (column) => ColumnOrderings(column),
@@ -6371,6 +8096,9 @@ class $$StopsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get pushedAt =>
+      $composableBuilder(column: $table.pushedAt, builder: (column) => column);
 
   GeneratedColumn<String> get tripId =>
       $composableBuilder(column: $table.tripId, builder: (column) => column);
@@ -6430,6 +8158,7 @@ class $$StopsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
                 Value<String> tripId = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<DateTime> arrivalDate = const Value.absent(),
@@ -6443,6 +8172,7 @@ class $$StopsTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pushedAt: pushedAt,
                 tripId: tripId,
                 name: name,
                 arrivalDate: arrivalDate,
@@ -6458,6 +8188,7 @@ class $$StopsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
                 required String tripId,
                 required String name,
                 required DateTime arrivalDate,
@@ -6471,6 +8202,7 @@ class $$StopsTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pushedAt: pushedAt,
                 tripId: tripId,
                 name: name,
                 arrivalDate: arrivalDate,
@@ -6517,6 +8249,7 @@ typedef $$ItineraryItemsTableCreateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
+      Value<DateTime?> pushedAt,
       required String tripId,
       required DateTime date,
       Value<int?> startMinutes,
@@ -6532,6 +8265,7 @@ typedef $$ItineraryItemsTableUpdateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
+      Value<DateTime?> pushedAt,
       Value<String> tripId,
       Value<DateTime> date,
       Value<int?> startMinutes,
@@ -6568,6 +8302,11 @@ class $$ItineraryItemsTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6637,6 +8376,11 @@ class $$ItineraryItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get tripId => $composableBuilder(
     column: $table.tripId,
     builder: (column) => ColumnOrderings(column),
@@ -6693,6 +8437,9 @@ class $$ItineraryItemsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get pushedAt =>
+      $composableBuilder(column: $table.pushedAt, builder: (column) => column);
 
   GeneratedColumn<String> get tripId =>
       $composableBuilder(column: $table.tripId, builder: (column) => column);
@@ -6755,6 +8502,7 @@ class $$ItineraryItemsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
                 Value<String> tripId = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<int?> startMinutes = const Value.absent(),
@@ -6768,6 +8516,7 @@ class $$ItineraryItemsTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pushedAt: pushedAt,
                 tripId: tripId,
                 date: date,
                 startMinutes: startMinutes,
@@ -6783,6 +8532,7 @@ class $$ItineraryItemsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
                 required String tripId,
                 required DateTime date,
                 Value<int?> startMinutes = const Value.absent(),
@@ -6796,6 +8546,7 @@ class $$ItineraryItemsTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pushedAt: pushedAt,
                 tripId: tripId,
                 date: date,
                 startMinutes: startMinutes,
@@ -6845,6 +8596,7 @@ typedef $$ChecklistCategoriesTableCreateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
+      Value<DateTime?> pushedAt,
       required String tripId,
       required String name,
       Value<ChecklistCategoryKind> kind,
@@ -6858,6 +8610,7 @@ typedef $$ChecklistCategoriesTableUpdateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
+      Value<DateTime?> pushedAt,
       Value<String> tripId,
       Value<String> name,
       Value<ChecklistCategoryKind> kind,
@@ -6892,6 +8645,11 @@ class $$ChecklistCategoriesTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6955,6 +8713,11 @@ class $$ChecklistCategoriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get tripId => $composableBuilder(
     column: $table.tripId,
     builder: (column) => ColumnOrderings(column),
@@ -7001,6 +8764,9 @@ class $$ChecklistCategoriesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get pushedAt =>
+      $composableBuilder(column: $table.pushedAt, builder: (column) => column);
 
   GeneratedColumn<String> get tripId =>
       $composableBuilder(column: $table.tripId, builder: (column) => column);
@@ -7065,6 +8831,7 @@ class $$ChecklistCategoriesTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
                 Value<String> tripId = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<ChecklistCategoryKind> kind = const Value.absent(),
@@ -7076,6 +8843,7 @@ class $$ChecklistCategoriesTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pushedAt: pushedAt,
                 tripId: tripId,
                 name: name,
                 kind: kind,
@@ -7089,6 +8857,7 @@ class $$ChecklistCategoriesTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
                 required String tripId,
                 required String name,
                 Value<ChecklistCategoryKind> kind = const Value.absent(),
@@ -7100,6 +8869,7 @@ class $$ChecklistCategoriesTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pushedAt: pushedAt,
                 tripId: tripId,
                 name: name,
                 kind: kind,
@@ -7153,6 +8923,7 @@ typedef $$ChecklistItemsTableCreateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
+      Value<DateTime?> pushedAt,
       required String tripId,
       required String categoryId,
       required String title,
@@ -7169,6 +8940,7 @@ typedef $$ChecklistItemsTableUpdateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
+      Value<DateTime?> pushedAt,
       Value<String> tripId,
       Value<String> categoryId,
       Value<String> title,
@@ -7206,6 +8978,11 @@ class $$ChecklistItemsTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7279,6 +9056,11 @@ class $$ChecklistItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get tripId => $composableBuilder(
     column: $table.tripId,
     builder: (column) => ColumnOrderings(column),
@@ -7340,6 +9122,9 @@ class $$ChecklistItemsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get pushedAt =>
+      $composableBuilder(column: $table.pushedAt, builder: (column) => column);
 
   GeneratedColumn<String> get tripId =>
       $composableBuilder(column: $table.tripId, builder: (column) => column);
@@ -7409,6 +9194,7 @@ class $$ChecklistItemsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
                 Value<String> tripId = const Value.absent(),
                 Value<String> categoryId = const Value.absent(),
                 Value<String> title = const Value.absent(),
@@ -7423,6 +9209,7 @@ class $$ChecklistItemsTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pushedAt: pushedAt,
                 tripId: tripId,
                 categoryId: categoryId,
                 title: title,
@@ -7439,6 +9226,7 @@ class $$ChecklistItemsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
                 required String tripId,
                 required String categoryId,
                 required String title,
@@ -7453,6 +9241,7 @@ class $$ChecklistItemsTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pushedAt: pushedAt,
                 tripId: tripId,
                 categoryId: categoryId,
                 title: title,
@@ -7497,329 +9286,12 @@ typedef $$ChecklistItemsTableProcessedTableManager =
       ChecklistItem,
       PrefetchHooks Function()
     >;
-typedef $$DocumentsTableCreateCompanionBuilder = DocumentsCompanion Function({
-  Value<String> id,
-  Value<DateTime> createdAt,
-  Value<DateTime> updatedAt,
-  Value<DateTime?> deletedAt,
-  required String tripId,
-  required String title,
-  required DocumentKind kind,
-  required String fileName,
-  Value<String?> itemId,
-  Value<String?> checklistItemId,
-  Value<DateTime?> expiresAt,
-  Value<int> rowid,
-});
-typedef $$DocumentsTableUpdateCompanionBuilder = DocumentsCompanion Function({
-  Value<String> id,
-  Value<DateTime> createdAt,
-  Value<DateTime> updatedAt,
-  Value<DateTime?> deletedAt,
-  Value<String> tripId,
-  Value<String> title,
-  Value<DocumentKind> kind,
-  Value<String> fileName,
-  Value<String?> itemId,
-  Value<String?> checklistItemId,
-  Value<DateTime?> expiresAt,
-  Value<int> rowid,
-});
-
-class $$DocumentsTableFilterComposer
-    extends Composer<_$AppDatabase, $DocumentsTable> {
-  $$DocumentsTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get createdAt => $composableBuilder(
-    column: $table.createdAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
-    column: $table.updatedAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
-    column: $table.deletedAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get tripId => $composableBuilder(
-    column: $table.tripId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get title => $composableBuilder(
-    column: $table.title,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnWithTypeConverterFilters<DocumentKind, DocumentKind, String> get kind =>
-      $composableBuilder(
-        column: $table.kind,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
-
-  ColumnFilters<String> get fileName => $composableBuilder(
-    column: $table.fileName,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get itemId => $composableBuilder(
-    column: $table.itemId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get checklistItemId => $composableBuilder(
-    column: $table.checklistItemId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get expiresAt => $composableBuilder(
-    column: $table.expiresAt,
-    builder: (column) => ColumnFilters(column),
-  );
-}
-
-class $$DocumentsTableOrderingComposer
-    extends Composer<_$AppDatabase, $DocumentsTable> {
-  $$DocumentsTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
-    column: $table.createdAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
-    column: $table.updatedAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
-    column: $table.deletedAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get tripId => $composableBuilder(
-    column: $table.tripId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get title => $composableBuilder(
-    column: $table.title,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get kind => $composableBuilder(
-    column: $table.kind,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get fileName => $composableBuilder(
-    column: $table.fileName,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get itemId => $composableBuilder(
-    column: $table.itemId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get checklistItemId => $composableBuilder(
-    column: $table.checklistItemId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get expiresAt => $composableBuilder(
-    column: $table.expiresAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-}
-
-class $$DocumentsTableAnnotationComposer
-    extends Composer<_$AppDatabase, $DocumentsTable> {
-  $$DocumentsTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<String> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get createdAt =>
-      $composableBuilder(column: $table.createdAt, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get updatedAt =>
-      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get deletedAt =>
-      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
-
-  GeneratedColumn<String> get tripId =>
-      $composableBuilder(column: $table.tripId, builder: (column) => column);
-
-  GeneratedColumn<String> get title =>
-      $composableBuilder(column: $table.title, builder: (column) => column);
-
-  GeneratedColumnWithTypeConverter<DocumentKind, String> get kind =>
-      $composableBuilder(column: $table.kind, builder: (column) => column);
-
-  GeneratedColumn<String> get fileName =>
-      $composableBuilder(column: $table.fileName, builder: (column) => column);
-
-  GeneratedColumn<String> get itemId =>
-      $composableBuilder(column: $table.itemId, builder: (column) => column);
-
-  GeneratedColumn<String> get checklistItemId => $composableBuilder(
-    column: $table.checklistItemId,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<DateTime> get expiresAt =>
-      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
-}
-
-class $$DocumentsTableTableManager
-    extends
-        RootTableManager<
-          _$AppDatabase,
-          $DocumentsTable,
-          Document,
-          $$DocumentsTableFilterComposer,
-          $$DocumentsTableOrderingComposer,
-          $$DocumentsTableAnnotationComposer,
-          $$DocumentsTableCreateCompanionBuilder,
-          $$DocumentsTableUpdateCompanionBuilder,
-          (Document, BaseReferences<_$AppDatabase, $DocumentsTable, Document>),
-          Document,
-          PrefetchHooks Function()
-        > {
-  $$DocumentsTableTableManager(_$AppDatabase db, $DocumentsTable table)
-    : super(
-        TableManagerState(
-          db: db,
-          table: table,
-          createFilteringComposer: () =>
-              $$DocumentsTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$DocumentsTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$DocumentsTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<String> id = const Value.absent(),
-                Value<DateTime> createdAt = const Value.absent(),
-                Value<DateTime> updatedAt = const Value.absent(),
-                Value<DateTime?> deletedAt = const Value.absent(),
-                Value<String> tripId = const Value.absent(),
-                Value<String> title = const Value.absent(),
-                Value<DocumentKind> kind = const Value.absent(),
-                Value<String> fileName = const Value.absent(),
-                Value<String?> itemId = const Value.absent(),
-                Value<String?> checklistItemId = const Value.absent(),
-                Value<DateTime?> expiresAt = const Value.absent(),
-                Value<int> rowid = const Value.absent(),
-              }) => DocumentsCompanion(
-                id: id,
-                createdAt: createdAt,
-                updatedAt: updatedAt,
-                deletedAt: deletedAt,
-                tripId: tripId,
-                title: title,
-                kind: kind,
-                fileName: fileName,
-                itemId: itemId,
-                checklistItemId: checklistItemId,
-                expiresAt: expiresAt,
-                rowid: rowid,
-              ),
-          createCompanionCallback:
-              ({
-                Value<String> id = const Value.absent(),
-                Value<DateTime> createdAt = const Value.absent(),
-                Value<DateTime> updatedAt = const Value.absent(),
-                Value<DateTime?> deletedAt = const Value.absent(),
-                required String tripId,
-                required String title,
-                required DocumentKind kind,
-                required String fileName,
-                Value<String?> itemId = const Value.absent(),
-                Value<String?> checklistItemId = const Value.absent(),
-                Value<DateTime?> expiresAt = const Value.absent(),
-                Value<int> rowid = const Value.absent(),
-              }) => DocumentsCompanion.insert(
-                id: id,
-                createdAt: createdAt,
-                updatedAt: updatedAt,
-                deletedAt: deletedAt,
-                tripId: tripId,
-                title: title,
-                kind: kind,
-                fileName: fileName,
-                itemId: itemId,
-                checklistItemId: checklistItemId,
-                expiresAt: expiresAt,
-                rowid: rowid,
-              ),
-          withReferenceMapper: (p0) => p0
-              .map(
-                (e) => (
-                  e.readTable<$DocumentsTable, Document>(table),
-                  BaseReferences<_$AppDatabase, $DocumentsTable, Document>(
-                    db,
-                    table,
-                    e,
-                  ),
-                ),
-              )
-              .toList(),
-          prefetchHooksCallback: null,
-        ),
-      );
-}
-
-typedef $$DocumentsTableProcessedTableManager =
-    ProcessedTableManager<
-      _$AppDatabase,
-      $DocumentsTable,
-      Document,
-      $$DocumentsTableFilterComposer,
-      $$DocumentsTableOrderingComposer,
-      $$DocumentsTableAnnotationComposer,
-      $$DocumentsTableCreateCompanionBuilder,
-      $$DocumentsTableUpdateCompanionBuilder,
-      (Document, BaseReferences<_$AppDatabase, $DocumentsTable, Document>),
-      Document,
-      PrefetchHooks Function()
-    >;
 typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
   Value<String> id,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<DateTime?> pushedAt,
   required String tripId,
   required int amountMinor,
   required String currency,
@@ -7833,6 +9305,7 @@ typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
   Value<String?> note,
   Value<String?> receiptFileName,
   Value<String?> payerId,
+  Value<String?> addedBy,
   Value<int> rowid,
 });
 typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
@@ -7840,6 +9313,7 @@ typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<DateTime?> pushedAt,
   Value<String> tripId,
   Value<int> amountMinor,
   Value<String> currency,
@@ -7853,6 +9327,7 @@ typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
   Value<String?> note,
   Value<String?> receiptFileName,
   Value<String?> payerId,
+  Value<String?> addedBy,
   Value<int> rowid,
 });
 
@@ -7882,6 +9357,11 @@ class $$ExpensesTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7951,6 +9431,11 @@ class $$ExpensesTableFilterComposer
     column: $table.payerId,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get addedBy => $composableBuilder(
+    column: $table.addedBy,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$ExpensesTableOrderingComposer
@@ -7979,6 +9464,11 @@ class $$ExpensesTableOrderingComposer
 
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -8046,6 +9536,11 @@ class $$ExpensesTableOrderingComposer
     column: $table.payerId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get addedBy => $composableBuilder(
+    column: $table.addedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ExpensesTableAnnotationComposer
@@ -8068,6 +9563,9 @@ class $$ExpensesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get pushedAt =>
+      $composableBuilder(column: $table.pushedAt, builder: (column) => column);
 
   GeneratedColumn<String> get tripId =>
       $composableBuilder(column: $table.tripId, builder: (column) => column);
@@ -8119,6 +9617,9 @@ class $$ExpensesTableAnnotationComposer
 
   GeneratedColumn<String> get payerId =>
       $composableBuilder(column: $table.payerId, builder: (column) => column);
+
+  GeneratedColumn<String> get addedBy =>
+      $composableBuilder(column: $table.addedBy, builder: (column) => column);
 }
 
 class $$ExpensesTableTableManager
@@ -8153,6 +9654,7 @@ class $$ExpensesTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
                 Value<String> tripId = const Value.absent(),
                 Value<int> amountMinor = const Value.absent(),
                 Value<String> currency = const Value.absent(),
@@ -8166,12 +9668,14 @@ class $$ExpensesTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<String?> receiptFileName = const Value.absent(),
                 Value<String?> payerId = const Value.absent(),
+                Value<String?> addedBy = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExpensesCompanion(
                 id: id,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pushedAt: pushedAt,
                 tripId: tripId,
                 amountMinor: amountMinor,
                 currency: currency,
@@ -8185,6 +9689,7 @@ class $$ExpensesTableTableManager
                 note: note,
                 receiptFileName: receiptFileName,
                 payerId: payerId,
+                addedBy: addedBy,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -8193,6 +9698,7 @@ class $$ExpensesTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
                 required String tripId,
                 required int amountMinor,
                 required String currency,
@@ -8206,12 +9712,14 @@ class $$ExpensesTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<String?> receiptFileName = const Value.absent(),
                 Value<String?> payerId = const Value.absent(),
+                Value<String?> addedBy = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExpensesCompanion.insert(
                 id: id,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                pushedAt: pushedAt,
                 tripId: tripId,
                 amountMinor: amountMinor,
                 currency: currency,
@@ -8225,6 +9733,7 @@ class $$ExpensesTableTableManager
                 note: note,
                 receiptFileName: receiptFileName,
                 payerId: payerId,
+                addedBy: addedBy,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -8256,6 +9765,381 @@ typedef $$ExpensesTableProcessedTableManager =
       $$ExpensesTableUpdateCompanionBuilder,
       (Expense, BaseReferences<_$AppDatabase, $ExpensesTable, Expense>),
       Expense,
+      PrefetchHooks Function()
+    >;
+typedef $$DocumentsTableCreateCompanionBuilder = DocumentsCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<DateTime?> pushedAt,
+  required String tripId,
+  required String title,
+  required DocumentKind kind,
+  required String fileName,
+  Value<String?> itemId,
+  Value<String?> checklistItemId,
+  Value<DateTime?> expiresAt,
+  Value<bool> shared,
+  Value<String?> addedBy,
+  Value<int> rowid,
+});
+typedef $$DocumentsTableUpdateCompanionBuilder = DocumentsCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<DateTime?> pushedAt,
+  Value<String> tripId,
+  Value<String> title,
+  Value<DocumentKind> kind,
+  Value<String> fileName,
+  Value<String?> itemId,
+  Value<String?> checklistItemId,
+  Value<DateTime?> expiresAt,
+  Value<bool> shared,
+  Value<String?> addedBy,
+  Value<int> rowid,
+});
+
+class $$DocumentsTableFilterComposer
+    extends Composer<_$AppDatabase, $DocumentsTable> {
+  $$DocumentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tripId => $composableBuilder(
+    column: $table.tripId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DocumentKind, DocumentKind, String> get kind =>
+      $composableBuilder(
+        column: $table.kind,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get itemId => $composableBuilder(
+    column: $table.itemId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get checklistItemId => $composableBuilder(
+    column: $table.checklistItemId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get shared => $composableBuilder(
+    column: $table.shared,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get addedBy => $composableBuilder(
+    column: $table.addedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DocumentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DocumentsTable> {
+  $$DocumentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get pushedAt => $composableBuilder(
+    column: $table.pushedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tripId => $composableBuilder(
+    column: $table.tripId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get itemId => $composableBuilder(
+    column: $table.itemId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get checklistItemId => $composableBuilder(
+    column: $table.checklistItemId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get shared => $composableBuilder(
+    column: $table.shared,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get addedBy => $composableBuilder(
+    column: $table.addedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DocumentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DocumentsTable> {
+  $$DocumentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get pushedAt =>
+      $composableBuilder(column: $table.pushedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get tripId =>
+      $composableBuilder(column: $table.tripId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DocumentKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get fileName =>
+      $composableBuilder(column: $table.fileName, builder: (column) => column);
+
+  GeneratedColumn<String> get itemId =>
+      $composableBuilder(column: $table.itemId, builder: (column) => column);
+
+  GeneratedColumn<String> get checklistItemId => $composableBuilder(
+    column: $table.checklistItemId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get shared =>
+      $composableBuilder(column: $table.shared, builder: (column) => column);
+
+  GeneratedColumn<String> get addedBy =>
+      $composableBuilder(column: $table.addedBy, builder: (column) => column);
+}
+
+class $$DocumentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DocumentsTable,
+          Document,
+          $$DocumentsTableFilterComposer,
+          $$DocumentsTableOrderingComposer,
+          $$DocumentsTableAnnotationComposer,
+          $$DocumentsTableCreateCompanionBuilder,
+          $$DocumentsTableUpdateCompanionBuilder,
+          (Document, BaseReferences<_$AppDatabase, $DocumentsTable, Document>),
+          Document,
+          PrefetchHooks Function()
+        > {
+  $$DocumentsTableTableManager(_$AppDatabase db, $DocumentsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DocumentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DocumentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DocumentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
+                Value<String> tripId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<DocumentKind> kind = const Value.absent(),
+                Value<String> fileName = const Value.absent(),
+                Value<String?> itemId = const Value.absent(),
+                Value<String?> checklistItemId = const Value.absent(),
+                Value<DateTime?> expiresAt = const Value.absent(),
+                Value<bool> shared = const Value.absent(),
+                Value<String?> addedBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DocumentsCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                pushedAt: pushedAt,
+                tripId: tripId,
+                title: title,
+                kind: kind,
+                fileName: fileName,
+                itemId: itemId,
+                checklistItemId: checklistItemId,
+                expiresAt: expiresAt,
+                shared: shared,
+                addedBy: addedBy,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<DateTime?> pushedAt = const Value.absent(),
+                required String tripId,
+                required String title,
+                required DocumentKind kind,
+                required String fileName,
+                Value<String?> itemId = const Value.absent(),
+                Value<String?> checklistItemId = const Value.absent(),
+                Value<DateTime?> expiresAt = const Value.absent(),
+                Value<bool> shared = const Value.absent(),
+                Value<String?> addedBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DocumentsCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                pushedAt: pushedAt,
+                tripId: tripId,
+                title: title,
+                kind: kind,
+                fileName: fileName,
+                itemId: itemId,
+                checklistItemId: checklistItemId,
+                expiresAt: expiresAt,
+                shared: shared,
+                addedBy: addedBy,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DocumentsTable, Document>(table),
+                  BaseReferences<_$AppDatabase, $DocumentsTable, Document>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DocumentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DocumentsTable,
+      Document,
+      $$DocumentsTableFilterComposer,
+      $$DocumentsTableOrderingComposer,
+      $$DocumentsTableAnnotationComposer,
+      $$DocumentsTableCreateCompanionBuilder,
+      $$DocumentsTableUpdateCompanionBuilder,
+      (Document, BaseReferences<_$AppDatabase, $DocumentsTable, Document>),
+      Document,
       PrefetchHooks Function()
     >;
 typedef $$FxRatesTableCreateCompanionBuilder = FxRatesCompanion Function({
@@ -8673,6 +10557,8 @@ class $AppDatabaseManager {
   $AppDatabaseManager(this._db);
   $$TripsTableTableManager get trips =>
       $$TripsTableTableManager(_db, _db.trips);
+  $$MembersTableTableManager get members =>
+      $$MembersTableTableManager(_db, _db.members);
   $$StopsTableTableManager get stops =>
       $$StopsTableTableManager(_db, _db.stops);
   $$ItineraryItemsTableTableManager get itineraryItems =>
@@ -8681,10 +10567,10 @@ class $AppDatabaseManager {
       $$ChecklistCategoriesTableTableManager(_db, _db.checklistCategories);
   $$ChecklistItemsTableTableManager get checklistItems =>
       $$ChecklistItemsTableTableManager(_db, _db.checklistItems);
-  $$DocumentsTableTableManager get documents =>
-      $$DocumentsTableTableManager(_db, _db.documents);
   $$ExpensesTableTableManager get expenses =>
       $$ExpensesTableTableManager(_db, _db.expenses);
+  $$DocumentsTableTableManager get documents =>
+      $$DocumentsTableTableManager(_db, _db.documents);
   $$FxRatesTableTableManager get fxRates =>
       $$FxRatesTableTableManager(_db, _db.fxRates);
   $$AppSettingsTableTableManager get appSettings =>

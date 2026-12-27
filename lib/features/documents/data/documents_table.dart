@@ -14,7 +14,7 @@ enum DocumentKind { pdf, image }
 /// `DocumentFileStore`); qui si tiene solo il suo nome relativo, perché su
 /// iOS il percorso assoluto della cartella cambia a ogni aggiornamento.
 @DataClassName('Document')
-class Documents extends Table with SyncColumns {
+class Documents extends Table with SyncColumns, PushedColumn {
   /// Viaggio a cui appartiene il documento (`Trips.id`).
   TextColumn get tripId => text()();
 
@@ -34,6 +34,12 @@ class Documents extends Table with SyncColumns {
 
   /// Scadenza facoltativa, come mezzanotte UTC (vedi `calendarDateUtc`).
   DateTimeColumn get expiresAt => dateTime().nullable()();
+
+  /// true se è comune a tutti i membri; false (personale) non va nel cloud.
+  BoolColumn get shared => boolean().withDefault(const Constant(false))();
+
+  /// uid di chi ha aggiunto il documento, nei viaggi condivisi.
+  TextColumn get addedBy => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

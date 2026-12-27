@@ -7,6 +7,7 @@ import '../../features/expenses/data/expenses_table.dart';
 import '../../features/expenses/data/fx_rates_table.dart';
 import '../../features/itinerary/data/itinerary_items_table.dart';
 import '../../features/itinerary/data/stops_table.dart';
+import '../../features/members/data/members_table.dart';
 import '../../features/trips/data/trips_table.dart';
 import '../settings/app_settings_table.dart';
 // Servono al codice generato, che usa newId() e nowUtc() come valori di default.
@@ -32,7 +33,10 @@ part 'app_database.g.dart';
     Expenses,
     FxRates,
     AppSettings,
+    Members,
   ],
+  // I trigger di `updated_at` sulle tabelle sincronizzate.
+  include: {'updated_at_triggers.drift'},
 )
 class AppDatabase extends _$AppDatabase {
   /// [executor] serve solo nei test, per usare un database in memoria.
@@ -49,9 +53,11 @@ class AppDatabase extends _$AppDatabase {
   /// 8. tabelle `expenses` e `fx_rates` (pagina Spese);
   /// 9. `fx_provisional` sulle spese (cambio da aggiornare quando c'è rete);
   /// 10. `archived_at` sui viaggi (sezione "Archiviati");
-  /// 11. tabella `app_settings` (schermata iniziale già vista).
+  /// 11. tabella `app_settings` (schermata iniziale già vista);
+  /// 12. condivisione: tabella `members`, colonne di sincronizzazione,
+  ///     trigger di `updated_at`, categorie fisse con ID deterministico.
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   /// Come passare da una versione all'altra senza perdere i dati.
   ///
@@ -138,9 +144,71 @@ class AppDatabase extends _$AppDatabase {
         if (from < 11) {
           await m.createTable(appSettings);
         }
+        // Condivisione. Le colonne si aggiungono solo alle tabelle che
+        // esistevano già: quelle create sopra le hanno.
+        if (from < 12) {
+          await m.createTable(members);
+          await m.addColumn(trips, trips.pushedAt);
+          await m.addColumn(trips, trips.sharedAt);
+          await m.addColumn(trips, trips.accountUid);
+          await m.addColumn(trips, trips.remoteRemovedAt);
+          if (from >= 2) {
+            await m.addColumn(stops, stops.pushedAt);
+            await m.addColumn(itineraryItems, itineraryItems.pushedAt);
+          }
+          if (from >= 3) {
+            await m.addColumn(
+              checklistCategories,
+              checklistCategories.pushedAt,
+            );
+            await m.addColumn(checklistItems, checklistItems.pushedAt);
+          }
+          if (from >= 5) {
+            await m.addColumn(documents, documents.pushedAt);
+            await m.addColumn(documents, documents.shared);
+            await m.addColumn(documents, documents.addedBy);
+          }
+          if (from >= 8) {
+            await m.addColumn(expenses, expenses.pushedAt);
+            await m.addColumn(expenses, expenses.addedBy);
+          }
+          await _useFixedCategoryIds();
+          // Per ultimi, così le conversioni qui sopra non cambiano le date.
+          for (final trigger in allSchemaEntities.whereType<Trigger>()) {
+            await m.createTrigger(trigger);
+          }
+        }
       });
     },
   );
+
+  /// Migrazione alla v12: le categorie fisse non cancellate prendono l'ID di
+  /// [fixedCategoryId] e le loro voci (anche cancellate) le seguono.
+  Future<void> _useFixedCategoryIds() async {
+    final rows = await customSelect(
+      'SELECT id, trip_id, kind FROM checklist_categories '
+      'WHERE deleted_at IS NULL ORDER BY position, created_at, id',
+    ).get();
+    final used = <String>{};
+    for (final row in rows) {
+      final oldId = row.read<String>('id');
+      final kind = ChecklistCategoryKind.values.byName(
+        row.read<String>('kind'),
+      );
+      final fixedId = fixedCategoryId(row.read<String>('trip_id'), kind);
+      // Un eventuale doppione tiene il suo ID: fallire qui bloccherebbe
+      // l'app a ogni avvio.
+      if (!used.add(fixedId)) continue;
+      await customStatement(
+        'UPDATE checklist_categories SET id = ? WHERE id = ?',
+        [fixedId, oldId],
+      );
+      await customStatement(
+        'UPDATE checklist_items SET category_id = ? WHERE category_id = ?',
+        [fixedId, oldId],
+      );
+    }
+  }
 
   /// ID dei viaggi non cancellati, letti con SQL diretto (serve nelle
   /// migrazioni, quando le tabelle possono essere di una versione vecchia).

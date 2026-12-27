@@ -13,7 +13,7 @@ enum ItemKind { activity, transport, stay }
 /// La tappa di una voce non si salva: si ricava dalla data
 /// (vedi `buildItineraryView`).
 @DataClassName('ItineraryItem')
-class ItineraryItems extends Table with SyncColumns {
+class ItineraryItems extends Table with SyncColumns, PushedColumn {
   /// Viaggio a cui appartiene la voce (`Trips.id`).
   TextColumn get tripId => text()();
 

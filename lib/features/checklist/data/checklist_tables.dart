@@ -25,7 +25,7 @@ enum ChecklistCategoryKind {
 ///
 /// Drift genera da questa definizione la classe `ChecklistCategory`.
 @DataClassName('ChecklistCategory')
-class ChecklistCategories extends Table with SyncColumns {
+class ChecklistCategories extends Table with SyncColumns, PushedColumn {
   /// Viaggio a cui appartiene la categoria (`Trips.id`).
   TextColumn get tripId => text()();
 
@@ -53,7 +53,7 @@ class ChecklistCategories extends Table with SyncColumns {
 
 /// Voce della checklist (una cosa da fare o da portare).
 @DataClassName('ChecklistItem')
-class ChecklistItems extends Table with SyncColumns {
+class ChecklistItems extends Table with SyncColumns, PushedColumn {
   TextColumn get tripId => text()();
 
   /// Categoria della voce (`ChecklistCategories.id`).

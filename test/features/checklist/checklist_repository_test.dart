@@ -68,7 +68,8 @@ void main() {
         ChecklistCategoryKind.during,
       ]);
       expect(cats.first.position, 0);
-      expect(cats.first.id, isNot(prep.id));
+      // L'ID è deterministico: torna la stessa riga, non una nuova.
+      expect(cats.first.id, prep.id);
     });
 
     test('le categorie di un altro viaggio non contano', () async {

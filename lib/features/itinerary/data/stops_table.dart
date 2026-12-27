@@ -7,7 +7,7 @@ import '../../../core/database/sync_columns.dart';
 /// Drift genera da questa definizione la classe `Stop` (una riga)
 /// e `StopsCompanion` (per inserire o modificare righe).
 @DataClassName('Stop')
-class Stops extends Table with SyncColumns {
+class Stops extends Table with SyncColumns, PushedColumn {
   /// Viaggio a cui appartiene la tappa (`Trips.id`).
   TextColumn get tripId => text()();
 

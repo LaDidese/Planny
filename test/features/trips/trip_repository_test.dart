@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:tplanner/core/database/app_database.dart';
+import 'package:tplanner/features/members/data/members_table.dart';
 import 'package:tplanner/features/checklist/data/checklist_tables.dart';
 import 'package:tplanner/features/documents/data/documents_table.dart';
 import 'package:tplanner/features/expenses/data/expense_repository.dart';
@@ -371,6 +372,32 @@ void main() {
         expect(await repo.hasExpenses(other), isTrue);
       },
     );
+
+    test('deleteTrip cancella i membri solo di quel viaggio', () async {
+      final id = await createSample();
+      final other = await createSample(title: 'Altro viaggio');
+      for (final tripId in [id, other]) {
+        await db
+            .into(db.members)
+            .insert(
+              MembersCompanion.insert(
+                id: const Value('uid1'),
+                tripId: tripId,
+                uid: 'uid1',
+                displayName: 'Davide',
+                role: MemberRole.organizer,
+              ),
+            );
+      }
+
+      await repo.deleteTrip(id);
+
+      final rows = {
+        for (final m in await db.select(db.members).get()) m.tripId: m,
+      };
+      expect(rows[id]!.deletedAt, isNotNull);
+      expect(rows[other]!.deletedAt, isNull);
+    });
 
     test('deleteTrip cancella anche le voci della checklist', () async {
       final id = await createSample();

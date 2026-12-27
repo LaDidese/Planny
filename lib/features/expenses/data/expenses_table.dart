@@ -20,7 +20,7 @@ enum FxSource { identity, ecb, manual, market }
 /// convertito nella valuta del viaggio ([baseAmountMinor]) con il cambio
 /// usato in quel momento: così i totali non cambiano se il cambio cambia.
 @DataClassName('Expense')
-class Expenses extends Table with SyncColumns {
+class Expenses extends Table with SyncColumns, PushedColumn {
   /// Viaggio a cui appartiene la spesa (`Trips.id`).
   TextColumn get tripId => text()();
 
@@ -59,6 +59,9 @@ class Expenses extends Table with SyncColumns {
 
   /// Chi ha pagato (`Members.id`). Sempre null finché l'app si usa da soli.
   TextColumn get payerId => text().nullable()();
+
+  /// uid di chi ha aggiunto la spesa, nei viaggi condivisi.
+  TextColumn get addedBy => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

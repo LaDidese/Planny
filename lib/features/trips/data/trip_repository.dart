@@ -248,6 +248,7 @@ class TripRepository {
         'checklist_items',
         'documents',
         'expenses',
+        'members',
       ]) {
         await _db.customUpdate(
           'UPDATE $table SET deleted_at = ?, updated_at = ? '

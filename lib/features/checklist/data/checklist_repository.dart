@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/dates.dart';
+import '../../../core/utils/ids.dart';
 import 'checklist_tables.dart';
 import 'checklist_view.dart';
 
@@ -28,6 +29,9 @@ class ChecklistRepository {
   /// (fra quelle non cancellate): `name` = nome di [ChecklistCategoryKind],
   /// `position` 0 per la preparazione e 1 per "durante", ordine per
   /// scadenza. Chiamarla di nuovo non crea doppioni.
+  ///
+  /// L'ID è quello di [fixedCategoryId]: se la riga c'è già ma cancellata,
+  /// torna in vita (non se ne può creare un'altra con lo stesso ID).
   Future<void> ensureFixedCategories(String tripId) async {
     await _db.transaction(() async {
       final existing = await (_db.select(
@@ -40,10 +44,17 @@ class ChecklistRepository {
             .into(_db.checklistCategories)
             .insert(
               ChecklistCategoriesCompanion.insert(
+                id: Value(fixedCategoryId(tripId, kind)),
                 tripId: tripId,
                 name: kind.name,
                 kind: Value(kind),
                 position: kind.index,
+              ),
+              onConflict: DoUpdate(
+                (_) => ChecklistCategoriesCompanion(
+                  deletedAt: const Value(null),
+                  updatedAt: Value(nowUtc()),
+                ),
               ),
             );
       }

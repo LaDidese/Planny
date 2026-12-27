@@ -20,3 +20,10 @@ mixin SyncColumns on Table {
   /// Cancellazione morbida: se non è null, il record è "cancellato".
   DateTimeColumn get deletedAt => dateTime().nullable()();
 }
+
+/// Colonna delle tabelle che si sincronizzano con il cloud.
+mixin PushedColumn on Table {
+  /// Quando la riga è stata inviata l'ultima volta (UTC); null se mai.
+  /// Se `updatedAt` è più recente, la riga va inviata di nuovo.
+  DateTimeColumn get pushedAt => dateTime().nullable()();
+}

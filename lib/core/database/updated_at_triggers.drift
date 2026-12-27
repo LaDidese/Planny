@@ -1,0 +1,69 @@
+import '../../features/members/data/members_table.dart';
+import '../../features/trips/data/trips_table.dart';
+import '../../features/itinerary/data/stops_table.dart';
+import '../../features/itinerary/data/itinerary_items_table.dart';
+import '../../features/checklist/data/checklist_tables.dart';
+import '../../features/expenses/data/expenses_table.dart';
+import '../../features/documents/data/documents_table.dart';
+
+-- Ogni modifica locale di una riga sincronizzata deve risultare più recente,
+-- anche se chi scrive si dimentica di aggiornare `updated_at`. Il trigger non
+-- interviene se la modifica imposta `updated_at` (es. una riga arrivata dal
+-- cloud) o se segna solo l'invio (`pushed_at`). Il formato della data è
+-- quello di drift (testo ISO-8601 in UTC).
+
+CREATE TRIGGER trips_updated_at AFTER UPDATE ON trips
+WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at
+BEGIN
+  UPDATE trips SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER members_updated_at AFTER UPDATE ON members
+WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at
+BEGIN
+  UPDATE members SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  WHERE id = NEW.id AND trip_id = NEW.trip_id;
+END;
+
+CREATE TRIGGER stops_updated_at AFTER UPDATE ON stops
+WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at
+BEGIN
+  UPDATE stops SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER itinerary_items_updated_at AFTER UPDATE ON itinerary_items
+WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at
+BEGIN
+  UPDATE itinerary_items SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER checklist_categories_updated_at AFTER UPDATE ON checklist_categories
+WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at
+BEGIN
+  UPDATE checklist_categories SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER checklist_items_updated_at AFTER UPDATE ON checklist_items
+WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at
+BEGIN
+  UPDATE checklist_items SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER expenses_updated_at AFTER UPDATE ON expenses
+WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at
+BEGIN
+  UPDATE expenses SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER documents_updated_at AFTER UPDATE ON documents
+WHEN NEW.updated_at IS OLD.updated_at AND NEW.pushed_at IS OLD.pushed_at
+BEGIN
+  UPDATE documents SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  WHERE id = NEW.id;
+END;
