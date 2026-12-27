@@ -17,7 +17,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get tripsEmpty =>
-      'Nessun viaggio, per ora.\nCreane uno con il pulsante qui sotto.';
+      'Nessun viaggio, per ora.\nCreane uno o entra con un codice.';
 
   @override
   String get tripsNew => 'Nuovo viaggio';
@@ -1211,4 +1211,32 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get inviteExpired => 'Il codice è scaduto';
+
+  @override
+  String get joinTitle => 'Entra con un codice';
+
+  @override
+  String get joinIntro =>
+      'Scrivi il codice di invito che ti ha mandato chi ha condiviso il viaggio.';
+
+  @override
+  String get joinCodeHelper => '8 caratteri';
+
+  @override
+  String get joinSubmit => 'Entra';
+
+  @override
+  String get joinInProgress => 'Ingresso in corso';
+
+  @override
+  String get joinInvalid => 'Codice non valido o scaduto';
+
+  @override
+  String get joinAlreadyMember => 'Sei già in questo viaggio';
+
+  @override
+  String get joinNeedsNetwork => 'Serve la rete per entrare';
+
+  @override
+  String get joinNeedsAccount => 'Per entrare in un viaggio serve un account';
 }

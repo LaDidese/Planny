@@ -106,7 +106,7 @@ abstract class AppLocalizations {
   /// No description provided for @tripsEmpty.
   ///
   /// In it, this message translates to:
-  /// **'Nessun viaggio, per ora.\nCreane uno con il pulsante qui sotto.'**
+  /// **'Nessun viaggio, per ora.\nCreane uno o entra con un codice.'**
   String get tripsEmpty;
 
   /// No description provided for @tripsNew.
@@ -2070,6 +2070,60 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Il codice è scaduto'**
   String get inviteExpired;
+
+  /// No description provided for @joinTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Entra con un codice'**
+  String get joinTitle;
+
+  /// No description provided for @joinIntro.
+  ///
+  /// In it, this message translates to:
+  /// **'Scrivi il codice di invito che ti ha mandato chi ha condiviso il viaggio.'**
+  String get joinIntro;
+
+  /// No description provided for @joinCodeHelper.
+  ///
+  /// In it, this message translates to:
+  /// **'8 caratteri'**
+  String get joinCodeHelper;
+
+  /// No description provided for @joinSubmit.
+  ///
+  /// In it, this message translates to:
+  /// **'Entra'**
+  String get joinSubmit;
+
+  /// No description provided for @joinInProgress.
+  ///
+  /// In it, this message translates to:
+  /// **'Ingresso in corso'**
+  String get joinInProgress;
+
+  /// No description provided for @joinInvalid.
+  ///
+  /// In it, this message translates to:
+  /// **'Codice non valido o scaduto'**
+  String get joinInvalid;
+
+  /// No description provided for @joinAlreadyMember.
+  ///
+  /// In it, this message translates to:
+  /// **'Sei già in questo viaggio'**
+  String get joinAlreadyMember;
+
+  /// No description provided for @joinNeedsNetwork.
+  ///
+  /// In it, this message translates to:
+  /// **'Serve la rete per entrare'**
+  String get joinNeedsNetwork;
+
+  /// No description provided for @joinNeedsAccount.
+  ///
+  /// In it, this message translates to:
+  /// **'Per entrare in un viaggio serve un account'**
+  String get joinNeedsAccount;
 }
 
 class _AppLocalizationsDelegate

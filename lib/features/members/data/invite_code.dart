@@ -19,3 +19,12 @@ String newInviteCode([Random? random]) {
       kInviteAlphabet[source.nextInt(kInviteAlphabet.length)],
   ].join();
 }
+
+/// Il codice come lo si scrive a mano: maiuscole, senza spazi né trattini.
+String normalizeInviteCode(String typed) =>
+    typed.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
+
+/// Se [code] (già normalizzato) ha la forma di un codice di invito.
+bool isInviteCode(String code) =>
+    code.length == kInviteCodeLength &&
+    code.split('').every(kInviteAlphabet.contains);

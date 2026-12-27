@@ -15,6 +15,7 @@ import 'package:tplanner/core/widgets/page_title.dart';
 import 'package:tplanner/core/widgets/swipeable.dart';
 import 'package:tplanner/core/widgets/pill_label.dart';
 import 'package:tplanner/features/account/ui/account_button.dart';
+import 'package:tplanner/features/members/ui/join_trip_sheet.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/features/trips/data/trip_timing.dart';
 import 'package:tplanner/features/trips/ui/trip_actions.dart';
@@ -62,10 +63,18 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
               sliver: SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(side, 8, side, 0),
-                  // A destra del titolo il pulsante dell'account.
+                  // A destra del titolo "Entra con un codice" e l'account.
                   child: Row(
                     children: [
                       Expanded(child: PageTitle(l10n.tripsTitle)),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: IconButton(
+                          tooltip: l10n.joinTitle,
+                          onPressed: () => joinTrip(context, ref),
+                          icon: const Icon(Icons.group_add_outlined),
+                        ),
+                      ),
                       const Padding(
                         padding: EdgeInsets.only(right: 8, bottom: 8),
                         child: AccountButton(),
@@ -81,7 +90,15 @@ class _TripsListScreenState extends ConsumerState<TripsListScreen> {
                   ? [
                       SliverFillRemaining(
                         hasScrollBody: false,
-                        child: _EmptyTrips(message: l10n.tripsEmpty),
+                        child: _EmptyTrips(
+                          message: l10n.tripsEmpty,
+                          // Chi è stato invitato parte da qui.
+                          action: TextButton.icon(
+                            onPressed: () => joinTrip(context, ref),
+                            icon: const Icon(Icons.group_add_outlined),
+                            label: Text(l10n.joinTitle),
+                          ),
+                        ),
                       ),
                     ]
                   : _tripSlivers(context, list, now, side),
@@ -453,9 +470,10 @@ class _TripRow extends StatelessWidget {
 }
 
 class _EmptyTrips extends StatelessWidget {
-  const _EmptyTrips({required this.message});
+  const _EmptyTrips({required this.message, required this.action});
 
   final String message;
+  final Widget action;
 
   @override
   Widget build(BuildContext context) {
@@ -477,6 +495,8 @@ class _EmptyTrips extends StatelessWidget {
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyLarge,
             ),
+            const SizedBox(height: 16),
+            action,
           ],
         ),
       ),

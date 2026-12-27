@@ -4,11 +4,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../../trips/data/trip_providers.dart';
+import 'join_service.dart';
 import 'members_table.dart';
 import 'sharing_service.dart';
 
 final sharingServiceProvider = Provider<SharingService>(
   (ref) => SharingService(
+    ref.watch(appDatabaseProvider),
+    remote: ref.watch(remoteStoreProvider),
+    engine: ref.watch(syncEngineProvider),
+  ),
+);
+
+final joinServiceProvider = Provider<JoinService>(
+  (ref) => JoinService(
     ref.watch(appDatabaseProvider),
     remote: ref.watch(remoteStoreProvider),
     engine: ref.watch(syncEngineProvider),

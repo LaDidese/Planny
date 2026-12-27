@@ -133,6 +133,15 @@ class SyncTables {
     )..where((_) => _tripColumn(collection).equals(tripId))).get();
   }
 
+  /// Cancella davvero (non in modo morbido) le righe di [collection] del
+  /// viaggio [tripId]: solo per una copia da riscaricare.
+  Future<void> deleteTrip(SyncCollection collection, String tripId) {
+    final info = table(collection);
+    return (_db.delete(
+      info,
+    )..where((_) => _tripColumn(collection).equals(tripId))).go();
+  }
+
   /// La riga [id] di [collection] nel viaggio [tripId], o null.
   Future<DataClass?> find(SyncCollection collection, String tripId, String id) {
     final info = table(collection);

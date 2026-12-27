@@ -4,7 +4,7 @@
   "appTitle": "Planny",
 
   "tripsTitle": "I miei viaggi",
-  "tripsEmpty": "Nessun viaggio, per ora.\nCreane uno con il pulsante qui sotto.",
+  "tripsEmpty": "Nessun viaggio, per ora.\nCreane uno o entra con un codice.",
   "tripsNew": "Nuovo viaggio",
   "tripsLoadError": "Impossibile caricare i viaggi: {error}",
   "@tripsLoadError": {
@@ -494,5 +494,15 @@
   "@inviteValidUntil": { "placeholders": { "date": { "type": "String" } } },
   "inviteNew": "Nuovo codice",
   "inviteNone": "Nessun codice attivo",
-  "inviteExpired": "Il codice è scaduto"
+  "inviteExpired": "Il codice è scaduto",
+
+  "joinTitle": "Entra con un codice",
+  "joinIntro": "Scrivi il codice di invito che ti ha mandato chi ha condiviso il viaggio.",
+  "joinCodeHelper": "8 caratteri",
+  "joinSubmit": "Entra",
+  "joinInProgress": "Ingresso in corso",
+  "joinInvalid": "Codice non valido o scaduto",
+  "joinAlreadyMember": "Sei già in questo viaggio",
+  "joinNeedsNetwork": "Serve la rete per entrare",
+  "joinNeedsAccount": "Per entrare in un viaggio serve un account"
 }
