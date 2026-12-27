@@ -6,7 +6,7 @@
 
 **Architecture:** l'interfaccia resta su Drift. Un `SyncEngine` confronta `updatedAt` e `pushedAt` per inviare le righe cambiate a un `RemoteStore` (Firestore nell'app, uno in memoria nei test) e scrive in Drift quelle arrivate, con "vince la riga più recente". Trigger SQLite garantiscono che ogni modifica locale aggiorni `updatedAt`. Le regole di Firestore (`firestore.rules`) si provano dall'emulatore con test Dart che usano l'API REST.
 
-**Tech Stack:** Flutter, Drift (schema 12), Riverpod, go_router, firebase_auth, **cloud_firestore** (nuovo, approvato), `uuid` (v5, già presente). Strumenti sul Mac, approvati: `openjdk@21`, `firebase-cli` (Homebrew).
+**Tech Stack:** Flutter, Drift (schema 12), Riverpod, go_router, firebase_auth, **cloud_firestore** (nuovo, approvato), `uuid` (v5, già presente). Strumenti sul Mac, approvati: `openjdk@25`, `firebase-cli` (Homebrew).
 
 **Spec:** `docs/superpowers/specs/2026-12-26-condivisione-design.md`
 
@@ -68,7 +68,7 @@
 - `tool/test_rules.sh`: `firebase emulators:exec --only firestore --project demo-planny "flutter test test/firestore_rules"`.
 - I test di `test/firestore_rules/` si **saltano** (`skip`) se `FIRESTORE_EMULATOR_HOST` non è impostato, così `flutter test` normale resta verde.
 
-- [ ] **Step 1:** `brew install openjdk@21 firebase-cli`; verifica `java -version` (21) e `firebase --version`. Se `java` non si trova, esporta `JAVA_HOME` di openjdk@21 in `tool/test_rules.sh`.
+- [ ] **Step 1:** `brew install openjdk@25 firebase-cli`; verifica `java -version` (25) e `firebase --version`. Se `java` non si trova, esporta `JAVA_HOME` di openjdk@25 in `tool/test_rules.sh`.
 - [ ] **Step 2:** scrivi `firestore_rules_test.dart`, un caso permesso e uno negato per ciascuna regola della spec: non membro legge viaggio/sottoraccolta (403); membro legge e scrive una tappa (200); organizzatore crea viaggio e il proprio `members/{uid}` come `organizer` (200); un altro crea sé come `organizer` (403); partecipante entra con codice valido (200), scaduto (403), di un altro viaggio (403), senza codice (403); partecipante cambia `role` (403); partecipante imposta `deletedAt` sul viaggio (403), organizzatore sì (200); uscire (cancellare sé, 200) e togliere un altro da partecipante (403) / da organizzatore (200); cambiare `tripId`, `createdAt` o `addedBy` di una riga (403); `addedBy` diverso da sé alla creazione (403); `updatedAt` due giorni avanti (403); viaggio eliminato: il documento del viaggio si legge (200), una sua tappa no (403); `invites`: crea solo l'organizzatore, `get` di un codice da chiunque abbia un account (200), elencare (`list`) negato; un documento scritto con `shared` diverso da `true` (403), con `deletedAt` impostato e `shared` qualsiasi (200: è il modo per toglierlo agli altri).
 - [ ] **Step 3:** con `firestore.rules` che nega tutto, `tool/test_rules.sh` → i casi "permesso" falliscono.
 - [ ] **Step 4:** scrivi `firestore.rules` (funzioni `isSignedIn`, `isMember(tripId)`, `isOrganizer(tripId)`, `tripAlive(tripId)`, `unchanged(keys)` con `diff().affectedKeys()`, `sane(updatedAt)`).

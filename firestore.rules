@@ -1,0 +1,202 @@
+rules_version = '2';
+
+// Regole di sicurezza di Planny (specifica:
+// docs/superpowers/specs/2026-12-26-condivisione-design.md, "Regole di
+// sicurezza"). Si provano con tool/test_rules.sh. Tutto ciò che non è
+// permesso qui è negato.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Funzioni comuni ----
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function tripPath(tripId) {
+      return /databases/$(database)/documents/trips/$(tripId);
+    }
+
+    function memberPath(tripId, uid) {
+      return /databases/$(database)/documents/trips/$(tripId)/members/$(uid);
+    }
+
+    // Esiste trips/{tripId}/members/{uid dell'utente}.
+    function isMember(tripId) {
+      return isSignedIn() && exists(memberPath(tripId, request.auth.uid));
+    }
+
+    function isOrganizer(tripId) {
+      return isMember(tripId)
+        && get(memberPath(tripId, request.auth.uid)).data.role == 'organizer';
+    }
+
+    // Il viaggio esiste e non è stato eliminato.
+    function tripAlive(tripId) {
+      return exists(tripPath(tripId))
+        && get(tripPath(tripId)).data.get('deletedAt', null) == null;
+    }
+
+    // Nessuno dei campi indicati cambia (né compare né sparisce).
+    function unchanged(keys) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(keys);
+    }
+
+    // updatedAt è una data e non è più di un giorno avanti rispetto al server.
+    function sane(updatedAt) {
+      return updatedAt is timestamp
+        && updatedAt <= request.time + duration.value(1, 'd');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    // addedBy, se c'è, alla creazione è l'utente stesso.
+    function addedBySelf() {
+      return incoming().get('addedBy', null) == null
+        || incoming().addedBy == request.auth.uid;
+    }
+
+    // ---- Viaggi ----
+
+    match /trips/{tripId} {
+      // Anche un viaggio eliminato si legge (così i telefoni lo scoprono).
+      allow read: if isMember(tripId);
+
+      // Lo crea chi, nella stessa scrittura o prima, si è scritto come suo
+      // organizzatore (vedi members, create).
+      allow create: if isSignedIn()
+        && incoming().id == tripId
+        && sane(incoming().updatedAt)
+        && existsAfter(memberPath(tripId, request.auth.uid))
+        && getAfter(memberPath(tripId, request.auth.uid)).data.role == 'organizer';
+
+      // Tutti i membri modificano il viaggio; eliminarlo (deletedAt) solo
+      // l'organizzatore. Un viaggio eliminato lo tocca solo l'organizzatore.
+      allow update: if isMember(tripId)
+        && unchanged(['id', 'createdAt'])
+        && sane(incoming().updatedAt)
+        && (isOrganizer(tripId)
+          || (tripAlive(tripId) && unchanged(['deletedAt'])));
+
+      // Niente cancellazione vera: si usa deletedAt.
+      allow delete: if false;
+
+      // ---- Membri (id del documento = uid) ----
+
+      match /members/{uid} {
+        allow read: if isMember(tripId) && tripAlive(tripId);
+
+        // Ognuno crea solo sé stesso, con id, uid e tripId coerenti.
+        function selfMember() {
+          return isSignedIn()
+            && uid == request.auth.uid
+            && incoming().id == uid
+            && incoming().uid == uid
+            && incoming().tripId == tripId
+            && sane(incoming().updatedAt);
+        }
+
+        // Organizzatore: solo per un viaggio che non esiste ancora (chi lo
+        // crea; nella stessa scrittura o subito prima del viaggio).
+        function createsOrganizer() {
+          return incoming().role == 'organizer'
+            && !exists(tripPath(tripId));
+        }
+
+        // Partecipante: con un codice di invito di questo viaggio non scaduto.
+        function joinsWithInvite() {
+          let code = incoming().get('inviteCode', null);
+          let invitePath = /databases/$(database)/documents/invites/$(code);
+          return incoming().role == 'participant'
+            && code is string
+            && tripAlive(tripId)
+            && exists(invitePath)
+            && get(invitePath).data.tripId == tripId
+            && get(invitePath).data.expiresAt > request.time;
+        }
+
+        allow create: if selfMember()
+          && (createsOrganizer() || joinsWithInvite());
+
+        // Ognuno aggiorna solo la propria riga (es. il nome); ruolo e
+        // identità non cambiano.
+        allow update: if isSignedIn()
+          && uid == request.auth.uid
+          && tripAlive(tripId)
+          && unchanged(['id', 'tripId', 'uid', 'role', 'createdAt', 'inviteCode'])
+          && sane(incoming().updatedAt);
+
+        // Uscire (sé stessi, non l'organizzatore) o togliere (l'organizzatore
+        // toglie un altro).
+        allow delete: if isMember(tripId)
+          && ((uid == request.auth.uid && resource.data.role != 'organizer')
+            || (uid != request.auth.uid && isOrganizer(tripId)));
+      }
+
+      // ---- Righe del viaggio ----
+
+      match /{collection}/{rowId} {
+        function isRowCollection() {
+          return collection in ['stops', 'itineraryItems', 'checklistCategories',
+            'checklistItems', 'expenses', 'documents'];
+        }
+
+        // Un documento arriva agli altri solo se comune; se cancellato
+        // (deletedAt) va bene con shared qualsiasi: è il modo per toglierlo.
+        function documentVisible() {
+          return collection != 'documents'
+            || incoming().get('shared', null) == true
+            || incoming().get('deletedAt', null) != null;
+        }
+
+        function canTouch() {
+          return isRowCollection() && isMember(tripId) && tripAlive(tripId);
+        }
+
+        allow read: if canTouch();
+
+        allow create: if canTouch()
+          && incoming().id == rowId
+          && incoming().tripId == tripId
+          && addedBySelf()
+          && sane(incoming().updatedAt)
+          && documentVisible();
+
+        allow update: if canTouch()
+          && unchanged(['id', 'tripId', 'createdAt', 'addedBy'])
+          && sane(incoming().updatedAt)
+          && documentVisible();
+
+        // Niente cancellazione vera: si usa deletedAt.
+        allow delete: if false;
+      }
+    }
+
+    // Query "collection group" su members per trovare i propri viaggi:
+    // ognuno vede solo le proprie righe.
+    match /{path=**}/members/{uid} {
+      allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ---- Inviti ----
+
+    match /invites/{code} {
+      // Si legge un singolo codice per entrare, ma non si elencano.
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && incoming().createdBy == request.auth.uid
+        && incoming().tripId is string
+        && incoming().expiresAt is timestamp
+        && isOrganizer(incoming().tripId)
+        && tripAlive(incoming().tripId);
+
+      allow delete: if isSignedIn() && isOrganizer(resource.data.tripId);
+
+      allow update: if false;
+    }
+  }
+}

@@ -124,6 +124,10 @@ Ogni funzionalità ha due sottocartelle:
   le schermate già fatte; animazioni tra le pagine in `docs/design/linee-guida.md` §7b.
 - Esegui `flutter analyze` e `dart format .` prima di dire che un passo è finito.
 - Aggiungi test per la logica: calcolo dei saldi, conversione di valuta, date.
+- **Regole di Firestore** (`firestore.rules`): si provano con `tool/test_rules.sh`, che avvia
+  l'emulatore (progetto finto `demo-planny`, nessun accesso al progetto vero) e lancia
+  `flutter test test/firestore_rules`. Serve una volta `brew install openjdk@25 firebase-cli`.
+  Con un normale `flutter test` quei test si saltano. Ogni regola nuova: un caso permesso e uno negato.
 - Non aggiungere pacchetti senza spiegare perché servono e chiedere conferma.
 - Simulatore iOS: `flutter run` spesso fallisce con 'requires minimum platform version 15.5'
   (Flutter riscrive il pacchetto dei plugin generato con iOS 15.0 dopo averlo corretto).

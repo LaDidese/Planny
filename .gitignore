@@ -49,3 +49,9 @@ app.*.map.json
 
 # Configurazione di Firebase: resta solo sul Mac (repository pubblico).
 /ios/Runner/GoogleService-Info.plist
+
+# Log dell'emulatore di Firebase (tool/test_rules.sh).
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log

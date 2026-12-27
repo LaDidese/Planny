@@ -71,7 +71,7 @@ stessa voce, una modifica si perde. Si potrà passare al campo per campo dopo.
 ## Pacchetti e strumenti (da approvare)
 - **`cloud_firestore`** (pacchetto dell'app): il database di Firebase. Indispensabile.
 - **Strumenti sul Mac, solo per i test** (non entrano nell'app):
-  - Java (JDK 21, con Homebrew: `brew install openjdk@21`), richiesto
+  - Java (JDK 25, con Homebrew: `brew install openjdk@25`; firebase-tools 16 non accetta Java prima della 25), richiesto
     dall'emulatore di Firestore;
   - Firebase CLI (`brew install firebase-cli`), per l'emulatore e per
     pubblicare le regole. Pubblicare le regole richiede `firebase login`, che fa
