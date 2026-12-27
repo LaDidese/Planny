@@ -69,6 +69,9 @@ class SharingService {
             accountUid: Value(user.uid),
           ),
         );
+        // Solo la prima volta: dopo, una riga può essere già nel cloud senza
+        // che `pushedAt` sia stato segnato (app chiusa a metà invio).
+        await _signRows(tripId, user.uid);
       } else if (trip.accountUid != user.uid) {
         throw const NeedsAccount();
       }
@@ -84,7 +87,6 @@ class SharingService {
             ),
             mode: InsertMode.insertOrIgnore,
           );
-      await _signRows(tripId, user.uid);
     });
     await newInvite(tripId, user);
   }

@@ -94,6 +94,17 @@ void main() {
     expect((await db.select(db.expenses).getSingle()).addedBy, 'ua');
   });
 
+  test('share ripetuto: non tocca addedBy', () async {
+    await service.share(tripId, _anna);
+    // Come una riga arrivata nel cloud senza che `pushedAt` sia stato
+    // segnato: cambiarne l'autore la farebbe rifiutare.
+    await insertExpense('Taxi');
+
+    await service.share(tripId, _anna);
+
+    expect((await db.select(db.expenses).getSingle()).addedBy, isNull);
+  });
+
   test('share: le righe già inviate restano senza autore', () async {
     await insertExpense('Pranzo', pushedAt: DateTime.utc(2027, 1, 1));
     await db

@@ -344,6 +344,19 @@ void main() {
       await closeDatabase(tester, db.close);
     });
 
+    testWidgets('senza autore e senza file: niente interruttore', (
+      tester,
+    ) async {
+      await open(tester);
+      await arrived(tester, addedBy: null);
+      await go(tester, 'more/documents');
+      await tester.tap(find.text('Biglietti'));
+      await settleIo(tester);
+      expectForm();
+      expect(find.text(_switch), findsNothing);
+      await closeDatabase(tester, db.close);
+    });
+
     testWidgets('quello di un altro si elimina', (tester) async {
       await open(tester);
       await arrived(tester);

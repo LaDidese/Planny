@@ -564,12 +564,11 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
         ref.watch(documentProvider(widget.documentId!)).value == null;
     final trip = ref.watch(tripProvider(widget.tripId)).value;
     final isSharedTrip = trip?.sharedAt != null;
-    // Il documento di un altro membro resta comune: decide chi l'ha aggiunto.
+    // Il documento di un altro membro resta comune: decide chi l'ha aggiunto,
+    // cioè chi ne ha il file.
     final addedBy = _isEdit
         ? ref.watch(documentProvider(widget.documentId!)).value?.addedBy
         : null;
-    final canChooseShared =
-        isSharedTrip && (addedBy == null || addedBy == trip?.accountUid);
     // Senza il file qui non c'è niente da sostituire.
     final fileElsewhere =
         _isEdit &&
@@ -578,6 +577,12 @@ class _DocumentFormScreenState extends ConsumerState<DocumentFormScreen> {
                 .value
                 ?.containsKey(widget.documentId) ??
             false);
+    // Senza autore ma senza file è comunque di un altro: spegnerlo lo
+    // toglierebbe a tutti.
+    final canChooseShared =
+        isSharedTrip &&
+        !fileElsewhere &&
+        (addedBy == null || addedBy == trip?.accountUid);
     final noSource = !_isEdit && widget.sourcePath == null;
     final canSave = !_saving && view != null && !noSource;
 
