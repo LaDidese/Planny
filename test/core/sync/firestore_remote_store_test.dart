@@ -178,6 +178,47 @@ void main() {
     });
   });
 
+  group('codice attivo (private/invite)', () {
+    test("l'invito e il codice attivo del viaggio nella stessa scrittura", () {
+      final expiresAt = DateTime.utc(2027, 1, 8, 0, 0, 0, 0, 5);
+      final plan = planCreateInvite(
+        code: 'ABCD2345',
+        tripId: 't1',
+        createdBy: 'u1',
+        expiresAt: expiresAt,
+      );
+      expect(
+        [for (final op in plan) op.path],
+        ['invites/ABCD2345', 'trips/t1/private/invite'],
+      );
+      expect(
+        plan.first.data.keys,
+        unorderedEquals(['tripId', 'createdBy', 'expiresAt']),
+      );
+      expect(plan.last.data.keys, unorderedEquals(['code', 'expiresAt']));
+      expect(plan.last.data['code'], 'ABCD2345');
+      expect(
+        (plan.last.data['expiresAt']! as Timestamp).microsecondsSinceEpoch,
+        expiresAt.microsecondsSinceEpoch,
+      );
+      expect(plan.every((op) => !op.merge), isTrue);
+    });
+
+    test('si legge; un documento non valido è respinto', () {
+      final at = DateTime.utc(2027, 1, 8);
+      final invite = activeInviteFromFirestore({
+        'code': 'ABCD2345',
+        'expiresAt': Timestamp.fromDate(at),
+      });
+      expect(invite.code, 'ABCD2345');
+      expect(invite.expiresAt, at);
+      expect(
+        () => activeInviteFromFirestore({'code': 3}),
+        throwsA(isA<RemoteRejected>()),
+      );
+    });
+  });
+
   group('documenti letti', () {
     test('una riga con le date tornate DateTime', () {
       final at = DateTime.utc(2027, 1, 1, 0, 0, 0, 0, 9);

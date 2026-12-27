@@ -253,6 +253,22 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('aprendo Membri il codice arriva dal cloud (altro telefono '
+      'dello stesso organizzatore)', (tester) async {
+    await open(tester);
+    await share(tester);
+    final code = shownCode(tester);
+    await tap(tester, find.byIcon(Icons.arrow_back));
+    // Come su un telefono che non ha mai creato il codice.
+    await tester.runAsync(() => db.delete(db.appSettings).go());
+    await settle(tester);
+
+    await tap(tester, find.widgetWithText(ListTile, 'Membri'));
+
+    expect(shownCode(tester), code);
+    await close(tester);
+  });
+
   testWidgets('togliere un membro chiede conferma', (tester) async {
     await open(tester);
     await share(tester);

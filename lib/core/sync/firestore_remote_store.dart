@@ -110,6 +110,44 @@ List<FirestoreWrite> planWrite(List<RemoteRow> rows) {
   ];
 }
 
+/// Le scritture di [RemoteStore.createInvite]: l'invito e il codice attivo
+/// del viaggio, insieme (le regole vogliono il secondo con l'invito).
+List<FirestoreWrite> planCreateInvite({
+  required String code,
+  required String tripId,
+  required String createdBy,
+  required DateTime expiresAt,
+}) => [
+  FirestoreWrite(
+    'invites/$code',
+    toFirestoreData({
+      'tripId': tripId,
+      'createdBy': createdBy,
+      'expiresAt': expiresAt.toUtc(),
+    }),
+    merge: false,
+  ),
+  FirestoreWrite(
+    activeInvitePath(tripId),
+    toFirestoreData({'code': code, 'expiresAt': expiresAt.toUtc()}),
+    merge: false,
+  ),
+];
+
+/// Dove sta il codice attivo del viaggio (solo per l'organizzatore).
+String activeInvitePath(String tripId) => 'trips/$tripId/private/invite';
+
+/// Il codice attivo letto da Firestore; [RemoteRejected] se non è valido.
+ActiveInvite activeInviteFromFirestore(Map<String, Object?> raw) {
+  final data = fromFirestoreData(raw);
+  final code = data['code'];
+  final expiresAt = data['expiresAt'];
+  if (code is! String || expiresAt is! DateTime) {
+    throw const RemoteRejected('codice attivo non leggibile');
+  }
+  return ActiveInvite(code: code, expiresAt: expiresAt);
+}
+
 /// La riga di un documento letto da Firestore.
 RemoteRow rowFromFirestore(
   SyncCollection collection, {
@@ -271,17 +309,31 @@ class FirestoreRemoteStore implements RemoteStore {
     required String tripId,
     required String createdBy,
     required DateTime expiresAt,
-  }) => _write(
-    () => _db
-        .doc('invites/$code')
-        .set(
-          toFirestoreData({
-            'tripId': tripId,
-            'createdBy': createdBy,
-            'expiresAt': expiresAt.toUtc(),
-          }),
-        ),
-  );
+  }) {
+    final plan = planCreateInvite(
+      code: code,
+      tripId: tripId,
+      createdBy: createdBy,
+      expiresAt: expiresAt,
+    );
+    return _write(() {
+      final batch = _db.batch();
+      for (final op in plan) {
+        batch.set(_db.doc(op.path), op.data);
+      }
+      return batch.commit();
+    });
+  }
+
+  @override
+  Future<ActiveInvite?> readActiveInvite(String tripId) => _guard(() async {
+    final snapshot = await _db
+        .doc(activeInvitePath(tripId))
+        .get(const GetOptions(source: Source.server))
+        .timeout(timeout);
+    final raw = snapshot.data();
+    return raw == null ? null : activeInviteFromFirestore(raw);
+  });
 
   @override
   Future<void> deleteInvite(String code) =>

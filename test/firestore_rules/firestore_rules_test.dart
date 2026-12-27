@@ -105,6 +105,9 @@ Map<String, Object?> inviteData(String tripId, DateTime expiresAt) => {
   'expiresAt': expiresAt,
 };
 
+/// Il codice attivo del viaggio, solo per l'organizzatore.
+const privateInvite = 'trips/$trip/private/invite';
+
 String member(String tripId, String uid) => 'trips/$tripId/members/$uid';
 String stop(String tripId, String id) => 'trips/$tripId/stops/$id';
 
@@ -178,6 +181,7 @@ void main() {
         'invites/$expiredCode',
         inviteData(trip, now.subtract(const Duration(minutes: 1))),
       );
+      await admin.seed(privateInvite, {'code': validCode, 'expiresAt': week});
       await admin.seed('invites/$otherTripCode', inviteData(otherTrip, week));
       await admin.seed(
         'invites/$deletedTripCode',
@@ -806,6 +810,76 @@ void main() {
       test('lo cancella solo l\'organizzatore', () async {
         expect(await as(participant).delete('invites/$validCode'), denied);
         expect(await as(organizer).delete('invites/$validCode'), allowed);
+      });
+
+      group('codice attivo del viaggio (private/invite)', () {
+        Map<String, Object?> privateData(String code) => {
+          'code': code,
+          'expiresAt': week,
+        };
+
+        test("lo legge l'organizzatore, il partecipante no", () async {
+          expect(await as(organizer).get(privateInvite), allowed);
+          expect(await as(participant).get(privateInvite), denied);
+          expect(await as(stranger).get(privateInvite), denied);
+          expect(await as(null).get(privateInvite), denied);
+        });
+
+        test("l'organizzatore lo scrive insieme al nuovo invito, il "
+            'partecipante no', () async {
+          expect(
+            await as(participant).commit({
+              'invites/NEWCODE2': {
+                ...inviteData(trip, week),
+                'createdBy': participant,
+              },
+              privateInvite: privateData('NEWCODE2'),
+            }),
+            denied,
+          );
+          expect(
+            await as(participant).set(privateInvite, privateData(validCode)),
+            denied,
+          );
+          expect(
+            await as(organizer).commit({
+              'invites/NEWCODE2': inviteData(trip, week),
+              privateInvite: privateData('NEWCODE2'),
+            }),
+            allowed,
+          );
+        });
+
+        test('solo con un invito di questo viaggio e solo con codice e '
+            'scadenza', () async {
+          expect(
+            await as(organizer).set(privateInvite, privateData('NOCODE23')),
+            denied,
+          );
+          expect(
+            await as(organizer).set(privateInvite, privateData(otherTripCode)),
+            denied,
+          );
+          expect(
+            await as(organizer)
+                .set(privateInvite, {...privateData(validCode), 'note': 'x'}),
+            denied,
+          );
+          expect(
+            await as(organizer)
+                .set('trips/$trip/private/other', privateData(validCode)),
+            denied,
+          );
+          expect(
+            await as(organizer).set(privateInvite, privateData(validCode)),
+            allowed,
+          );
+        });
+
+        test("lo cancella l'organizzatore, il partecipante no", () async {
+          expect(await as(participant).delete(privateInvite), denied);
+          expect(await as(organizer).delete(privateInvite), allowed);
+        });
       });
 
       test('non si modifica', () async {

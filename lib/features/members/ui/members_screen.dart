@@ -101,6 +101,8 @@ class _InviteCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    // Il codice attivo dal cloud (un altro telefono può averlo cambiato).
+    ref.watch(inviteRefreshProvider(tripId));
     final invite = ref.watch(inviteProvider(tripId)).value;
     final expired = invite != null && !invite.expiresAt.isAfter(DateTime.now());
     final active = expired ? null : invite;

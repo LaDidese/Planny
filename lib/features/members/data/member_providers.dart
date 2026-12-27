@@ -1,6 +1,9 @@
+import 'dart:developer' as developer;
+
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/auth_providers.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/sync/removed_trip_notices.dart';
 import '../../../core/sync/sync_providers.dart';
@@ -76,6 +79,24 @@ final membersProvider = StreamProvider.family<List<Member>, String>((
 final inviteProvider = StreamProvider.family<Invite?, String>(
   (ref, tripId) => ref.watch(sharingServiceProvider).watchInvite(tripId),
 );
+
+/// Legge il codice attivo dal cloud ogni volta che si apre la scheda del
+/// codice (`autoDispose`): così un altro telefono dello stesso organizzatore
+/// mostra il codice giusto. Gli errori (senza rete) si ignorano: resta il
+/// codice ricordato sul telefono.
+final inviteRefreshProvider = FutureProvider.autoDispose.family<void, String>((
+  ref,
+  tripId,
+) async {
+  final service = ref.watch(sharingServiceProvider);
+  final user = ref.watch(authServiceProvider).currentUser;
+  if (user == null) return;
+  try {
+    await service.refreshInvite(tripId, user);
+  } catch (error) {
+    developer.log('Codice non letto: $error', name: 'SharingService');
+  }
+});
 
 /// I viaggi con un'operazione di condivisione in corso (per l'indicatore di
 /// attesa e per non avviarne due).

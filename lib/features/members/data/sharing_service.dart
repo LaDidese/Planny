@@ -19,18 +19,16 @@ class NeedsAccount implements Exception {
 }
 
 /// Il codice di invito attivo di un viaggio, come lo ricorda il telefono.
-class Invite {
-  const Invite({required this.code, required this.expiresAt});
-
-  final String code;
-  final DateTime expiresAt;
-}
+typedef Invite = ActiveInvite;
 
 /// Condivide i viaggi, gestisce il codice di invito e toglie i membri.
 ///
-/// Il codice si ricorda in `app_settings` (solo su questo telefono): il cloud
-/// non permette di elencare gli inviti, quindi è l'unico modo per mostrarlo
-/// e per cancellarlo quando se ne crea un altro.
+/// Il codice si ricorda in `app_settings` (la copia di questo telefono, che
+/// si mostra subito anche offline) e nel cloud in
+/// `trips/{tripId}/private/invite`, che legge solo l'organizzatore: il cloud
+/// non permette di elencare gli inviti, quindi è così che un altro telefono
+/// dello stesso account lo mostra ([refreshInvite]) e lo cancella quando se
+/// ne crea un altro.
 class SharingService {
   SharingService(
     this._db, {
@@ -123,8 +121,13 @@ class SharingService {
     }
     await _push(engine, tripId, user.uid);
 
+    // Il codice di prima: quello ricordato qui e quello attivo nel cloud
+    // (diverso se l'ha creato un altro telefono dello stesso account).
     final old = await _read(tripId);
-    if (old != null) await _deleteInvite(remote, old.invite.code);
+    final active = await remote.readActiveInvite(tripId);
+    for (final code in {?old?.invite.code, ?active?.code}) {
+      await _deleteInvite(remote, code);
+    }
 
     final code = newInviteCode(_random);
     final expiresAt = _clock().add(kInviteValidity);
@@ -139,6 +142,49 @@ class SharingService {
     );
     await _write(tripId, code, expiresAt, confirmed: true);
     return code;
+  }
+
+  /// Legge il codice attivo dal cloud e lo ricorda qui (aprendo la pagina
+  /// Membri): così un altro telefono dello stesso organizzatore mostra il
+  /// codice giusto. Solo per l'organizzatore del viaggio con l'account del
+  /// viaggio; altrimenti non fa niente. Senza codice nel cloud resta quello
+  /// ricordato. Errori: [RemoteUnavailable], [RemoteRejected].
+  Future<void> refreshInvite(String tripId, AppUser user) async {
+    final (remote, _) = _cloud(user);
+    final trip =
+        await (_db.select(_db.trips)..where(
+              (t) =>
+                  t.id.equals(tripId) &
+                  t.deletedAt.isNull() &
+                  t.remoteRemovedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    if (trip == null || trip.sharedAt == null || trip.accountUid != user.uid) {
+      return;
+    }
+    final own =
+        await (_db.select(_db.members)..where(
+              (m) =>
+                  m.tripId.equals(tripId) &
+                  m.id.equals(user.uid) &
+                  m.deletedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    if (own?.role != MemberRole.organizer) return;
+
+    final before = await _raw(tripId);
+    final active = await remote.readActiveInvite(tripId);
+    if (active == null) return;
+    // Nel frattempo questo telefono ha creato un codice: vale quello.
+    if (await _raw(tripId) != before) return;
+    final saved = _decode(before);
+    if (saved != null &&
+        saved.confirmed &&
+        saved.invite.code == active.code &&
+        saved.invite.expiresAt.isAtSameMomentAs(active.expiresAt)) {
+      return;
+    }
+    await _write(tripId, active.code, active.expiresAt, confirmed: true);
   }
 
   /// Toglie un altro membro: prima nel cloud, poi qui (cancellazione
@@ -253,12 +299,12 @@ class SharingService {
     }
   }
 
-  Future<({Invite invite, bool confirmed})?> _read(String tripId) async {
-    final row = await (_db.select(
-      _db.appSettings,
-    )..where((s) => s.key.equals(_key(tripId)))).getSingleOrNull();
-    return _decode(row?.value);
-  }
+  Future<({Invite invite, bool confirmed})?> _read(String tripId) async =>
+      _decode(await _raw(tripId));
+
+  Future<String?> _raw(String tripId) async => (await (_db.select(
+    _db.appSettings,
+  )..where((s) => s.key.equals(_key(tripId)))).getSingleOrNull())?.value;
 
   Future<void> _write(
     String tripId,

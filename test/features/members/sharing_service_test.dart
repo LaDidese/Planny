@@ -257,6 +257,70 @@ void main() {
     );
   });
 
+  group("il codice sugli altri telefoni dell'organizzatore", () {
+    late AppDatabase db2;
+    late SyncEngine engine2;
+    late SharingService service2;
+
+    setUp(() async {
+      await service.share(tripId, _anna);
+      // Il secondo telefono di Anna (per esempio l'iPad): il viaggio è
+      // arrivato dal cloud, il codice no (`app_settings` è del telefono).
+      db2 = AppDatabase(NativeDatabase.memory());
+      final remote2 = cloud.asUser(_anna.uid);
+      engine2 = SyncEngine(db2, remote2, accountUid: _anna.uid);
+      service2 = SharingService(
+        db2,
+        remote: remote2,
+        engine: engine2,
+        clock: () => now,
+      );
+      await engine2.applyJoinedTrip(tripId, await cloudRows());
+    });
+
+    tearDown(() async {
+      await engine2.stop();
+      await db2.close();
+    });
+
+    test('aprendo Membri si legge il codice attivo dal cloud', () async {
+      final code = (await service.watchInvite(tripId).first)!.code;
+      expect(await service2.watchInvite(tripId).first, isNull);
+
+      await service2.refreshInvite(tripId, _anna);
+
+      final invite = (await service2.watchInvite(tripId).first)!;
+      expect(invite.code, code);
+      expect(invite.expiresAt, now.add(const Duration(days: 7)));
+    });
+
+    test(
+      '"Nuovo codice" da un altro telefono cancella quello di prima',
+      () async {
+        final old = (await service.watchInvite(tripId).first)!.code;
+
+        final code = await service2.newInvite(tripId, _anna);
+
+        expect(await cloud.readInvite(old), isNull);
+        expect(await cloud.readInvite(code), isNotNull);
+        expect((await cloud.readActiveInvite(tripId))!.code, code);
+        // Il primo telefono lo vede alla prossima apertura di Membri.
+        await service.refreshInvite(tripId, _anna);
+        expect((await service.watchInvite(tripId).first)!.code, code);
+      },
+    );
+
+    test('un partecipante non legge il codice', () async {
+      await (db2.update(db2.members)..where((m) => m.id.equals('ua'))).write(
+        const MembersCompanion(role: Value(MemberRole.participant)),
+      );
+
+      await service2.refreshInvite(tripId, _anna);
+
+      expect(await service2.watchInvite(tripId).first, isNull);
+    });
+  });
+
   group('removeMember', () {
     RemoteRow bruno(DateTime at) => RemoteRow(
       collection: SyncCollection.members,

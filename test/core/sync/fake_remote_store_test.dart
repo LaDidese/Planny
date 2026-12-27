@@ -244,6 +244,53 @@ void main() {
     expect(await store.readInvite('ABCD2345'), isNull);
   });
 
+  test("il codice attivo del viaggio si scrive con l'invito e lo legge "
+      "solo l'organizzatore", () async {
+    await store.write([
+      row(
+        'o',
+        collection: SyncCollection.members,
+        data: {'uid': 'o', 'role': 'organizer'},
+      ),
+      row(
+        'p',
+        collection: SyncCollection.members,
+        data: {'uid': 'p', 'role': 'participant'},
+      ),
+    ]);
+    expect(await store.readActiveInvite('t1'), isNull);
+    final expiresAt = DateTime.utc(2027, 1, 8);
+    await store
+        .asUser('o')
+        .createInvite(
+          code: 'ABCD2345',
+          tripId: 't1',
+          createdBy: 'o',
+          expiresAt: expiresAt,
+        );
+
+    final active = await store.asUser('o').readActiveInvite('t1');
+    expect(active!.code, 'ABCD2345');
+    expect(active.expiresAt, expiresAt);
+    await expectLater(
+      store.asUser('p').readActiveInvite('t1'),
+      throwsA(isA<RemoteRejected>()),
+    );
+    await expectLater(
+      store
+          .asUser('p')
+          .createInvite(
+            code: 'ZZZZ2345',
+            tripId: 't1',
+            createdBy: 'p',
+            expiresAt: expiresAt,
+          ),
+      throwsA(isA<RemoteRejected>()),
+    );
+    expect((await store.readActiveInvite('t1'))!.code, 'ABCD2345');
+    expect(await store.readInvite('ZZZZ2345'), isNull);
+  });
+
   test('senza rete anche inviti e membri falliscono', () async {
     store.online = false;
     final unavailable = throwsA(isA<RemoteUnavailable>());
@@ -259,6 +306,7 @@ void main() {
     );
     await expectLater(store.readInvite('ABCD2345'), unavailable);
     await expectLater(store.deleteInvite('ABCD2345'), unavailable);
+    await expectLater(store.readActiveInvite('t1'), unavailable);
     await expectLater(store.deleteMember('t1', 'u1'), unavailable);
   });
 

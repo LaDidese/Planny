@@ -69,6 +69,10 @@ class _SlowDelete implements RemoteStore {
 
   @override
   Future<InviteInfo?> readInvite(String code) => _view.readInvite(code);
+
+  @override
+  Future<ActiveInvite?> readActiveInvite(String tripId) =>
+      _view.readActiveInvite(tripId);
 }
 
 /// Uscire dal viaggio, essere tolti, eliminazione da parte

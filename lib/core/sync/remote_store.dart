@@ -57,6 +57,15 @@ class InviteInfo {
   final DateTime expiresAt;
 }
 
+/// Il codice di invito attivo di un viaggio
+/// (`trips/{tripId}/private/invite`, solo per l'organizzatore).
+class ActiveInvite {
+  const ActiveInvite({required this.code, required this.expiresAt});
+
+  final String code;
+  final DateTime expiresAt;
+}
+
 /// Il cloud ha negato il permesso: riprovare identico non serve.
 class RemoteRejected implements Exception {
   const RemoteRejected([this.message = '']);
@@ -108,6 +117,9 @@ abstract class RemoteStore {
   /// [watchTrip].
   Stream<List<String>> watchMyTripIds(String uid);
 
+  /// Crea `invites/{code}` e, nella stessa scrittura, il codice attivo del
+  /// viaggio (`trips/{tripId}/private/invite`, vedi [readActiveInvite]).
+  /// Solo l'organizzatore.
   Future<void> createInvite({
     required String code,
     required String tripId,
@@ -119,6 +131,11 @@ abstract class RemoteStore {
 
   /// L'invito [code], anche se scaduto; null se non esiste.
   Future<InviteInfo?> readInvite(String code);
+
+  /// Il codice attivo del viaggio, come l'ha scritto [createInvite] (anche
+  /// da un altro telefono dello stesso account); null se non c'è. Solo
+  /// l'organizzatore lo legge: agli altri [RemoteRejected].
+  Future<ActiveInvite?> readActiveInvite(String tripId);
 
   /// Toglie un membro dal viaggio (uscire o essere tolti).
   Future<void> deleteMember(String tripId, String uid);

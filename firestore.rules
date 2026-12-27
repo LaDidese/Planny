@@ -138,6 +138,30 @@ service cloud.firestore {
             || (uid != request.auth.uid && isOrganizer(tripId)));
       }
 
+      // ---- Codice attivo (solo l'organizzatore) ----
+
+      // trips/{tripId}/private/invite = { code, expiresAt }: il codice di
+      // invito attivo, così lo vede l'organizzatore anche da un altro
+      // telefono (gli inviti non si elencano). Si scrive insieme a
+      // invites/{code} e deve indicare un invito di questo viaggio.
+      match /private/{docId} {
+        function validActiveInvite() {
+          let invitePath = /databases/$(database)/documents/invites/$(incoming().code);
+          return docId == 'invite'
+            && incoming().keys().hasOnly(['code', 'expiresAt'])
+            && incoming().code is string
+            && incoming().expiresAt is timestamp
+            && existsAfter(invitePath)
+            && getAfter(invitePath).data.tripId == tripId;
+        }
+
+        allow read: if isOrganizer(tripId);
+        allow create, update: if isOrganizer(tripId)
+          && tripAlive(tripId)
+          && validActiveInvite();
+        allow delete: if isOrganizer(tripId);
+      }
+
       // ---- Righe del viaggio ----
 
       match /{collection}/{rowId} {

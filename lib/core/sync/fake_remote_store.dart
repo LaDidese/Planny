@@ -37,6 +37,7 @@ class FakeRemoteStore implements RemoteStore {
 
   final _rows = <(SyncCollection, String, String), RemoteRow>{};
   final _invites = <String, InviteInfo>{};
+  final _activeInvites = <String, ActiveInvite>{};
   final _changes = StreamController<void>.broadcast(sync: true);
 
   @override
@@ -169,6 +170,21 @@ class FakeRemoteStore implements RemoteStore {
       createdBy: createdBy,
       expiresAt: expiresAt,
     );
+    _activeInvites[tripId] = ActiveInvite(code: code, expiresAt: expiresAt);
+  }
+
+  @override
+  Future<ActiveInvite?> readActiveInvite(String tripId) async {
+    _checkOnline();
+    return _activeInvites[tripId];
+  }
+
+  /// Come `isOrganizer` delle regole, per [asUser].
+  void _checkOrganizer(String tripId, String uid) {
+    final role = _rows[(SyncCollection.members, tripId, uid)]?.data['role'];
+    if (role != 'organizer') {
+      throw RemoteRejected('solo l\'organizzatore: $tripId');
+    }
   }
 
   @override
@@ -211,7 +227,8 @@ class FakeRemoteStore implements RemoteStore {
 }
 
 /// Il cloud finto visto da un utente: tutto come [FakeRemoteStore], tranne
-/// `watchTrip` (vedi [FakeRemoteStore.denyNonMembers]).
+/// `watchTrip` (vedi [FakeRemoteStore.denyNonMembers]) e il codice attivo
+/// del viaggio, che come nelle regole scrive e legge solo l'organizzatore.
 class _UserView implements RemoteStore {
   _UserView(this._store, this._uid);
 
@@ -234,15 +251,26 @@ class _UserView implements RemoteStore {
     required String tripId,
     required String createdBy,
     required DateTime expiresAt,
-  }) => _store.createInvite(
-    code: code,
-    tripId: tripId,
-    createdBy: createdBy,
-    expiresAt: expiresAt,
-  );
+  }) async {
+    _store._checkOnline();
+    _store._checkOrganizer(tripId, _uid);
+    await _store.createInvite(
+      code: code,
+      tripId: tripId,
+      createdBy: createdBy,
+      expiresAt: expiresAt,
+    );
+  }
 
   @override
   Future<void> deleteInvite(String code) => _store.deleteInvite(code);
+
+  @override
+  Future<ActiveInvite?> readActiveInvite(String tripId) async {
+    _store._checkOnline();
+    _store._checkOrganizer(tripId, _uid);
+    return _store.readActiveInvite(tripId);
+  }
 
   @override
   Future<InviteInfo?> readInvite(String code) => _store.readInvite(code);
