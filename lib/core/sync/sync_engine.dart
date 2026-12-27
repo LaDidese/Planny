@@ -107,6 +107,7 @@ class SyncEngine {
     required this.accountUid,
     this._remover,
     this.debounce = const Duration(seconds: 2),
+    this.restoreTimeout = const Duration(seconds: 15),
     this._clock = nowUtc,
   }) : _tables = SyncTables(_db);
 
@@ -116,6 +117,9 @@ class SyncEngine {
 
   /// Ritardo con cui [start] raggruppa le modifiche locali prima di inviare.
   final Duration debounce;
+
+  /// Quanto si aspetta un viaggio da scaricare (vedi [_restoreMissing]).
+  final Duration restoreTimeout;
 
   /// Toglie un viaggio dal telefono con i suoi file. Senza, si cancella solo
   /// nel database (`TripRepository.deleteTrip`).
@@ -468,21 +472,64 @@ class SyncEngine {
   /// Una copia viva di un altro account non si tocca (come [applyRemote]).
   Future<void> applyJoinedTrip(String tripId, List<RemoteRow> rows) =>
       _serial(() async {
-        final trip = _db.select(_db.trips)..where((t) => t.id.equals(tripId));
-        final local = await trip.getSingleOrNull();
+        final local = await _localTrip(tripId);
         if (local != null &&
             (local.remoteRemovedAt != null || local.deletedAt != null)) {
           // Rimozione rimasta a metà: prima si tolgono i file.
           if (local.deletedAt == null) await _deleteLocally(tripId);
           await _purge(tripId);
         }
-        // Un rifiuto di lettura di prima dell'ingresso non conta più, né
-        // l'avviso "Non fai più parte di…" non ancora mostrato.
-        _deniedAt.remove(tripId);
-        await clearRemovedTripNotice(_db, tripId);
-        await _applyRows(rows);
-        _ownMemberMark[tripId] = ++_seq;
+        await _applyDownloaded(tripId, rows);
       });
+
+  /// Scrive un viaggio scaricato per intero ([applyJoinedTrip] e
+  /// [_restoreMissing]).
+  Future<void> _applyDownloaded(String tripId, List<RemoteRow> rows) async {
+    // Un rifiuto di lettura di prima dell'ingresso non conta più, né
+    // l'avviso "Non fai più parte di…" non ancora mostrato.
+    _deniedAt.remove(tripId);
+    await clearRemovedTripNotice(_db, tripId);
+    await _applyRows(rows);
+    _ownMemberMark[tripId] = ++_seq;
+  }
+
+  Future<Trip?> _localTrip(String tripId) => (_db.select(
+    _db.trips,
+  )..where((t) => t.id.equals(tripId))).getSingleOrNull();
+
+  /// Viaggi già scaricati da [_restoreMissing], o da non riprovare, in
+  /// questa sessione.
+  final _restoreTried = <String>{};
+
+  /// Scarica i viaggi dell'account che il cloud elenca e che il telefono non
+  /// ha affatto (telefono nuovo, app reinstallata), come entrando con un
+  /// codice. Un viaggio di cui il telefono ha una riga, anche tolta,
+  /// lasciata o eliminata, o di un altro account, non si tocca: non torna
+  /// mai da solo (per rientrare serve un codice).
+  Future<void> _restoreMissing(Set<String> ids) async {
+    for (final tripId in ids) {
+      if (!_started || _restoreTried.contains(tripId)) continue;
+      if (await _localTrip(tripId) != null) continue;
+      _restoreTried.add(tripId);
+      final List<RemoteRow> rows;
+      try {
+        rows = await _remote.watchTrip(tripId).first.timeout(restoreTimeout);
+      } on RemoteRejected {
+        continue; // non leggibile: non si riprova in questa sessione
+      } catch (error) {
+        // Senza rete: si riprova al prossimo elenco.
+        _restoreTried.remove(tripId);
+        developer.log('Viaggio non scaricato: $error', name: 'SyncEngine');
+        continue;
+      }
+      await _serial(() async {
+        // Nel frattempo il viaggio può essere arrivato (ingresso con un
+        // codice) o essere stato tolto: allora non si scrive.
+        if (!_started || await _localTrip(tripId) != null) return;
+        await _applyDownloaded(tripId, rows);
+      });
+    }
+  }
 
   /// Cancella davvero le righe di un viaggio già tolto dal telefono (le
   /// voci prima del viaggio).
@@ -749,6 +796,7 @@ class SyncEngine {
             _latestTripIds = ids.toSet();
             _latestTripIdsSeq = ++_seq;
             _quietly(_removeMissing());
+            _quietly(_restoreMissing(_latestTripIds!));
           },
           onError: (Object error) => developer.log(
             'Elenco dei viaggi non disponibile: $error',

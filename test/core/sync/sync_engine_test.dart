@@ -1248,6 +1248,109 @@ void main() {
     expect(cloud.writes.last.single.data['title'], 'Dopo');
   });
 
+  // ------------------------------------------- viaggi che mancano sul telefono
+
+  group('viaggi dell\'account che mancano sul telefono', () {
+    late AppDatabase c;
+    setUp(() {
+      cloud.denyNonMembers = true;
+      c = AppDatabase(NativeDatabase.memory());
+    });
+    tearDown(() => c.close());
+
+    SyncEngine engineOn(AppDatabase db, String uid) => SyncEngine(
+      db,
+      cloud.asUser(uid),
+      accountUid: uid,
+      debounce: Duration.zero,
+    );
+
+    test("telefono nuovo dell'organizzatore: il viaggio si scarica come "
+        "entrando con un codice, e niente riparte", () async {
+      final tripId = await sharedWithBoth();
+      final itemId = await addItem(a, tripId, 'Tempio');
+      await ea.pushPending();
+      cloud.writes.clear();
+
+      final engine = engineOn(c, ua)..start();
+      await c
+          .select(c.itineraryItems)
+          .watch()
+          .firstWhere((rows) => rows.any((r) => r.id == itemId));
+      await pumpEventQueue(times: 200);
+      await engine.stop();
+
+      final restored = (await trip(c, tripId))!;
+      expect(restored.accountUid, ua);
+      expect(restored.sharedAt, isNotNull);
+      expect(restored.deletedAt, isNull);
+      final members = await c.select(c.members).get();
+      expect(members.map((m) => m.id), unorderedEquals([ua, ub]));
+      expect(await engine.pendingRows(), 0);
+      expect(cloud.writes, isEmpty);
+    });
+
+    test('un viaggio tolto o lasciato su questo telefono non torna', () async {
+      final tripId = await sharedWithBoth();
+      // Su B il viaggio è stato tolto (uscita, rimozione, cambio di
+      // account), ma il cloud lo elenca ancora tra quelli di Bruno.
+      await (b.update(b.trips)..where((t) => t.id.equals(tripId))).write(
+        TripsCompanion(remoteRemovedAt: Value(at(1))),
+      );
+      await TripRepository(b).deleteTrip(tripId);
+
+      final engine = engineOn(b, ub)..start();
+      await pumpEventQueue(times: 200);
+      await engine.stop();
+
+      final onB = (await trip(b, tripId))!;
+      expect(onB.deletedAt, isNotNull);
+      expect(onB.remoteRemovedAt, isNotNull);
+      expect(
+        await (b.select(b.members)..where((m) => m.deletedAt.isNull())).get(),
+        isEmpty,
+      );
+    });
+
+    test('un viaggio eliminato su questo telefono non torna', () async {
+      final tripId = await sharedWithBoth();
+      cloud.online = false; // l'eliminazione non è ancora partita
+      await TripRepository(a).deleteTrip(tripId);
+
+      final engine = engineOn(a, ua)..start();
+      await pumpEventQueue(times: 200);
+      await engine.stop();
+
+      expect((await trip(a, tripId))!.deletedAt, isNotNull);
+      expect(
+        await (a.select(
+          a.itineraryItems,
+        )..where((i) => i.deletedAt.isNull())).get(),
+        isEmpty,
+      );
+    });
+
+    test('il viaggio di un altro account sul telefono non si tocca', () async {
+      final tripId = await sharedWithBoth();
+      // Anna accede sul telefono di Bruno, che ha già il viaggio.
+      final engine = engineOn(b, ua)..start();
+      await pumpEventQueue(times: 200);
+      await engine.stop();
+
+      expect((await trip(b, tripId))!.accountUid, ub);
+    });
+
+    test('i viaggi di un altro account non si scaricano', () async {
+      final tripId = await sharedWithBoth();
+      // Un telefono nuovo con l'account di uno estraneo al viaggio.
+      final engine = engineOn(c, 'uid-estraneo')..start();
+      await pumpEventQueue(times: 200);
+      await engine.stop();
+
+      expect(await trip(c, tripId), isNull);
+    });
+  });
+
   // ---------------------------------------------------------------- start e stop
 
   test('start invia le modifiche locali e scrive quelle del cloud; stop '
