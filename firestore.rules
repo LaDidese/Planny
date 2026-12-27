@@ -73,9 +73,12 @@ service cloud.firestore {
         && getAfter(memberPath(tripId, request.auth.uid)).data.role == 'organizer';
 
       // Tutti i membri modificano il viaggio; eliminarlo (deletedAt) solo
-      // l'organizzatore. Un viaggio eliminato lo tocca solo l'organizzatore.
+      // l'organizzatore. Un viaggio eliminato lo tocca solo l'organizzatore,
+      // e deletedAt, una volta impostato, non si toglie né si cambia.
       allow update: if isMember(tripId)
         && unchanged(['id', 'createdAt'])
+        && (resource.data.get('deletedAt', null) == null
+          || incoming().get('deletedAt', null) == resource.data.deletedAt)
         && sane(incoming().updatedAt)
         && (isOrganizer(tripId)
           || (tripAlive(tripId) && unchanged(['deletedAt'])));
@@ -143,12 +146,16 @@ service cloud.firestore {
             'checklistItems', 'expenses', 'documents'];
         }
 
-        // Un documento arriva agli altri solo se comune; se cancellato
-        // (deletedAt) va bene con shared qualsiasi: è il modo per toglierlo.
+        // Un documento arriva agli altri solo se comune. Se non è comune
+        // dev'essere una "lapide": deletedAt impostato e nessun altro campo
+        // oltre a questi (niente titolo né nome del file di un documento
+        // personale). È il modo per toglierlo agli altri.
         function documentVisible() {
           return collection != 'documents'
             || incoming().get('shared', null) == true
-            || incoming().get('deletedAt', null) != null;
+            || (incoming().get('deletedAt', null) != null
+              && incoming().keys().hasOnly(['id', 'tripId', 'shared',
+                'deletedAt', 'updatedAt', 'createdAt', 'addedBy']));
         }
 
         function canTouch() {
@@ -175,7 +182,9 @@ service cloud.firestore {
     }
 
     // Query "collection group" su members per trovare i propri viaggi:
-    // ognuno vede solo le proprie righe.
+    // ognuno vede solo le proprie righe. Di proposito restituisce anche le
+    // proprie righe dei viaggi eliminati: così il telefono trova il viaggio,
+    // ne legge il documento con deletedAt e scopre che è stato eliminato.
     match /{path=**}/members/{uid} {
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
     }
@@ -191,6 +200,7 @@ service cloud.firestore {
         && incoming().createdBy == request.auth.uid
         && incoming().tripId is string
         && incoming().expiresAt is timestamp
+        && incoming().expiresAt <= request.time + duration.value(8, 'd')
         && isOrganizer(incoming().tripId)
         && tripAlive(incoming().tripId);
 

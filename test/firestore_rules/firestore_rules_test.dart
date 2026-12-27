@@ -388,19 +388,65 @@ void main() {
         );
       });
 
+      // Lapide: solo i campi che servono a togliere il documento agli altri.
+      Map<String, Object?> tombstone(String id) => {
+        'id': id,
+        'tripId': trip,
+        'shared': false,
+        'deletedAt': now,
+        'updatedAt': now,
+        'createdAt': now,
+        'addedBy': participant,
+      };
+
       test(
-        'un documento con deletedAt si scrive con shared qualsiasi',
+        'lapide (deletedAt, shared qualsiasi) con i soli campi minimi',
         () async {
+          final client = as(participant);
           expect(
-            await as(participant).update('trips/$trip/documents/doc-1', {
-              'shared': false,
-              'deletedAt': now,
-              'updatedAt': now,
-            }),
+            await client.set('trips/$trip/documents/doc-1', tombstone('doc-1')),
+            allowed,
+          );
+          expect(
+            await client.set('trips/$trip/documents/doc-3', tombstone('doc-3')),
             allowed,
           );
         },
       );
+
+      test('lapide con titolo o nome del file negata', () async {
+        final client = as(participant);
+        expect(
+          await client.set('trips/$trip/documents/doc-3', {
+            ...tombstone('doc-3'),
+            'title': 'Passaporto',
+          }),
+          denied,
+        );
+        expect(
+          await client.set('trips/$trip/documents/doc-3', {
+            ...tombstone('doc-3'),
+            'fileName': 'doc-3.pdf',
+          }),
+          denied,
+        );
+        // Un aggiornamento parziale tiene il titolo del documento: negato.
+        expect(
+          await client.update('trips/$trip/documents/doc-1', {
+            'shared': false,
+            'deletedAt': now,
+            'updatedAt': now,
+          }),
+          denied,
+        );
+        expect(
+          await client.set('trips/$trip/documents/doc-1', {
+            ...tombstone('doc-1'),
+            'fileName': 'doc-1.pdf',
+          }),
+          denied,
+        );
+      });
     });
 
     group('creare un viaggio', () {
@@ -602,6 +648,28 @@ void main() {
         );
       });
 
+      test('deletedAt del viaggio non si toglie né si cambia', () async {
+        final client = as(organizer);
+        expect(
+          await client.update('trips/$deletedTrip', {
+            'deletedAt': null,
+            'updatedAt': now,
+          }),
+          denied,
+        );
+        expect(
+          await client.update('trips/$deletedTrip', {
+            'deletedAt': now.add(const Duration(minutes: 5)),
+            'updatedAt': now,
+          }),
+          denied,
+        );
+        expect(
+          await client.update('trips/$deletedTrip', {'updatedAt': now}),
+          allowed,
+        );
+      });
+
       test('il documento del viaggio non si cancella davvero', () async {
         expect(await as(organizer).delete('trips/$trip'), denied);
       });
@@ -638,6 +706,20 @@ void main() {
             ...inviteData(trip, week),
             'createdBy': stranger,
           }),
+          denied,
+        );
+        expect(
+          await as(organizer).set('invites/NEWCODE2', inviteData(trip, week)),
+          allowed,
+        );
+      });
+
+      test('scadenza al massimo 8 giorni avanti', () async {
+        expect(
+          await as(organizer).set(
+            'invites/NEWCODE2',
+            inviteData(trip, now.add(const Duration(days: 30))),
+          ),
           denied,
         );
         expect(
