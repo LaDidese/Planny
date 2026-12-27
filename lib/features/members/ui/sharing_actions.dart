@@ -1,0 +1,160 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/auth/auth_providers.dart';
+import '../../../core/auth/auth_service.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/sync/remote_store.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../account/ui/account_screen.dart';
+import '../data/member_providers.dart';
+import '../data/sharing_service.dart';
+
+/// Messaggio in basso (al posto di quello che c'è).
+void showSharingMessage(ScaffoldMessengerState messenger, String text) {
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+}
+
+/// Esegue un'operazione di condivisione e, se fallisce, lo dice in basso.
+/// Continua anche se la pagina che l'ha avviata viene chiusa.
+Future<void> runSharing(
+  SharingBusy busy,
+  ScaffoldMessengerState messenger,
+  AppLocalizations l10n,
+  String tripId,
+  Future<void> Function() action,
+) async {
+  try {
+    await busy.run(tripId, action);
+  } on RemoteUnavailable {
+    showSharingMessage(messenger, l10n.accountErrorNetwork);
+  } on NeedsAccount {
+    showSharingMessage(messenger, l10n.shareNeedsAccount);
+  } catch (error) {
+    debugPrint('Condivisione: $error');
+    showSharingMessage(messenger, l10n.accountErrorUnknown);
+  }
+}
+
+/// "Condividi viaggio": account (se manca si va ad Account), nome (se
+/// manca si chiede), conferma, poi la pagina Membri mentre si invia.
+Future<void> shareTrip(BuildContext context, WidgetRef ref, Trip trip) async {
+  final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final router = GoRouter.of(context);
+  final auth = ref.read(authServiceProvider);
+  final service = ref.read(sharingServiceProvider);
+  final busy = ref.read(sharingBusyProvider.notifier);
+
+  var user = auth.currentUser;
+  if (user == null) {
+    showSharingMessage(messenger, l10n.shareNeedsAccount);
+    router.push('/account');
+    return;
+  }
+
+  if (user.displayName.trim().isEmpty) {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => const YourNameDialog(),
+    );
+    if (name == null || !context.mounted) return;
+    try {
+      await auth.updateName(name);
+    } on AuthException catch (e) {
+      showSharingMessage(messenger, authErrorText(l10n, e.error));
+      return;
+    }
+    user = AppUser(uid: user.uid, email: user.email, displayName: name.trim());
+  }
+  if (!context.mounted) return;
+
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      // Con il testo grande il contenuto scorre.
+      scrollable: true,
+      title: Text(l10n.shareConfirmTitle(trip.title)),
+      content: Text(l10n.shareConfirmBody),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l10n.formCancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l10n.shareConfirm),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true) return;
+
+  final account = user;
+  final sharing = runSharing(
+    busy,
+    messenger,
+    l10n,
+    trip.id,
+    () => service.share(trip.id, account),
+  );
+  router.push('/trips/${trip.id}/members');
+  await sharing;
+}
+
+/// "Come ti chiami?": restituisce il nome scritto, o null.
+class YourNameDialog extends StatefulWidget {
+  const YourNameDialog({super.key});
+
+  @override
+  State<YourNameDialog> createState() => _YourNameDialogState();
+}
+
+class _YourNameDialogState extends State<YourNameDialog> {
+  final _name = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      // Con il testo grande il contenuto scorre.
+      scrollable: true,
+      title: Text(l10n.shareNameTitle),
+      content: TextField(
+        controller: _name,
+        autofocus: true,
+        maxLength: 50,
+        textCapitalization: TextCapitalization.words,
+        autofillHints: const [AutofillHints.name],
+        decoration: InputDecoration(
+          labelText: l10n.accountName,
+          helperText: l10n.accountNameHelper,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.formCancel),
+        ),
+        ListenableBuilder(
+          listenable: _name,
+          builder: (context, _) => TextButton(
+            onPressed: _name.text.trim().isEmpty
+                ? null
+                : () => Navigator.of(context).pop(_name.text.trim()),
+            child: Text(l10n.formSave),
+          ),
+        ),
+      ],
+    );
+  }
+}

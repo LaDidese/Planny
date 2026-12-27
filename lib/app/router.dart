@@ -22,6 +22,7 @@ import 'package:tplanner/features/itinerary/ui/itinerary_day_screen.dart';
 import 'package:tplanner/features/itinerary/ui/stop_form_screen.dart';
 import 'package:tplanner/features/itinerary/ui/stops_screen.dart';
 import 'package:tplanner/features/itinerary/ui/itinerary_screen.dart';
+import 'package:tplanner/features/members/ui/members_screen.dart';
 import 'package:tplanner/features/today/ui/today_screen.dart';
 import 'package:tplanner/features/trips/ui/trip_form_screen.dart';
 import 'package:tplanner/features/trips/ui/trip_more_screen.dart';
@@ -38,6 +39,7 @@ import 'package:tplanner/features/trips/ui/trips_list_screen.dart';
 ///   /trips/:tripId/checklist   │ con la barra in basso
 ///   /trips/:tripId/expenses    │
 ///   /trips/:tripId/more        ┘
+///   /trips/:tripId/members     membri e codice di invito (sopra le schede)
 ///
 ///   /trips/:tripId/today/items/new?date=AAAA-MM-GG       nuova voce        ┐
 ///   /trips/:tripId/today/items/:itemId                   modifica voce     │ aperte
@@ -113,6 +115,13 @@ final appRouter = GoRouter(
             return state.uri.path == base ? '$base/today' : null;
           },
           routes: [
+            // Membri di un viaggio condiviso, sopra la barra in basso.
+            GoRoute(
+              path: 'members',
+              parentNavigatorKey: rootNavigatorKey,
+              builder: (context, state) =>
+                  MembersScreen(tripId: state.pathParameters['tripId']!),
+            ),
             // Le schermate di un viaggio stanno "sopra" l'elenco:
             // la freccia indietro (o lo swipe su iOS) riporta all'elenco.
             StatefulShellRoute(

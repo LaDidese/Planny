@@ -1956,6 +1956,120 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Aggiungi il tuo nome'**
   String get accountAddName;
+
+  /// No description provided for @shareTrip.
+  ///
+  /// In it, this message translates to:
+  /// **'Condividi viaggio'**
+  String get shareTrip;
+
+  /// No description provided for @shareConfirmTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Condividi «{title}»?'**
+  String shareConfirmTitle(String title);
+
+  /// No description provided for @shareConfirmBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Il viaggio andrà online e chi ha il codice potrà vederlo e modificarlo. I documenti personali restano solo su questo telefono.'**
+  String get shareConfirmBody;
+
+  /// No description provided for @shareConfirm.
+  ///
+  /// In it, this message translates to:
+  /// **'Condividi'**
+  String get shareConfirm;
+
+  /// No description provided for @shareNeedsAccount.
+  ///
+  /// In it, this message translates to:
+  /// **'Per condividere serve un account'**
+  String get shareNeedsAccount;
+
+  /// No description provided for @shareNameTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Come ti chiami?'**
+  String get shareNameTitle;
+
+  /// No description provided for @membersTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Membri'**
+  String get membersTitle;
+
+  /// No description provided for @memberOrganizer.
+  ///
+  /// In it, this message translates to:
+  /// **'Organizzatore'**
+  String get memberOrganizer;
+
+  /// No description provided for @memberRemove.
+  ///
+  /// In it, this message translates to:
+  /// **'Togli'**
+  String get memberRemove;
+
+  /// No description provided for @memberRemoveTooltip.
+  ///
+  /// In it, this message translates to:
+  /// **'Togli {name}'**
+  String memberRemoveTooltip(String name);
+
+  /// No description provided for @memberRemoveTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Togliere {name}?'**
+  String memberRemoveTitle(String name);
+
+  /// No description provided for @memberRemoveBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Non potrà più vedere né modificare il viaggio. Potrà rientrare con un codice valido.'**
+  String get memberRemoveBody;
+
+  /// No description provided for @inviteCodeTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Codice di invito'**
+  String get inviteCodeTitle;
+
+  /// No description provided for @inviteCopy.
+  ///
+  /// In it, this message translates to:
+  /// **'Copia'**
+  String get inviteCopy;
+
+  /// No description provided for @inviteCopied.
+  ///
+  /// In it, this message translates to:
+  /// **'Codice copiato'**
+  String get inviteCopied;
+
+  /// No description provided for @inviteValidUntil.
+  ///
+  /// In it, this message translates to:
+  /// **'Vale fino al {date}'**
+  String inviteValidUntil(String date);
+
+  /// No description provided for @inviteNew.
+  ///
+  /// In it, this message translates to:
+  /// **'Nuovo codice'**
+  String get inviteNew;
+
+  /// No description provided for @inviteNone.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun codice attivo'**
+  String get inviteNone;
+
+  /// No description provided for @inviteExpired.
+  ///
+  /// In it, this message translates to:
+  /// **'Il codice è scaduto'**
+  String get inviteExpired;
 }
 
 class _AppLocalizationsDelegate

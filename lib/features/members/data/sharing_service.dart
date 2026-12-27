@@ -1,0 +1,229 @@
+import 'dart:math';
+
+import 'package:drift/drift.dart';
+
+import '../../../core/auth/auth_service.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/sync/remote_store.dart';
+import '../../../core/sync/sync_engine.dart';
+import '../../../core/utils/dates.dart';
+import 'invite_code.dart';
+import 'members_table.dart';
+
+/// Serve l'accesso con l'account del viaggio.
+class NeedsAccount implements Exception {
+  const NeedsAccount();
+
+  @override
+  String toString() => 'NeedsAccount';
+}
+
+/// Il codice di invito attivo di un viaggio, come lo ricorda il telefono.
+class Invite {
+  const Invite({required this.code, required this.expiresAt});
+
+  final String code;
+  final DateTime expiresAt;
+}
+
+/// Condivide i viaggi, gestisce il codice di invito e toglie i membri.
+///
+/// Il codice si ricorda in `app_settings` (solo su questo telefono): il cloud
+/// non permette di elencare gli inviti, quindi è l'unico modo per mostrarlo
+/// e per cancellarlo quando se ne crea un altro.
+class SharingService {
+  SharingService(
+    this._db, {
+    this._remote,
+    this._engine,
+    this._random,
+    this._clock = nowUtc,
+  });
+
+  final AppDatabase _db;
+  final RemoteStore? _remote;
+  final SyncEngine? _engine;
+  final Random? _random;
+  final DateTime Function() _clock;
+
+  static String _key(String tripId) => 'invite:$tripId';
+
+  /// Segna un codice scritto qui ma non ancora confermato dal cloud.
+  static const _pending = 'pending';
+
+  /// Condivide il viaggio con l'account [user] (organizzatore), lo invia e
+  /// crea il codice di invito.
+  ///
+  /// Si può ripetere: se un passo fallisce ([RemoteUnavailable],
+  /// [RemoteRejected]) lo stato locale resta e si riprende da lì.
+  Future<void> share(String tripId, AppUser user) async {
+    // Senza cloud non si segna niente: il viaggio resta solo sul telefono.
+    _cloud(user);
+    await _db.transaction(() async {
+      final trip = await _trip(tripId);
+      if (trip.sharedAt == null) {
+        // Colonne solo locali: `updatedAt` non cambia.
+        await (_db.update(_db.trips)..where((t) => t.id.equals(tripId))).write(
+          TripsCompanion(
+            sharedAt: Value(_clock()),
+            accountUid: Value(user.uid),
+          ),
+        );
+      } else if (trip.accountUid != user.uid) {
+        throw const NeedsAccount();
+      }
+      await _db
+          .into(_db.members)
+          .insert(
+            MembersCompanion.insert(
+              id: Value(user.uid),
+              tripId: tripId,
+              uid: user.uid,
+              displayName: user.displayName.trim(),
+              role: MemberRole.organizer,
+            ),
+            mode: InsertMode.insertOrIgnore,
+          );
+    });
+    await newInvite(tripId, user);
+  }
+
+  /// Crea un codice nuovo e cancella quello di prima. Restituisce il codice.
+  Future<String> newInvite(String tripId, AppUser user) async {
+    final (remote, engine) = _cloud(user);
+    final trip = await _trip(tripId);
+    if (trip.sharedAt == null || trip.accountUid != user.uid) {
+      throw const NeedsAccount();
+    }
+    await _push(engine, tripId, user.uid);
+
+    final old = await _read(tripId);
+    if (old != null) await _deleteInvite(remote, old.invite.code);
+
+    final code = newInviteCode(_random);
+    final expiresAt = _clock().add(kInviteValidity);
+    // Prima si ricorda, poi si scrive: se la risposta del cloud si perde,
+    // il prossimo tentativo sa quale codice cancellare.
+    await _write(tripId, code, expiresAt, confirmed: false);
+    await remote.createInvite(
+      code: code,
+      tripId: tripId,
+      createdBy: user.uid,
+      expiresAt: expiresAt,
+    );
+    await _write(tripId, code, expiresAt, confirmed: true);
+    return code;
+  }
+
+  /// Toglie un altro membro: prima nel cloud, poi qui (cancellazione
+  /// morbida). Lancia [StateError] sull'organizzatore.
+  Future<void> removeMember(String tripId, String uid) async {
+    final remote = _remote;
+    if (remote == null) throw const RemoteUnavailable('cloud non disponibile');
+    final key = _db.members.tripId.equals(tripId) & _db.members.id.equals(uid);
+    final member = await (_db.select(
+      _db.members,
+    )..where((_) => key)).getSingleOrNull();
+    if (member == null) return;
+    if (member.role == MemberRole.organizer) {
+      throw StateError('L\'organizzatore non si può togliere');
+    }
+    await remote.deleteMember(tripId, uid);
+    final now = _clock();
+    // `pushedAt = updatedAt`: la riga non va rimandata al cloud.
+    await (_db.update(_db.members)..where((_) => key)).write(
+      MembersCompanion(
+        deletedAt: Value(now),
+        updatedAt: Value(now),
+        pushedAt: Value(now),
+      ),
+    );
+  }
+
+  /// Il codice confermato del viaggio (anche se scaduto), o null.
+  Stream<Invite?> watchInvite(String tripId) =>
+      (_db.select(_db.appSettings)..where((s) => s.key.equals(_key(tripId))))
+          .watchSingleOrNull()
+          .map((row) {
+            final saved = _decode(row?.value);
+            return saved == null || !saved.confirmed ? null : saved.invite;
+          });
+
+  (RemoteStore, SyncEngine) _cloud(AppUser user) {
+    final remote = _remote;
+    final engine = _engine;
+    if (remote == null || engine == null || engine.accountUid != user.uid) {
+      throw const RemoteUnavailable('cloud non disponibile');
+    }
+    return (remote, engine);
+  }
+
+  Future<Trip> _trip(String tripId) =>
+      (_db.select(_db.trips)..where(
+            (t) =>
+                t.id.equals(tripId) &
+                t.deletedAt.isNull() &
+                t.remoteRemovedAt.isNull(),
+          ))
+          .getSingle();
+
+  /// Invia e controlla che viaggio e organizzatore siano nel cloud: senza,
+  /// le regole rifiutano l'invito.
+  Future<void> _push(SyncEngine engine, String tripId, String uid) async {
+    final result = await engine.pushPending();
+    final trip = await _trip(tripId);
+    final member =
+        await (_db.select(_db.members)
+              ..where((m) => m.tripId.equals(tripId) & m.id.equals(uid)))
+            .getSingleOrNull();
+    if (trip.pushedAt != null && member?.pushedAt != null) return;
+    if (result.offline) throw const RemoteUnavailable('viaggio non inviato');
+    throw const RemoteRejected('viaggio non inviato');
+  }
+
+  Future<void> _deleteInvite(RemoteStore remote, String code) async {
+    try {
+      await remote.deleteInvite(code);
+    } on RemoteRejected {
+      // Le regole negano anche la cancellazione di un codice che non c'è
+      // (un tentativo mai arrivato): in quel caso va bene così.
+      if (await remote.readInvite(code) != null) rethrow;
+    }
+  }
+
+  Future<({Invite invite, bool confirmed})?> _read(String tripId) async {
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((s) => s.key.equals(_key(tripId)))).getSingleOrNull();
+    return _decode(row?.value);
+  }
+
+  Future<void> _write(
+    String tripId,
+    String code,
+    DateTime expiresAt, {
+    required bool confirmed,
+  }) => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(
+          key: _key(tripId),
+          value: [
+            code,
+            expiresAt.toUtc().toIso8601String(),
+            if (!confirmed) _pending,
+          ].join('|'),
+        ),
+      );
+
+  static ({Invite invite, bool confirmed})? _decode(String? value) {
+    final parts = value?.split('|');
+    if (parts == null || parts.length < 2) return null;
+    final expiresAt = DateTime.tryParse(parts[1]);
+    if (expiresAt == null) return null;
+    return (
+      invite: Invite(code: parts[0], expiresAt: expiresAt),
+      confirmed: parts.length == 2,
+    );
+  }
+}

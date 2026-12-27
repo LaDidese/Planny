@@ -1144,4 +1144,71 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get accountAddName => 'Aggiungi il tuo nome';
+
+  @override
+  String get shareTrip => 'Condividi viaggio';
+
+  @override
+  String shareConfirmTitle(String title) {
+    return 'Condividi «$title»?';
+  }
+
+  @override
+  String get shareConfirmBody =>
+      'Il viaggio andrà online e chi ha il codice potrà vederlo e modificarlo. I documenti personali restano solo su questo telefono.';
+
+  @override
+  String get shareConfirm => 'Condividi';
+
+  @override
+  String get shareNeedsAccount => 'Per condividere serve un account';
+
+  @override
+  String get shareNameTitle => 'Come ti chiami?';
+
+  @override
+  String get membersTitle => 'Membri';
+
+  @override
+  String get memberOrganizer => 'Organizzatore';
+
+  @override
+  String get memberRemove => 'Togli';
+
+  @override
+  String memberRemoveTooltip(String name) {
+    return 'Togli $name';
+  }
+
+  @override
+  String memberRemoveTitle(String name) {
+    return 'Togliere $name?';
+  }
+
+  @override
+  String get memberRemoveBody =>
+      'Non potrà più vedere né modificare il viaggio. Potrà rientrare con un codice valido.';
+
+  @override
+  String get inviteCodeTitle => 'Codice di invito';
+
+  @override
+  String get inviteCopy => 'Copia';
+
+  @override
+  String get inviteCopied => 'Codice copiato';
+
+  @override
+  String inviteValidUntil(String date) {
+    return 'Vale fino al $date';
+  }
+
+  @override
+  String get inviteNew => 'Nuovo codice';
+
+  @override
+  String get inviteNone => 'Nessun codice attivo';
+
+  @override
+  String get inviteExpired => 'Il codice è scaduto';
 }

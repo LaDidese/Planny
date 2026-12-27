@@ -362,6 +362,9 @@ class SyncEngine {
   _Outgoing? _outgoing(DataClass row) {
     final meta = syncMeta(row);
     if (!isPending(meta)) return null;
+    // Ognuno scrive solo il proprio membro (così vogliono le regole): le
+    // righe degli altri non partono mai, nemmeno per rimandarle.
+    if (row is Member && row.id != accountUid) return null;
     if (row is Document && !row.shared) {
       // Personale: non parte mai, a meno che fosse comune (già inviato):
       // allora parte la sua "lapide", senza titolo né file.
