@@ -1,0 +1,177 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tplanner/core/sync/fake_remote_store.dart';
+import 'package:tplanner/core/sync/remote_store.dart';
+
+RemoteRow row(
+  String id, {
+  SyncCollection collection = SyncCollection.stops,
+  String tripId = 't1',
+  Map<String, Object?> data = const {},
+}) => RemoteRow(
+  collection: collection,
+  tripId: tripId,
+  id: id,
+  data: {'id': id, ...data},
+);
+
+RemoteRow member(String tripId, String uid) => row(
+  uid,
+  collection: SyncCollection.members,
+  tripId: tripId,
+  data: {'uid': uid},
+);
+
+void main() {
+  late FakeRemoteStore store;
+
+  setUp(() => store = FakeRemoteStore());
+
+  Future<List<String>> ids(String tripId) async => [
+    for (final r in await store.watchTrip(tripId).first) r.id,
+  ];
+
+  test('i percorsi seguono lo schema di Firestore', () {
+    expect(SyncCollection.trips.path('t1'), 'trips');
+    expect(SyncCollection.members.path('t1'), 'trips/t1/members');
+    expect(SyncCollection.checklistItems.path('t1'), 'trips/t1/checklistItems');
+  });
+
+  test('watchTrip emette le righe scritte, solo di quel viaggio', () async {
+    final seen = <List<String>>[];
+    final sub = store
+        .watchTrip('t1')
+        .listen((rows) => seen.add([for (final r in rows) r.id]));
+
+    await store.write([row('a'), row('x', tripId: 't2')]);
+    await store.write([row('b')]);
+    await pumpEventQueue();
+    await sub.cancel();
+
+    expect(seen.first, isEmpty);
+    expect(seen.last, ['a', 'b']);
+    expect(await ids('t2'), ['x']);
+  });
+
+  test('la stessa riga si sostituisce, non si raddoppia', () async {
+    await store.write([
+      row('a', data: {'name': 'uno', 'notes': 'n'}),
+    ]);
+    await store.write([
+      row('a', data: {'name': 'due'}),
+    ]);
+
+    final rows = await store.watchTrip('t1').first;
+    expect(rows.single.data, {'id': 'a', 'name': 'due'});
+  });
+
+  test('stesso id in raccolte diverse: due righe', () async {
+    await store.write([
+      row('a'),
+      row('a', collection: SyncCollection.expenses),
+    ]);
+
+    expect(await ids('t1'), ['a', 'a']);
+  });
+
+  test('senza rete non si scrive niente', () async {
+    store.online = false;
+
+    await expectLater(
+      store.write([row('a')]),
+      throwsA(isA<RemoteUnavailable>()),
+    );
+
+    expect(await ids('t1'), isEmpty);
+    expect(store.writes, hasLength(1));
+  });
+
+  test('una riga rifiutata blocca tutta la chiamata', () async {
+    store.rejectIds.add('b');
+
+    await expectLater(
+      store.write([row('a'), row('b')]),
+      throwsA(isA<RemoteRejected>()),
+    );
+
+    expect(await ids('t1'), isEmpty);
+  });
+
+  test('al massimo 500 righe per chiamata', () async {
+    await store.write([for (var i = 0; i < 500; i++) row('$i')]);
+    expect(await ids('t1'), hasLength(500));
+
+    await expectLater(
+      store.write([for (var i = 0; i < 501; i++) row('n$i')]),
+      throwsArgumentError,
+    );
+    expect(await ids('t1'), hasLength(500));
+  });
+
+  test('writes conserva la storia delle chiamate', () async {
+    final rows = [row('a')];
+    await store.write(rows);
+    rows.add(row('b'));
+    await store.write([row('c')]);
+
+    expect(
+      [
+        for (final call in store.writes) [for (final r in call) r.id],
+      ],
+      [
+        ['a'],
+        ['c'],
+      ],
+    );
+  });
+
+  test('watchMyTripIds segue le righe members dell’utente', () async {
+    final seen = <List<String>>[];
+    final sub = store.watchMyTripIds('u1').listen(seen.add);
+
+    await store.write([member('t1', 'u1'), member('t2', 'u2')]);
+    await store.write([member('t2', 'u1')]);
+    await store.deleteMember('t1', 'u1');
+    await pumpEventQueue();
+    await sub.cancel();
+
+    expect(seen.first, isEmpty);
+    expect(seen, contains(equals(['t1', 't2'])));
+    expect(seen.last, ['t2']);
+  });
+
+  test('inviti: si creano, si leggono e si cancellano', () async {
+    final expiresAt = DateTime.utc(2027, 1, 8);
+    await store.createInvite(
+      code: 'ABCD2345',
+      tripId: 't1',
+      createdBy: 'u1',
+      expiresAt: expiresAt,
+    );
+
+    final invite = await store.readInvite('ABCD2345');
+    expect(invite!.tripId, 't1');
+    expect(invite.createdBy, 'u1');
+    expect(invite.expiresAt, expiresAt);
+
+    await store.deleteInvite('ABCD2345');
+    expect(await store.readInvite('ABCD2345'), isNull);
+  });
+
+  test('senza rete anche inviti e membri falliscono', () async {
+    store.online = false;
+    final unavailable = throwsA(isA<RemoteUnavailable>());
+
+    await expectLater(
+      store.createInvite(
+        code: 'ABCD2345',
+        tripId: 't1',
+        createdBy: 'u1',
+        expiresAt: DateTime.utc(2027),
+      ),
+      unavailable,
+    );
+    await expectLater(store.readInvite('ABCD2345'), unavailable);
+    await expectLater(store.deleteInvite('ABCD2345'), unavailable);
+    await expectLater(store.deleteMember('t1', 'u1'), unavailable);
+  });
+}

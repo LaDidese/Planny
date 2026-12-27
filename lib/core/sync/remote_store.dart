@@ -1,0 +1,106 @@
+/// Il cloud visto dal sincronizzatore, senza dipendere da Firestore.
+///
+/// È come un'interfaccia HAL in C: sopra si usa [RemoteStore], sotto c'è
+/// Firestore nell'app e una versione in memoria nei test.
+library;
+
+/// Quante righe al massimo in una sola [RemoteStore.write] (limite dei batch
+/// di Firestore).
+const kMaxRowsPerWrite = 500;
+
+/// Le raccolte sincronizzate. Il nome è quello della raccolta su Firestore.
+enum SyncCollection {
+  trips,
+  members,
+  stops,
+  itineraryItems,
+  checklistCategories,
+  checklistItems,
+  expenses,
+  documents;
+
+  /// Percorso della raccolta per il viaggio [tripId]. Il documento di una
+  /// riga è `'${path(tripId)}/$id'`; per il viaggio stesso `trips/{tripId}`.
+  String path(String tripId) => this == trips ? name : 'trips/$tripId/$name';
+}
+
+/// Una riga del cloud.
+class RemoteRow {
+  const RemoteRow({
+    required this.collection,
+    required this.tripId,
+    required this.id,
+    required this.data,
+  });
+
+  final SyncCollection collection;
+
+  /// Viaggio della riga (per un viaggio è uguale a [id]).
+  final String tripId;
+  final String id;
+
+  /// I campi, con i nomi delle colonne Drift. Le date sono [DateTime] UTC:
+  /// la conversione in `Timestamp` spetta allo store di Firestore.
+  final Map<String, Object?> data;
+}
+
+/// Un codice di invito (`invites/{code}`).
+class InviteInfo {
+  const InviteInfo({
+    required this.tripId,
+    required this.createdBy,
+    required this.expiresAt,
+  });
+
+  final String tripId;
+  final String createdBy;
+  final DateTime expiresAt;
+}
+
+/// Il cloud ha negato il permesso: riprovare identico non serve.
+class RemoteRejected implements Exception {
+  const RemoteRejected([this.message = '']);
+
+  final String message;
+
+  @override
+  String toString() => 'RemoteRejected: $message';
+}
+
+/// La rete non c'è: si riprova più tardi.
+class RemoteUnavailable implements Exception {
+  const RemoteUnavailable([this.message = '']);
+
+  final String message;
+
+  @override
+  String toString() => 'RemoteUnavailable: $message';
+}
+
+/// Le operazioni sul cloud. Tutte lanciano [RemoteRejected] o
+/// [RemoteUnavailable] se falliscono.
+abstract class RemoteStore {
+  /// Scrive le righe tutte insieme o nessuna, al massimo [kMaxRowsPerWrite].
+  Future<void> write(List<RemoteRow> rows);
+
+  /// Le righe del viaggio, di tutte le raccolte, a ogni cambiamento.
+  Stream<List<RemoteRow>> watchTrip(String tripId);
+
+  /// Gli ID dei viaggi in cui l'utente [uid] è membro.
+  Stream<List<String>> watchMyTripIds(String uid);
+
+  Future<void> createInvite({
+    required String code,
+    required String tripId,
+    required String createdBy,
+    required DateTime expiresAt,
+  });
+
+  Future<void> deleteInvite(String code);
+
+  /// L'invito [code], anche se scaduto; null se non esiste.
+  Future<InviteInfo?> readInvite(String code);
+
+  /// Toglie un membro dal viaggio (uscire o essere tolti).
+  Future<void> deleteMember(String tripId, String uid);
+}
