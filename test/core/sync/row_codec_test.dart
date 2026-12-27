@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tplanner/core/database/app_database.dart';
@@ -33,6 +33,15 @@ void main() {
     return db.select(table).getSingle();
   }
 
+  /// Guardia sulle colonne: `data` ha tutti i campi di [row] meno quelli
+  /// locali, così una colonna aggiunta in futuro non si perde in silenzio.
+  void expectAllColumns(DataClass row, {Set<String> local = const {}}) {
+    expect(
+      RowCodec.toRemote(row).data.keys.toSet(),
+      row.toJson().keys.toSet().difference({'pushedAt', ...local}),
+    );
+  }
+
   /// Le chiavi di `data`: nessun campo che vale solo su questo telefono.
   void expectNoLocalFields(RemoteRow remote) {
     for (final key in [
@@ -41,6 +50,7 @@ void main() {
       'sharedAt',
       'accountUid',
       'remoteRemovedAt',
+      'coverImage',
     ]) {
       expect(remote.data.containsKey(key), isFalse, reason: key);
     }
@@ -67,6 +77,16 @@ void main() {
     );
 
     final remote = RowCodec.toRemote(trip);
+    expectAllColumns(
+      trip,
+      local: {
+        'archivedAt',
+        'sharedAt',
+        'accountUid',
+        'remoteRemovedAt',
+        'coverImage',
+      },
+    );
 
     expect(remote.collection, SyncCollection.trips);
     expect(remote.tripId, 't1');
@@ -78,6 +98,7 @@ void main() {
       await store(db.trips, remote),
       trip.copyWith(
         pushedAt: Value(updated),
+        coverImage: const Value(null),
         archivedAt: const Value(null),
         sharedAt: const Value(null),
         accountUid: const Value(null),
@@ -99,6 +120,7 @@ void main() {
     );
 
     final remote = RowCodec.toRemote(member);
+    expectAllColumns(member);
 
     expect(remote.collection, SyncCollection.members);
     expect(remote.tripId, 't1');
@@ -127,6 +149,7 @@ void main() {
     );
 
     final remote = RowCodec.toRemote(stop);
+    expectAllColumns(stop);
 
     expect(remote.collection, SyncCollection.stops);
     expectNoLocalFields(remote);
@@ -159,6 +182,7 @@ void main() {
     );
 
     final remote = RowCodec.toRemote(item);
+    expectAllColumns(item);
 
     expect(remote.collection, SyncCollection.itineraryItems);
     expect(remote.data['kind'], 'transport');
@@ -183,6 +207,7 @@ void main() {
     );
 
     final remote = RowCodec.toRemote(category);
+    expectAllColumns(category);
 
     expect(remote.collection, SyncCollection.checklistCategories);
     expect(remote.data['kind'], 'during');
@@ -210,6 +235,7 @@ void main() {
     );
 
     final remote = RowCodec.toRemote(item);
+    expectAllColumns(item);
 
     expect(remote.collection, SyncCollection.checklistItems);
     expectNoLocalFields(remote);
@@ -242,6 +268,7 @@ void main() {
     );
 
     final remote = RowCodec.toRemote(expense);
+    expectAllColumns(expense);
 
     expect(remote.collection, SyncCollection.expenses);
     expect(remote.data['amountMinor'], isA<int>());
@@ -272,6 +299,7 @@ void main() {
     );
 
     final remote = RowCodec.toRemote(document);
+    expectAllColumns(document);
 
     expect(remote.collection, SyncCollection.documents);
     expect(remote.data['kind'], 'pdf');
@@ -332,6 +360,67 @@ void main() {
     expect(row.deletedAt, deleted);
     expect(row.updatedAt, updated);
     expect(row.pushedAt, updated);
+  });
+
+  test('un campo presente e null svuota la colonna già piena', () async {
+    await db
+        .into(db.checklistItems)
+        .insert(
+          ChecklistItemsCompanion.insert(
+            id: const Value('k1'),
+            tripId: 't1',
+            categoryId: 'c1',
+            title: 'Passaporto',
+            dueDate: Value(day),
+            deletedAt: Value(deleted),
+          ),
+        );
+    final companion = RowCodec.checklistItemFromRemote(
+      RemoteRow(
+        collection: SyncCollection.checklistItems,
+        tripId: 't1',
+        id: 'k1',
+        data: {'updatedAt': updated, 'dueDate': null, 'deletedAt': null},
+      ),
+    );
+
+    await (db.update(
+      db.checklistItems,
+    )..where((i) => i.id.equals('k1'))).write(companion);
+
+    final row = await db.select(db.checklistItems).getSingle();
+    expect(row.dueDate, isNull);
+    expect(row.deletedAt, isNull);
+    expect(row.title, 'Passaporto');
+  });
+
+  test('dati del cloud non leggibili: FormatException con raccolta e id', () {
+    final bad = <String, Map<String, Object?>>{
+      'enum sconosciuto': {'updatedAt': updated, 'category': 'boh'},
+      'updatedAt mancante': {},
+      'tipo sbagliato': {'updatedAt': updated, 'amountMinor': '12'},
+      'data non valida': {'updatedAt': updated, 'date': 'ieri'},
+    };
+    for (final MapEntry(key: reason, value: data) in bad.entries) {
+      expect(
+        () => RowCodec.fromRemote(
+          RemoteRow(
+            collection: SyncCollection.expenses,
+            tripId: 't1',
+            id: 'e1',
+            data: data,
+          ),
+        ),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('expenses/e1'),
+          ),
+        ),
+        reason: reason,
+      );
+    }
   });
 
   test('le date in data sono UTC', () {

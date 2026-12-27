@@ -81,6 +81,10 @@ class RemoteUnavailable implements Exception {
 /// [RemoteUnavailable] se falliscono.
 abstract class RemoteStore {
   /// Scrive le righe tutte insieme o nessuna, al massimo [kMaxRowsPerWrite].
+  ///
+  /// Ogni documento viene sostituito per intero (nessun merge): i campi che
+  /// non sono in [RemoteRow.data] spariscono. Serve alla "lapide" di un
+  /// documento tornato personale.
   Future<void> write(List<RemoteRow> rows);
 
   /// Le righe del viaggio, di tutte le raccolte, a ogni cambiamento.
