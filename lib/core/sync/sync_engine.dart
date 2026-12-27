@@ -140,6 +140,22 @@ class SyncEngine {
   final _subscriptions = <StreamSubscription<Object?>>[];
   final _tripSubscriptions = <String, StreamSubscription<List<RemoteRow>>>{};
 
+  // Rimozione di un viaggio (vedi [_removeMissing]). Gli eventi si
+  // ordinano con un contatore in memoria, non con l'orologio: ogni evento
+  // prende il numero successivo.
+  int _seq = 0;
+
+  /// Quando è stato confermato il proprio membro di ogni viaggio, in questa
+  /// sessione (invio riuscito o riga arrivata dal cloud).
+  final _ownMemberMark = <String, int>{};
+
+  /// Ultimo elenco di `watchMyTripIds` e quando è arrivato.
+  Set<String>? _latestTripIds;
+  int _latestTripIdsSeq = 0;
+
+  /// Ultima lettura negata (`RemoteRejected`) di `watchTrip` per viaggio.
+  final _deniedAt = <String, int>{};
+
   /// Lo stato attuale, poi ogni cambiamento.
   Stream<SyncStatus> get status => Stream.multi((controller) {
     controller.add(_status);
@@ -165,6 +181,7 @@ class SyncEngine {
     var sent = 0;
     var rejected = 0;
     var offline = false;
+    final pushedTrips = <String>{};
     tripLoop:
     for (final rows in trips) {
       final toSend = [
@@ -178,6 +195,7 @@ class SyncEngine {
           end > toSend.length ? toSend.length : end,
         );
         final outcome = await _send(chunk);
+        if (outcome.sent > 0) pushedTrips.add(rows.first.meta.tripId);
         sent += outcome.sent;
         rejected += outcome.rejected;
         if (outcome.offline) {
@@ -188,6 +206,15 @@ class SyncEngine {
     }
 
     await _updateStatus(offline: offline);
+    // Un ascolto negato prima che il viaggio esistesse nel cloud (prima
+    // condivisione) si riapre dopo un invio riuscito.
+    if (_started && pushedTrips.isNotEmpty) {
+      for (final trip in await _activeTrips().get()) {
+        if (trip.deletedAt == null && pushedTrips.contains(trip.id)) {
+          _watchTrip(trip.id);
+        }
+      }
+    }
     return PushResult(sent: sent, rejected: rejected, offline: offline);
   });
 
@@ -245,11 +272,22 @@ class SyncEngine {
     ];
   }
 
-  Future<void> _markPushed(List<_Outgoing> rows) => _db.transaction(() async {
+  Future<void> _markPushed(List<_Outgoing> rows) async {
+    await _db.transaction(() async {
+      for (final row in rows) {
+        await _tables.markPushed(row.meta, row.meta.updatedAt);
+      }
+    });
     for (final row in rows) {
-      await _tables.markPushed(row.meta, row.meta.updatedAt);
+      _markOwnMember(row.meta.collection, row.meta.tripId, row.meta.id);
     }
-  });
+  }
+
+  void _markOwnMember(SyncCollection collection, String tripId, String id) {
+    if (collection == SyncCollection.members && id == accountUid) {
+      _ownMemberMark[tripId] = ++_seq;
+    }
+  }
 
   /// Le righe da inviare, un elenco per viaggio, nell'ordine d'invio:
   /// viaggio, proprio membro, altri membri, poi il resto.
@@ -449,6 +487,7 @@ class SyncEngine {
       }
       try {
         await _tables.insert(row, remote.collection);
+        _markOwnMember(remote.collection, remote.tripId, remote.id);
       } on InvalidDataException catch (error) {
         _skip(error);
       }
@@ -463,6 +502,7 @@ class SyncEngine {
         remote.id,
         incoming.row,
       );
+      _markOwnMember(remote.collection, remote.tripId, remote.id);
     } else if (incoming.updatedAt.isBefore(meta.updatedAt) &&
         !isPending(meta)) {
       await _tables.markPushed(meta, kResendPushedAt);
@@ -509,15 +549,17 @@ class SyncEngine {
     _subscriptions
       ..add(_activeTrips().watch().listen(_watchTrips))
       ..add(
-        _remote
-            .watchMyTripIds(accountUid)
-            .listen(
-              (ids) => _quietly(_removeMissing(ids.toSet())),
-              onError: (Object error) => developer.log(
-                'Elenco dei viaggi non disponibile: $error',
-                name: 'SyncEngine',
-              ),
-            ),
+        _remote.watchMyTripIds(accountUid).listen(
+          (ids) {
+            _latestTripIds = ids.toSet();
+            _latestTripIdsSeq = ++_seq;
+            _quietly(_removeMissing());
+          },
+          onError: (Object error) => developer.log(
+            'Elenco dei viaggi non disponibile: $error',
+            name: 'SyncEngine',
+          ),
+        ),
       )
       ..add(
         _db
@@ -527,23 +569,38 @@ class SyncEngine {
     _schedulePush();
   }
 
-  /// Toglie i viaggi attivi che non sono più tra quelli dell'account nel
-  /// cloud. Solo se il proprio membro era già confermato nel cloud
-  /// (`pushedAt`): un viaggio che si sta condividendo ora non c'è ancora.
-  /// Un viaggio eliminato dall'organizzatore resta nell'elenco e si
-  /// scopre dalla sua riga (vedi [applyRemote]).
-  Future<void> _removeMissing(Set<String> cloudTripIds) => _serial(() async {
+  /// Toglie i viaggi attivi da cui l'account è stato tolto. Servono due
+  /// conferme, tutte e due arrivate *dopo* la conferma del proprio membro
+  /// (così un elenco vecchio o incompleto, per esempio dalla copia offline
+  /// di Firestore, o il rifiuto di un ascolto aperto prima della
+  /// condivisione, non tolgono niente):
+  /// 1. il viaggio manca dall'ultimo elenco di `watchMyTripIds`;
+  /// 2. `watchTrip` del viaggio è stato negato (`RemoteRejected`).
+  ///
+  /// Senza il proprio membro confermato (viaggio che si sta condividendo)
+  /// non si toglie mai. Un viaggio eliminato dall'organizzatore resta
+  /// nell'elenco e si scopre dalla sua riga (vedi [applyRemote]).
+  Future<void> _removeMissing() => _serial(() async {
+    final latest = _latestTripIds;
+    if (latest == null) return;
     final trips = await (_activeTrips()..where((t) => t.deletedAt.isNull()))
         .get();
     for (final trip in trips) {
-      if (cloudTripIds.contains(trip.id)) continue;
-      final own =
-          await (_db.select(_db.members)..where(
-                (m) => m.tripId.equals(trip.id) & m.id.equals(accountUid),
-              ))
-              .getSingleOrNull();
-      if (own?.pushedAt == null) continue;
-      await _removeLocally(trip.id);
+      if (latest.contains(trip.id)) continue;
+      var mark = _ownMemberMark[trip.id];
+      if (mark == null) {
+        // Confermato in una sessione precedente: prima di ogni evento.
+        final own =
+            await (_db.select(_db.members)..where(
+                  (m) => m.tripId.equals(trip.id) & m.id.equals(accountUid),
+                ))
+                .getSingleOrNull();
+        if (own?.pushedAt == null) continue;
+        mark = 0;
+      }
+      final listed = _latestTripIdsSeq > mark;
+      final denied = (_deniedAt[trip.id] ?? -1) > mark;
+      if (listed && denied) await _removeLocally(trip.id);
     }
   });
 
@@ -587,15 +644,37 @@ class SyncEngine {
     for (final id in _tripSubscriptions.keys.toList()) {
       if (!ids.contains(id)) unawaited(_tripSubscriptions.remove(id)!.cancel());
     }
-    for (final id in ids) {
-      _tripSubscriptions[id] ??= _remote
-          .watchTrip(id)
-          .listen(
-            (rows) => _quietly(applyRemote(rows)),
-            onError: (Object error) =>
-                developer.log('Ascolto fallito: $error', name: 'SyncEngine'),
-          );
+    ids.forEach(_watchTrip);
+  }
+
+  /// Apre l'ascolto di [tripId] se non c'è. Un ascolto finito (errore o
+  /// chiusura) esce dall'elenco e si riapre al prossimo cambio dei viaggi o
+  /// dopo un invio riuscito: niente tentativi a ripetizione.
+  void _watchTrip(String tripId) {
+    if (!_started || _tripSubscriptions.containsKey(tripId)) return;
+    late final StreamSubscription<List<RemoteRow>> subscription;
+    void drop() {
+      if (_tripSubscriptions[tripId] == subscription) {
+        _tripSubscriptions.remove(tripId);
+      }
+      unawaited(subscription.cancel());
     }
+
+    subscription = _remote
+        .watchTrip(tripId)
+        .listen(
+          (rows) => _quietly(applyRemote(rows)),
+          onError: (Object error) {
+            developer.log('Ascolto fallito: $error', name: 'SyncEngine');
+            drop();
+            if (error is RemoteRejected) {
+              _deniedAt[tripId] = ++_seq;
+              _quietly(_removeMissing());
+            }
+          },
+          onDone: drop,
+        );
+    _tripSubscriptions[tripId] = subscription;
   }
 
   void _schedulePush() {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,6 +55,53 @@ class _RecordingRemover extends TripRemover {
     removed.add(tripId);
     await _repo.deleteTrip(tripId);
   }
+}
+
+/// Il cloud [inner] con l'elenco dei viaggi (`watchMyTripIds`) guidato dal
+/// test e un aggancio prima di ogni scrittura.
+class _Controlled implements RemoteStore {
+  _Controlled(this.inner);
+
+  final RemoteStore inner;
+  final lists = StreamController<List<String>>.broadcast();
+  Future<void> Function()? beforeWrite;
+
+  @override
+  Future<void> write(List<RemoteRow> rows) async {
+    final hook = beforeWrite;
+    beforeWrite = null;
+    if (hook != null) await hook();
+    return inner.write(rows);
+  }
+
+  @override
+  Stream<List<RemoteRow>> watchTrip(String tripId) => inner.watchTrip(tripId);
+
+  @override
+  Stream<List<String>> watchMyTripIds(String uid) => lists.stream;
+
+  @override
+  Future<void> createInvite({
+    required String code,
+    required String tripId,
+    required String createdBy,
+    required DateTime expiresAt,
+  }) => inner.createInvite(
+    code: code,
+    tripId: tripId,
+    createdBy: createdBy,
+    expiresAt: expiresAt,
+  );
+
+  @override
+  Future<void> deleteInvite(String code) => inner.deleteInvite(code);
+
+  @override
+  Future<InviteInfo?> readInvite(String code) => inner.readInvite(code);
+
+  @override
+  Future<void> deleteMember(String tripId, String uid) =>
+      inner.deleteMember(tripId, uid);
 }
 
 void main() {
@@ -796,6 +845,120 @@ void main() {
       final onB = (await trip(b, tripId))!;
       expect(onB.deletedAt, isNull);
       expect(onB.remoteRemovedAt, isNull);
+    });
+
+    test('un elenco vecchio arrivato durante la prima condivisione non '
+        'toglie il viaggio', () async {
+      final tripId = await sharedTripOnA(); // membro non ancora confermato
+      final store = _Controlled(cloud.asUser(ua));
+      // L'elenco (vuoto: il viaggio non c'è ancora) arriva mentre l'invio
+      // tiene la coda, prima della scrittura; si elabora dopo la conferma.
+      store.beforeWrite = () async {
+        store.lists.add([]);
+        await pumpEventQueue();
+      };
+      final engine = SyncEngine(
+        a,
+        store,
+        accountUid: ua,
+        debounce: Duration.zero,
+      );
+
+      engine.start(); // watchTrip negato: il viaggio non esiste ancora
+      await cloud.watchTrip(tripId).firstWhere((rows) => rows.isNotEmpty);
+      await pumpEventQueue(times: 200);
+      await engine.stop();
+
+      final onA = (await trip(a, tripId))!;
+      expect(onA.remoteRemovedAt, isNull);
+      expect(onA.deletedAt, isNull);
+    });
+
+    group('servono le due conferme', () {
+      late _Controlled store;
+      late SyncEngine engine;
+      late String tripId;
+
+      setUp(() async {
+        tripId = await sharedWithBoth();
+        store = _Controlled(cloud.asUser(ub));
+        engine = SyncEngine(b, store, accountUid: ub, debounce: Duration.zero);
+      });
+
+      tearDown(() => engine.stop());
+
+      Future<void> settle() async {
+        await pumpEventQueue(times: 200);
+        await engine.stop();
+      }
+
+      test("solo l'elenco: non si toglie", () async {
+        engine.start();
+        store.lists.add([]);
+        await settle();
+
+        expect((await trip(b, tripId))!.deletedAt, isNull);
+      });
+
+      test('solo la lettura negata: non si toglie', () async {
+        await cloud.deleteMember(tripId, ub);
+        engine.start();
+        store.lists.add([tripId]);
+        await settle();
+
+        final onB = (await trip(b, tripId))!;
+        expect(onB.deletedAt, isNull);
+        expect(onB.remoteRemovedAt, isNull);
+      });
+
+      test('elenco e lettura negata: si toglie', () async {
+        await cloud.deleteMember(tripId, ub);
+        engine.start();
+        await pumpEventQueue(times: 50); // arriva il rifiuto
+        store.lists.add([]);
+        final removed = await removedOn(b, tripId);
+        await engine.stop();
+
+        expect(removed.remoteRemovedAt, isNotNull);
+      });
+    });
+
+    test("ascolto negato alla prima condivisione: dopo l'invio "
+        "l'organizzatore riceve le modifiche degli altri", () async {
+      final tripId = await sharedTripOnA();
+      final engine = SyncEngine(
+        a,
+        cloud.asUser(ua),
+        accountUid: ua,
+        debounce: Duration.zero,
+      );
+      engine.start();
+      await cloud.watchTrip(tripId).firstWhere((rows) => rows.isNotEmpty);
+
+      await joinB(tripId);
+      final id = await addItem(b, tripId, 'Di Bruno');
+      await eb.pushPending();
+
+      await a
+          .select(a.itineraryItems)
+          .watch()
+          .firstWhere((rows) => rows.any((r) => r.id == id))
+          .timeout(const Duration(seconds: 5));
+      await engine.stop();
+    });
+
+    test('un viaggio nuovo con un elenco senza membri non si scrive', () async {
+      final tripId = await sharedTripOnA();
+      await ea.pushPending();
+      final rows = await cloud.watchTrip(tripId).first;
+
+      await eb.applyRemote([
+        for (final r in rows)
+          if (r.collection != SyncCollection.members) r,
+      ]);
+
+      expect(await trip(b, tripId), isNull);
+      expect(await b.select(b.checklistCategories).get(), isEmpty);
     });
 
     test("all'avvio si finisce una rimozione rimasta a metà", () async {
