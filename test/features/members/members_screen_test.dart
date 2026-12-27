@@ -322,6 +322,25 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('uscendo da Membri il messaggio "Nuovo codice" sparisce', (
+    tester,
+  ) async {
+    await open(tester);
+    await share(tester);
+    await addBruno(tester);
+    await tap(tester, find.byTooltip('Togli Bruno'));
+    await tap(tester, find.widgetWithText(FilledButton, 'Togli'));
+    expect(find.widgetWithText(SnackBarAction, 'Nuovo codice'), findsOneWidget);
+
+    await tap(tester, find.byIcon(Icons.arrow_back));
+    // Il tempo dell'animazione di chiusura del messaggio.
+    await settle(tester);
+
+    expect(find.byType(MembersScreen), findsNothing);
+    expect(find.widgetWithText(SnackBarAction, 'Nuovo codice'), findsNothing);
+    await close(tester);
+  });
+
   testWidgets('un partecipante vede i membri ma nessuna azione', (
     tester,
   ) async {

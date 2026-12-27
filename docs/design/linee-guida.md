@@ -384,7 +384,7 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
   `person_remove_outlined`, con `AlertDialog` e `FilledButton`
   `error`/`onError`. Tolto il membro, SnackBar "Hai tolto … Con un nuovo
   codice non potrà rientrare" con l'azione "Nuovo codice" e la crocetta
-  (resta finché non si sceglie).
+  (resta finché non si sceglie; uscendo dalla pagina Membri si chiude).
 - **Esci dal viaggio** (chi non è l'organizzatore): in fondo alla pagina, un
   `ListBlock` con la stessa riga rossa di Impostazioni del viaggio
   (`LeaveTripTile`, stessa conferma), spenta finché non si sa il ruolo. Sta

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -21,13 +23,64 @@ import 'sharing_actions.dart';
 
 /// Pagina "Membri" di un viaggio condiviso: il codice di invito (solo per
 /// l'organizzatore) e l'elenco dei membri, letto dal database del telefono.
-class MembersScreen extends ConsumerWidget {
+class MembersScreen extends ConsumerStatefulWidget {
   const MembersScreen({super.key, required this.tripId});
 
   final String tripId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MembersScreen> createState() => _MembersScreenState();
+}
+
+class _MembersScreenState extends ConsumerState<MembersScreen> {
+  /// Il messaggio "Hai tolto … Nuovo codice" ancora aperto: riguarda questa
+  /// pagina, quindi uscendo si chiude (il messaggio è dell'app intera).
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _removedMessage;
+
+  void _onRemovedMessage(
+    ScaffoldFeatureController<SnackBar, SnackBarClosedReason> controller,
+  ) {
+    if (!mounted) {
+      // La pagina è già stata chiusa mentre si toglieva il membro.
+      _closeLater(controller);
+      return;
+    }
+    _removedMessage = controller;
+    controller.closed.then((_) {
+      if (_removedMessage == controller) _removedMessage = null;
+    });
+  }
+
+  ScaffoldMessengerState? _messenger;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.maybeOf(context);
+  }
+
+  /// Chiude [controller] appena l'albero dei widget si può cambiare (non
+  /// durante dispose), se il messaggio e l'app ci sono ancora.
+  void _closeLater(
+    ScaffoldFeatureController<SnackBar, SnackBarClosedReason> controller,
+  ) {
+    final messenger = _messenger;
+    scheduleMicrotask(() {
+      if (messenger != null && messenger.mounted) controller.close();
+    });
+  }
+
+  @override
+  void dispose() {
+    final open = _removedMessage;
+    if (open != null) _closeLater(open);
+    super.dispose();
+  }
+
+  String get tripId => widget.tripId;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final user = ref.watch(currentUserProvider).value;
     final members = ref.watch(membersProvider(tripId)).value ?? const [];
@@ -78,6 +131,7 @@ class MembersScreen extends ConsumerWidget {
                                 isOrganizer &&
                                 member.role != MemberRole.organizer,
                             busy: busy,
+                            onRemovedMessage: _onRemovedMessage,
                           ),
                       ],
                     ),
@@ -252,11 +306,16 @@ class _MemberTile extends ConsumerWidget {
     required this.member,
     required this.removable,
     required this.busy,
+    required this.onRemovedMessage,
   });
 
   final Member member;
   final bool removable;
   final bool busy;
+  final void Function(
+    ScaffoldFeatureController<SnackBar, SnackBarClosedReason> controller,
+  )
+  onRemovedMessage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -319,14 +378,15 @@ class _MemberTile extends ConsumerWidget {
     if (!removed) return;
     // Il codice di prima vale ancora: chi è stato tolto potrebbe rientrare.
     // Il messaggio resta finché non si sceglie (o si chiude).
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+    messenger.hideCurrentSnackBar();
+    onRemovedMessage(
+      messenger.showSnackBar(
         SnackBar(
           content: Text(l10n.memberRemovedNewCode(member.displayName)),
           showCloseIcon: true,
           action: SnackBarAction(label: l10n.inviteNew, onPressed: newCode),
         ),
-      );
+      ),
+    );
   }
 }
