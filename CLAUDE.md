@@ -25,7 +25,7 @@ Obiettivo: pubblicarla sull'App Store. Prima iOS, poi Android con lo stesso codi
 | Stato | `flutter_riverpod` (senza generazione di codice all'inizio) | standard, testabile, chiaro |
 | Navigazione | `go_router`, con `StatefulShellRoute` per la barra in basso | rotte dichiarative, deep link per gli inviti |
 | Database locale | `drift` (SQLite) | offline first, relazioni tra tabelle, migrazioni |
-| Cloud | Firebase: Auth con email e password (fatto; con Apple prima dell'App Store), poi Firestore, Cloud Messaging, Storage | account, sincronizzazione e funzioni di gruppo |
+| Cloud | Firebase: Auth con email e password (fatto; con Apple prima dell'App Store) e Firestore per i viaggi condivisi (fatto, pacchetto `cloud_firestore`), poi Cloud Messaging e Storage | account, sincronizzazione e funzioni di gruppo |
 | Lingue | `flutter_localizations` + file ARB, prima italiano poi inglese | serve per l'App Store |
 | Aspetto | Material 3 Expressive (variante B), font Roboto Flex incluso nell'app (OFL, nessun pacchetto); regole in `docs/design/linee-guida.md` | scelto da Davide; funziona offline |
 | Mappe | `maplibre_gl` + stile OpenFreeMap Liberty (ricerca luoghi: Photon mentre si scrive, Nominatim con un tocco), iOS minimo 15.5 | tile gratuite, nessuna chiave API |
@@ -35,37 +35,65 @@ Obiettivo: pubblicarla sull'App Store. Prima iOS, poi Android con lo stesso codi
 
 ## Regole sui dati (servono per la sincronizzazione futura)
 - Ogni ID è una **stringa UUID v4** generata sul telefono. Mai ID numerici autoincrementali.
+  Due eccezioni volute: l'`id` di un membro è il suo uid di Firebase, e le categorie fisse
+  della checklist hanno un UUID v5 di viaggio e `kind` (così due telefoni creano la stessa riga).
 - Ogni tabella ha i campi `createdAt` e `updatedAt` in UTC, e `deletedAt` per la
   cancellazione morbida, cioè un record segnato come cancellato invece di rimosso.
 - **Importi** sempre come intero in centesimi (`amountMinor`) più il codice della valuta ISO
   (`EUR`, `JPY`). Mai `double` per i soldi.
 - **Date:** salvate in UTC. Ogni viaggio ha il proprio fuso orario (`timeZone`, es. `Asia/Tokyo`).
-- L'interfaccia legge i dati **solo dal database locale**. La rete, quando ci sarà,
-  aggiorna il database locale e non lo scavalca mai.
+- L'interfaccia legge i dati **solo dal database locale**. La rete aggiorna il database
+  locale e non lo scavalca mai; nessuna schermata la aspetta per mostrare i dati.
+
+## Sincronizzazione (`lib/core/sync/`)
+Specifica: `docs/superpowers/specs/2026-12-26-condivisione-design.md`.
+- Un viaggio va nel cloud **solo quando lo si condivide**. `SyncEngine` parla con il cloud
+  attraverso `RemoteStore` (Firestore nell'app, uno in memoria nei test).
+- **Invio:** le righe con `pushedAt` nullo o diverso da `updatedAt`; riparte dopo una modifica
+  locale (2 s), all'avvio e tornando in primo piano. Trigger SQLite aggiornano `updatedAt`.
+- **Conflitti:** vince la riga (intera) con `updatedAt` più recente; a parità resta quella
+  sul telefono.
+- I documenti **personali non lasciano mai il telefono**; i **file non si sincronizzano**: degli
+  altri arriva la riga con "File sul telefono di <nome>". Mai nel cloud: `fx_rates`,
+  `app_settings`, `archivedAt` (archiviare è personale).
+- Uscendo dall'account i viaggi condivisi restano sul telefono, in pausa; con un altro account
+  spariscono (l'app avvisa prima).
+- Cloud: `trips/{tripId}`, sotto `members/{uid}` e una raccolta per tabella
+  (`stops`, `itineraryItems`, `checklistCategories`, `checklistItems`, `expenses`, `documents`),
+  più `invites/{code}`. Campi con i nomi di Drift, date `Timestamp`, importi interi.
+- Codice di invito: 8 caratteri senza quelli ambigui, vale 7 giorni, uno attivo per viaggio.
 
 ## Modello dei dati (prima versione)
-- `Trip`: id, title, destination, startDate, endDate, timeZone, baseCurrency, coverImage?, archivedAt?
+Le tabelle sincronizzate (viaggi, membri, tappe, voci, categorie, voci della checklist, spese,
+documenti) hanno anche `pushedAt?`, solo locale: l'ultimo `updatedAt` inviato. Schema Drift 13.
+- `Trip`: id, title, destination, startDate, endDate, timeZone, baseCurrency, coverImage?, archivedAt?, sharedAt?, accountUid?, remoteRemovedAt?
+  - `sharedAt` (quando è stato condiviso), `accountUid` (con quale account) e `remoteRemovedAt`
+    (tolto o eliminato da un altro) restano sul telefono, come `pushedAt`
   - si modifica da Altro → Impostazioni del viaggio; la valuta non cambia se ci sono spese
   - archiviato (`archivedAt`): sezione "Archiviati" dell'elenco, si apre e si usa normalmente
   - eliminato: cancellazione morbida del viaggio e di tutte le sue righe; i file di documenti e scontrini tolti dal telefono
-- `Member`: id, tripId, displayName, role (`organizer` | `participant`)
+- `Member`: id, tripId, uid, displayName, role (`organizer` | `participant`); chiave {tripId, id},
+  con `id` uguale all'uid di Firebase
   - entrare in un viaggio vale già come adesione
 - `Stop` (tappa): id, tripId, name, lat?, lng?, arrivalDate, departureDate, notes
 - `ItineraryItem`: id, tripId, date, startMinutes? (minuti dalla mezzanotte, ora locale del viaggio),
   title, place, notes, kind (`activity` | `transport` | `stay`)
   - la tappa di un giorno si ricava dalle date (vedi `docs/superpowers/specs/2026-12-08-itinerario-design.md`)
-- `ActivityParticipant`: itemId, memberId (chi partecipa a cosa)
+- `ActivityParticipant`: itemId, memberId (chi partecipa a cosa; non ancora nel codice)
 - `ChecklistItem`: id, tripId, categoryId, title, dueDate?, assigneeId?, done, completedAt?, position
 - `ChecklistCategory`: id, tripId, name, kind (`preparation` | `during`), position, sortMode (`due` | `manual`)
   - due per viaggio, fisse ("Preparazione viaggio" e "Durante il viaggio"); `name` contiene il valore di `kind`
 - `Expense`: id, tripId, amountMinor, currency, baseAmountMinor, fxRateToBase, fxRateDate,
   fxSource (`identity` | `ecb` | `market` | `manual`), fxProvisional (cambio di riserva: si aggiorna da solo quando c'è rete), category (`food` | `transport` | `lodging` | `activities` | `shopping` | `other`),
-  date, note?, receiptFileName? (relativo alla cartella `receipts/`), payerId? (vuoto finché non ci sono i gruppi)
+  date, note?, receiptFileName? (relativo alla cartella `receipts/`), payerId? (vuoto finché non ci sono le spese di gruppo), addedBy?
+  - `addedBy` (uid): messo alla creazione nei viaggi condivisi, e alla prima condivisione sulle
+    righe mai inviate; dopo non cambia mai
   - importi interi in unità minori; il cambio è un `double` (un rapporto); convertito con `.round()`
 - `FxRate`: id, fromCurrency, toCurrency, rateDate, rate (cambi BCE e di mercato salvati, uno per coppia e giorno: riserva offline)
-- `ExpenseShare`: expenseId, memberId, shareMinor
+- `ExpenseShare`: expenseId, memberId, shareMinor (non ancora nel codice)
 - `Document`: id, tripId, title, kind (`pdf` | `image`),
-  fileName (relativo alla cartella `documents/` dell'app, es. `<id>.pdf`), itemId? (voce dell'itinerario collegata), checklistItemId? (voce della checklist collegata), expiresAt? (non usato per ora)
+  fileName (relativo alla cartella `documents/` dell'app, es. `<id>.pdf`), itemId? (voce dell'itinerario collegata), checklistItemId? (voce della checklist collegata), expiresAt? (non usato per ora), shared, addedBy?
+  - `shared`: comune (visibile ai membri) o personale, di default personale; `addedBy` come nelle spese
 - `Proposal` / `Vote`: proposta di tappa o di attività e voti del gruppo, con la decisione dell'organizzatore
 
 ## Struttura delle cartelle
@@ -73,7 +101,7 @@ Obiettivo: pubblicarla sull'App Store. Prima iOS, poi Android con lo stesso codi
 lib/
   main.dart
   app/            # MaterialApp, router, tema, localizzazione
-  core/           # database Drift, utilità (uuid, date, soldi), widget comuni
+  core/           # database Drift, sincronizzazione, utilità (uuid, date, soldi), widget comuni
   features/
     trips/        # elenco viaggi, crea e modifica viaggio
     today/        # schermata "Oggi"
@@ -81,6 +109,7 @@ lib/
     checklist/
     expenses/
     documents/
+    members/      # condivisione: membri, inviti, ingresso con il codice
     proposals/
   l10n/           # file .arb
 test/
@@ -97,11 +126,22 @@ Ogni funzionalità ha due sottocartelle:
   la console di sviluppo stampa "Firebase non avviato: …".
 - Il file **non è in git** (`.gitignore`, il repository è pubblico): su un Mac nuovo va riscaricato
   dalla console Firebase e messo in `ios/Runner/` (il progetto Xcode lo include già).
+- **Firestore è attivo:** database `(default)` in `europe-west8` (Milano), modalità produzione,
+  piano Spark (gratuito, niente Cloud Functions: i controlli li fanno le regole).
+- Pubblicare regole e indici (serve `firebase login`, lo fa Davide):
+  `firebase deploy --only firestore --project <id del progetto Firebase di Davide>`.
+  Di proposito non c'è `.firebaserc`: passare sempre `--project`; l'emulatore resta su
+  `demo-planny`. Ogni modifica a `firestore.rules` va ripubblicata.
+- Indici (`firestore.indexes.json`): un'eccezione a campo singolo sul collection group `members`,
+  campo `uid` (serve a trovare i propri viaggi).
 
 ## Navigazione
 - Avvio: **I miei viaggi** (elenco, più il pulsante "Nuovo viaggio"); in alto a destra il pulsante **Account** (accesso facoltativo: l'app funziona anche senza). Alla prima apertura la **schermata iniziale** (Accedi, Crea account, Continua come ospite), ricordata nella tabella `app_settings`.
 - Dentro un viaggio, barra in basso con: **Oggi · Itinerario · Checklist · Spese · Altro**.
-  In "Altro" ci sono documenti, proposte (più avanti) e impostazioni del viaggio (modifica, archivia, elimina).
+  In "Altro" ci sono documenti, proposte (più avanti), **Condividi viaggio** (dopo la condivisione:
+  **Membri**, `/trips/:tripId/members`) e impostazioni del viaggio (modifica, archivia, elimina;
+  chi non è l'organizzatore ha "Esci dal viaggio" al posto di "Elimina").
+- In I miei viaggi, in alto, l'icona **Entra con un codice** (foglio dal basso).
 
 ## Piano di lavoro
 1. **Base:**
@@ -113,7 +153,7 @@ Ogni funzionalità ha due sottocartelle:
    per ora l'app si usa con internet (progetto nella specifica della mappa, passo 3).
 3. Checklist, documenti offline, schermata "Oggi".
 4. Spese in più valute e saldi.
-5. Firebase: login con email e password (fatto; `AuthService` in `lib/core/auth/`, Firebase dietro, finto nei test; senza `GoogleService-Info.plist` l'app parte senza account), poi inviti e sincronizzazione, proposte e voti, notifiche. Accedi con Apple prima dell'App Store.
+5. Firebase: login con email e password (fatto; `AuthService` in `lib/core/auth/`, Firebase dietro, finto nei test; senza `GoogleService-Info.plist` l'app parte senza account), inviti e sincronizzazione (fatti), poi proposte e voti, notifiche. I file di documenti e scontrini (Firebase Storage) non si sincronizzano ancora. Accedi con Apple prima dell'App Store.
 
 ## Convenzioni
 - **Design: tutto ciò che si crea o si modifica segue Material Design 3** (componenti, colori dai

@@ -245,6 +245,15 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
 ### Pagina iniziale
 - Titolo grande "I miei viaggi" (`PageTitle`) sotto la barra di stato; scorre con
   il contenuto, nessuna barra in alto.
+- A destra del titolo **Entra con un codice** (`IconButton`,
+  `group_add_outlined`; a elenco vuoto anche `TextButton.icon` sotto la frase).
+- I viaggi condivisi hanno il segno di condivisione (`SharedTripStatus`,
+  § Membri) sulla card in evidenza e sulle righe. Per chi non è
+  l'organizzatore lo scorrimento a sinistra è **Esci dal viaggio** (`logout`,
+  sfondo `error`, con conferma) invece di elimina; finché il ruolo non si
+  conosce non si scorre a sinistra.
+- Se si è stati tolti da un viaggio (o è stato eliminato da un altro), lo
+  SnackBar "Non fai più parte di «…»".
 - A destra del titolo il pulsante **Account** (`IconButton`, tooltip
   "Account"): senza accesso `account_circle_outlined` da 32; con l'accesso
   l'iniziale del nome in un cerchio `primaryContainer`/`onPrimaryContainer`
@@ -311,6 +320,8 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
   "Elimina account" (`delete_outline`, testo e icona in `error`). Esci ed
   Elimina chiedono conferma e dicono "I viaggi restano su questo telefono.";
   Elimina vuole la password, con `FilledButton` `error`/`onError`.
+- Accedendo con un altro account quando sul telefono ci sono viaggi condivisi,
+  prima un `AlertDialog` avvisa che spariranno.
 - Senza configurazione di Firebase: solo il messaggio "Account non
   disponibile su questa versione dell'app".
 
@@ -335,6 +346,55 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
     annullare. Se vuoi solo toglierlo dall'elenco, archivialo."; pulsanti
     "Annulla" (`TextButton`) ed "Elimina" (`FilledButton` `error`/`onError`).
     Confermato: si torna a I miei viaggi, poi SnackBar "Viaggio eliminato".
+    In un viaggio condiviso il dialogo aggiunge "Il viaggio sparisce anche per
+    gli altri membri.".
+- Nei viaggi condivisi chi non è l'organizzatore ha, al posto di "Elimina
+  viaggio", **"Esci dal viaggio"** (`logout`, icona e testo in `error`):
+  `AlertDialog` "Uscire da «…»?" con "Annulla" (`TextButton`) ed "Esci"
+  (`FilledButton` `error`/`onError`). Serve la rete. Finché il ruolo non si
+  conosce, "Elimina viaggio" è disattivato.
+
+### Condividere e Membri
+- In Altro, sopra le impostazioni: **"Condividi viaggio"** (`group_add_outlined`);
+  dopo la condivisione **"Membri"** (`group_outlined`, freccia), con
+  `SharedTripStatus` come sottotitolo.
+- Condividere: senza account SnackBar e pagina Account; senza nome
+  l'`AlertDialog` "Come ti chiami?" (`TextField`); poi l'`AlertDialog` di
+  conferma con due `TextButton` ("Annulla", "Condividi").
+- **Segno di condivisione** (`SharedTripStatus`): icona `group_outlined` da 18
+  e una riga `bodyMedium`: "Condiviso", "In attesa di rete", "In pausa: accedi
+  per sincronizzare" o "Alcune modifiche non sono state inviate" (in `error`;
+  in Altro sotto "Controlla data e ora del telefono"). La riga c'è sempre e
+  cambia solo il testo, così niente salta; sulla card `primary` è `onPrimary`.
+- **Pagina Membri** (`/trips/:tripId/members`): `RoundBackButton`, `PageTitle`
+  "Membri", `ContentInsets`. Sotto il titolo un posto alto 4 sempre riservato
+  al `LinearProgressIndicator` delle operazioni in corso.
+- **Card del codice**, solo per l'organizzatore: `Card` piatta
+  `secondaryContainer`, raggio 28; "Codice di invito" (`labelLarge`), il codice
+  in `displaySmall` spaziato, con cifre tabulari (su una riga, si
+  rimpicciolisce; VoiceOver lo legge lettera per lettera), "Vale fino al …";
+  poi `FilledButton.icon` "Copia" (conferma con SnackBar) e `TextButton`
+  "Nuovo codice". Senza codice o scaduto, la frase al posto del codice e senza
+  "Copia".
+- **Elenco**: `ListBlock` di `ListTile` alte almeno 64, `AccountInitial`, nome,
+  sottotitolo "Organizzatore" (che è il primo; gli altri per nome).
+  L'organizzatore ha su ogni altro membro l'`IconButton`
+  `person_remove_outlined`, con `AlertDialog` e `FilledButton`
+  `error`/`onError`.
+
+### Entra con un codice
+- Da I miei viaggi; senza account SnackBar e pagina Account.
+- Foglio dal basso (`showModalBottomSheet`, con la maniglia, a scorrimento,
+  sopra la tastiera; margini `AppShapes.inset`): titolo `titleLarge`, frase
+  `bodyMedium` `onSurfaceVariant`.
+- `TextField` del codice (`headlineSmall` spaziato, cifre tabulari, maiuscole,
+  senza correzione automatica); aiuto "8 caratteri" ed errore occupano lo
+  stesso posto ("Codice non valido o scaduto", "Sei già in questo viaggio",
+  "Serve la rete per entrare"…), così il resto non si muove.
+- `FilledButton` "Entra" a tutta larghezza alto 48, attivo solo con un codice
+  ben formato; durante l'ingresso un `CircularProgressIndicator` da 18 al posto
+  della scritta, senza cambiare misura. Senza nome prima "Come ti chiami?".
+  A ingresso fatto il viaggio si apre su Oggi.
 
 ### Itinerario: elenco dei giorni
 - Barra normale (niente titolo grande): quella del viaggio.
@@ -511,6 +571,13 @@ basso con i documenti (icona del tipo, titolo, "PDF"/"Immagine") per scegliere.
   dalla voce di partenza. Una voce collegata e poi cancellata si vede come
   "Nessuna"; se non si tocca il menu, salvando il collegamento nel database
   resta com'è.
+- Solo nei viaggi condivisi, sotto i menu: `SwitchListTile` **"Visibile a
+  tutti"** (spento di default; sottotitolo "Gli altri membri vedranno titolo e
+  dettagli; il file resta sul tuo telefono"), testo allineato a quello dei
+  campi (16). C'è solo sui propri documenti.
+- Dei documenti degli altri il file non c'è: nell'elenco il sottotitolo dice
+  "File sul telefono di Marco" (o "di un altro membro"), il file non si apre e
+  non si sostituisce. Lo stesso per lo scontrino di una spesa di un altro.
 
 ### Visualizzatore di documenti
 - Barra con l'indietro tondo (`RoundBackButton`) a sinistra e il titolo del
