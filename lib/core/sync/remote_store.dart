@@ -80,17 +80,32 @@ class RemoteUnavailable implements Exception {
 /// Le operazioni sul cloud. Tutte lanciano [RemoteRejected] o
 /// [RemoteUnavailable] se falliscono.
 abstract class RemoteStore {
-  /// Scrive le righe tutte insieme o nessuna, al massimo [kMaxRowsPerWrite].
+  /// Scrive le righe tutte insieme o nessuna, al massimo [kMaxRowsPerWrite]
+  /// (di più: [ArgumentError]). Ritorna solo quando il cloud ha confermato;
+  /// senza rete lancia [RemoteUnavailable] e non lascia la scrittura in coda
+  /// come se fosse riuscita.
   ///
-  /// Ogni documento viene sostituito per intero (nessun merge): i campi che
-  /// non sono in [RemoteRow.data] spariscono. Serve alla "lapide" di un
-  /// documento tornato personale.
+  /// - Ogni documento delle raccolte diverse da [SyncCollection.members]
+  ///   viene sostituito per intero (nessun merge): i campi che non sono in
+  ///   [RemoteRow.data] spariscono. Serve alla "lapide" di un documento
+  ///   tornato personale.
+  /// - I membri invece si uniscono ai campi che ci sono (merge): così resta
+  ///   `inviteCode`, scritto quando si entra con un codice e che le regole
+  ///   non lasciano cambiare né togliere.
   Future<void> write(List<RemoteRow> rows);
 
   /// Le righe del viaggio, di tutte le raccolte, a ogni cambiamento.
+  ///
+  /// Ogni elenco è completo (mai a metà mentre alcune raccolte devono
+  /// ancora arrivare) e confermato dal server. Viaggio eliminato: arriva la
+  /// sua riga con `deletedAt` (anche se le altre righe sono negate), poi lo
+  /// stream finisce. Errori ([RemoteRejected], [RemoteUnavailable]) sempre
+  /// asincroni, mai dentro `listen`; dopo un errore lo stream finisce.
   Stream<List<RemoteRow>> watchTrip(String tripId);
 
-  /// Gli ID dei viaggi in cui l'utente [uid] è membro.
+  /// Gli ID dei viaggi in cui l'utente [uid] è membro, confermati dal
+  /// server (mai un elenco solo della copia locale). Errori come
+  /// [watchTrip].
   Stream<List<String>> watchMyTripIds(String uid);
 
   Future<void> createInvite({

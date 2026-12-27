@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:tplanner/app/router.dart';
 import 'package:tplanner/app/theme.dart';
+import 'package:tplanner/core/sync/sync_providers.dart';
 import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/features/account/ui/welcome_screen.dart';
 import 'package:tplanner/features/expenses/data/expense_providers.dart';
@@ -11,7 +14,9 @@ import 'package:tplanner/l10n/app_localizations.dart';
 /// Il widget radice dell'app: tema, lingue e router.
 ///
 /// All'avvio e ogni volta che l'app torna in primo piano riprova ad
-/// aggiornare i cambi provvisori delle spese (salvati senza rete).
+/// aggiornare i cambi provvisori delle spese (salvati senza rete) e invia
+/// le modifiche in attesa della sincronizzazione. Tiene acceso il
+/// sincronizzatore dell'account per tutta la vita dell'app.
 class TPlannerApp extends ConsumerStatefulWidget {
   const TPlannerApp({super.key});
 
@@ -25,8 +30,29 @@ class _TPlannerAppState extends ConsumerState<TPlannerApp> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _updateRates);
+    _lifecycle = AppLifecycleListener(onResume: _onResume);
     WidgetsBinding.instance.addPostFrameCallback((_) => _updateRates());
+    // Crea (e ricrea al cambio di account) il sincronizzatore e lo tiene
+    // vivo; da solo si avvia, ascolta e invia.
+    ref.listenManual(syncEngineProvider, (_, _) {}, fireImmediately: true);
+  }
+
+  void _onResume() {
+    _updateRates();
+    _pushPending();
+  }
+
+  /// Di nuovo in primo piano: la rete forse è tornata, si invia subito.
+  void _pushPending() {
+    if (!mounted) return;
+    final engine = ref.read(syncEngineProvider);
+    if (engine == null) return;
+    unawaited(
+      engine.pushPending().then<void>(
+        (_) {},
+        onError: (Object e) => debugPrint('Sincronizzazione: $e'),
+      ),
+    );
   }
 
   @override

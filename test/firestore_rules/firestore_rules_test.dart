@@ -4,6 +4,9 @@
 // (cioè con un normale `flutter test`) si saltano.
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:tplanner/core/sync/firestore_remote_store.dart'
+    show kReachabilityProbePath;
+
 import 'rules_client.dart';
 
 const allowed = 200;
@@ -741,6 +744,13 @@ void main() {
       test('un codice si legge con un account, senza no', () async {
         expect(await as(joiner).get('invites/$validCode'), allowed);
         expect(await as(null).get('invites/$validCode'), denied);
+      });
+
+      test('la prova di rete di FirestoreRemoteStore: permessa con un '
+          'account (documento che non esiste), negata senza', () async {
+        // 404 = lettura permessa, documento assente.
+        expect(await as(stranger).get(kReachabilityProbePath), 404);
+        expect(await as(null).get(kReachabilityProbePath), denied);
       });
 
       test('gli inviti non si elencano', () async {

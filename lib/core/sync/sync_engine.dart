@@ -119,6 +119,9 @@ class SyncEngine {
   /// Toglie un viaggio dal telefono con i suoi file. Senza, si cancella solo
   /// nel database (`TripRepository.deleteTrip`).
   final TripRemover? _remover;
+
+  /// Chi toglie i viaggi dal telefono (lo controllano i test dei provider).
+  TripRemover? get remover => _remover;
   final DateTime Function() _clock;
   final SyncTables _tables;
 
@@ -156,10 +159,17 @@ class SyncEngine {
   /// Ultima lettura negata (`RemoteRejected`) di `watchTrip` per viaggio.
   final _deniedAt = <String, int>{};
 
-  /// Lo stato attuale, poi ogni cambiamento.
+  /// Lo stato attuale, poi ogni cambiamento; finisce con [stop].
   Stream<SyncStatus> get status => Stream.multi((controller) {
     controller.add(_status);
-    final subscription = _statusController.stream.listen(controller.add);
+    if (_statusController.isClosed) {
+      controller.close();
+      return;
+    }
+    final subscription = _statusController.stream.listen(
+      controller.add,
+      onDone: controller.close,
+    );
     controller.onCancel = subscription.cancel;
   });
 

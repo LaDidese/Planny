@@ -42,12 +42,17 @@ class FakeRemoteStore implements RemoteStore {
       _checkAllowed(row.id);
     }
     for (final row in rows) {
-      // La riga sostituisce quella di prima, campi compresi.
-      _rows[(row.collection, row.tripId, row.id)] = RemoteRow(
+      final key = (row.collection, row.tripId, row.id);
+      // Come Firestore (vedi RemoteStore.write): un membro si unisce ai
+      // campi di prima, ogni altra riga sostituisce quella di prima.
+      final before = row.collection == SyncCollection.members
+          ? _rows[key]?.data
+          : null;
+      _rows[key] = RemoteRow(
         collection: row.collection,
         tripId: row.tripId,
         id: row.id,
-        data: Map.unmodifiable(row.data),
+        data: Map.unmodifiable({...?before, ...row.data}),
       );
     }
     _changes.add(null);

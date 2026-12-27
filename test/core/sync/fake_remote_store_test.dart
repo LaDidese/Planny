@@ -66,6 +66,30 @@ void main() {
     expect(rows.single.data, {'id': 'a', 'name': 'due'});
   });
 
+  test('un membro si unisce ai campi di prima (inviteCode resta)', () async {
+    await store.write([
+      row(
+        'u1',
+        collection: SyncCollection.members,
+        data: {'displayName': 'Anna', 'inviteCode': 'ABCDEFGH'},
+      ),
+    ]);
+    await store.write([
+      row(
+        'u1',
+        collection: SyncCollection.members,
+        data: {'displayName': 'A.'},
+      ),
+    ]);
+
+    final rows = await store.watchTrip('t1').first;
+    expect(rows.single.data, {
+      'id': 'u1',
+      'displayName': 'A.',
+      'inviteCode': 'ABCDEFGH',
+    });
+  });
+
   test('stesso id in raccolte diverse: due righe', () async {
     await store.write([
       row('a'),
