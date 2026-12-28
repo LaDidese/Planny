@@ -1,5 +1,6 @@
 import '../../../core/database/app_database.dart';
 import 'expense_split.dart';
+import 'expenses_table.dart';
 
 /// I conti delle spese di gruppo: funzioni pure, senza database, come
 /// funzioni C che lavorano solo sui parametri. Tutti gli importi sono interi
@@ -35,6 +36,13 @@ Map<String, int>? sharesFor(Expense e) {
       for (final member in split.members) {
         shares[member.id] = member.amountMinor! * base ~/ total;
       }
+    case SplitMode.shares:
+      // tryDecode garantisce almeno una quota a testa.
+      final total = split.members.fold(0, (sum, m) => sum + m.shares!);
+      if (total == 0) return null;
+      for (final member in split.members) {
+        shares[member.id] = member.shares! * base ~/ total;
+      }
   }
 
   final remainder = base - shares.values.fold<int>(0, (a, b) => a + b);
@@ -65,6 +73,69 @@ Map<String, int> balancesOf(List<Expense> expenses) {
     }
   }
   return balances;
+}
+
+/// Che cosa significa una spesa per una persona: ha prestato, deve, ha dato o
+/// ricevuto un rimborso, oppure non c'entra.
+enum InvolvementKind { lent, owes, gave, received, none }
+
+/// La parte di una persona in una spesa: il verso e l'importo.
+class Involvement {
+  const Involvement(this.kind, this.amountMinor);
+
+  final InvolvementKind kind;
+
+  /// Nella valuta del viaggio, mai negativo; zero con [InvolvementKind.none].
+  final int amountMinor;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Involvement &&
+      other.kind == kind &&
+      other.amountMinor == amountMinor;
+
+  @override
+  int get hashCode => Object.hash(kind, amountMinor);
+
+  @override
+  String toString() => 'Involvement(${kind.name}: $amountMinor)';
+}
+
+/// La parte di [uid] in [e]. Se la spesa non conta nei saldi, nessuna.
+Involvement involvementFor(Expense e, String uid) {
+  const none = Involvement(InvolvementKind.none, 0);
+  final shares = sharesFor(e);
+  if (shares == null) return none;
+  final paid = e.payerId == uid;
+  final share = shares[uid];
+
+  switch (e.kind) {
+    case ExpenseKind.expense:
+      if (paid) {
+        // Ha prestato tutto ciò che non è la sua quota.
+        final lent = e.baseAmountMinor - (share ?? 0);
+        return lent == 0 ? none : Involvement(InvolvementKind.lent, lent);
+      }
+      return share == null ? none : Involvement(InvolvementKind.owes, share);
+    case ExpenseKind.settlement:
+      if (paid) {
+        return Involvement(InvolvementKind.gave, e.baseAmountMinor);
+      }
+      return share == null
+          ? none
+          : Involvement(InvolvementKind.received, e.baseAmountMinor);
+  }
+}
+
+/// Quanto costa il viaggio a [uid]: la somma delle sue quote nelle spese che
+/// contano. I rimborsi non sono spese e restano fuori.
+int ownShareTotal(List<Expense> expenses, String uid) {
+  var total = 0;
+  for (final e in expenses) {
+    if (e.kind != ExpenseKind.expense) continue;
+    total += sharesFor(e)?[uid] ?? 0;
+  }
+  return total;
 }
 
 /// Un passaggio di soldi: [fromId] dà [amountMinor] a [toId].

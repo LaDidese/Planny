@@ -1,11 +1,17 @@
 import 'dart:convert';
 
-/// Come si divide una spesa: in parti uguali, o con un importo a testa.
-enum SplitMode { equal, amounts }
+/// Come si divide una spesa: in parti uguali, con un importo a testa, o per
+/// quote (chi ne ha 2 paga il doppio di chi ne ha 1).
+enum SplitMode { equal, amounts, shares }
 
 /// Una persona tra cui si divide la spesa.
 class SplitMember {
-  const SplitMember({required this.id, required this.name, this.amountMinor});
+  const SplitMember({
+    required this.id,
+    required this.name,
+    this.amountMinor,
+    this.shares,
+  });
 
   /// `Members.id` (l'uid).
   final String id;
@@ -17,15 +23,19 @@ class SplitMember {
   /// [SplitMode.amounts].
   final int? amountMinor;
 
+  /// Il numero di quote, da 1 in su: solo con [SplitMode.shares].
+  final int? shares;
+
   @override
   bool operator ==(Object other) =>
       other is SplitMember &&
       other.id == id &&
       other.name == name &&
-      other.amountMinor == amountMinor;
+      other.amountMinor == amountMinor &&
+      other.shares == shares;
 
   @override
-  int get hashCode => Object.hash(id, name, amountMinor);
+  int get hashCode => Object.hash(id, name, amountMinor, shares);
 }
 
 /// La divisione di una spesa, salvata come testo JSON nella colonna `split`.
@@ -63,6 +73,11 @@ class ExpenseSplit {
           members.every((member) => (member.amountMinor ?? -1) >= 0),
       'importo mancante o negativo',
     );
+    assert(
+      mode != SplitMode.shares ||
+          members.every((member) => (member.shares ?? 0) >= 1),
+      'quote mancanti o minori di 1',
+    );
     return jsonEncode({
       'payerName': payerName,
       'mode': mode.name,
@@ -71,6 +86,7 @@ class ExpenseSplit {
           {
             'id': member.id,
             'name': member.name,
+            if (mode == SplitMode.shares) 'shares': member.shares,
             if (mode == SplitMode.amounts) 'amountMinor': member.amountMinor,
           },
       ],
@@ -106,8 +122,19 @@ class ExpenseSplit {
             if (amount is! int || amount < 0) return null;
             amountMinor = amount;
           }
+          int? shares;
+          if (mode == SplitMode.shares) {
+            final count = item['shares'];
+            if (count is! int || count < 1) return null;
+            shares = count;
+          }
           members.add(
-            SplitMember(id: id, name: name, amountMinor: amountMinor),
+            SplitMember(
+              id: id,
+              name: name,
+              amountMinor: amountMinor,
+              shares: shares,
+            ),
           );
         } else {
           return null;
@@ -118,14 +145,18 @@ class ExpenseSplit {
     return null;
   }
 
-  /// I membri per i confronti: ordinati per id e, in parti uguali, senza
-  /// `amountMinor`, che lì non conta (e non si salva).
-  List<SplitMember> get _comparable => mode == SplitMode.amounts
-      ? _sortedById
-      : [
-          for (final member in _sortedById)
-            SplitMember(id: member.id, name: member.name),
-        ];
+  /// I membri per i confronti: ordinati per id e senza i campi che nel modo
+  /// scelto non contano (e non si salvano): `amountMinor` vale solo in
+  /// [SplitMode.amounts], `shares` solo in [SplitMode.shares].
+  List<SplitMember> get _comparable => [
+    for (final member in _sortedById)
+      SplitMember(
+        id: member.id,
+        name: member.name,
+        amountMinor: mode == SplitMode.amounts ? member.amountMinor : null,
+        shares: mode == SplitMode.shares ? member.shares : null,
+      ),
+  ];
 
   /// Uguali per valore: l'ordine dei membri non conta.
   @override

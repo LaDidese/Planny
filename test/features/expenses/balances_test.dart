@@ -25,6 +25,16 @@ String _amounts(Map<String, int> amounts) => ExpenseSplit(
   ],
 ).encode();
 
+/// Una divisione per quote.
+String _shares(Map<String, int> shares) => ExpenseSplit(
+  payerName: 'P',
+  mode: SplitMode.shares,
+  members: [
+    for (final e in shares.entries)
+      SplitMember(id: e.key, name: e.key, shares: e.value),
+  ],
+).encode();
+
 Expense _expense(
   String id, {
   String? payer = 'a',
@@ -126,6 +136,18 @@ void main() {
       expect(sharesFor(e), isNull);
       expect(needsFixing(e), isTrue);
     });
+  });
+
+  test('quote shares: in proporzione, avanzo a chi ha pagato', () {
+    Expense paidBy(String payer) => _expense(
+      'x',
+      payer: payer,
+      base: 10000,
+      split: _shares({'a': 2, 'b': 1}),
+    );
+
+    expect(sharesFor(paidBy('a')), {'a': 6667, 'b': 3333});
+    expect(sharesFor(paidBy('b')), {'a': 6666, 'b': 3334});
   });
 
   group('spese che non contano', () {
@@ -231,6 +253,63 @@ void main() {
     test('tutti pari', () {
       expect(settleUp({'a': 0, 'b': 0}), isEmpty);
       expect(settleUp({}), isEmpty);
+    });
+  });
+
+  group('la mia parte', () {
+    final spesa = _expense(
+      'spesa',
+      base: 10000,
+      split: _equal(['a', 'b', 'c']),
+    );
+    final rimborso = _expense(
+      'rimborso',
+      payer: 'b',
+      base: 500,
+      split: _equal(['a']),
+      kind: ExpenseKind.settlement,
+    );
+    const none = Involvement(InvolvementKind.none, 0);
+
+    test('spesa: hai prestato, devi, niente', () {
+      expect(
+        involvementFor(spesa, 'a'),
+        const Involvement(InvolvementKind.lent, 6666),
+      );
+      expect(
+        involvementFor(spesa, 'b'),
+        const Involvement(InvolvementKind.owes, 3333),
+      );
+      expect(involvementFor(spesa, 'd'), none);
+    });
+
+    test('rimborso: hai dato, hai ricevuto, niente', () {
+      expect(
+        involvementFor(rimborso, 'b'),
+        const Involvement(InvolvementKind.gave, 500),
+      );
+      expect(
+        involvementFor(rimborso, 'a'),
+        const Involvement(InvolvementKind.received, 500),
+      );
+      expect(involvementFor(rimborso, 'c'), none);
+    });
+
+    test('spesa da sistemare: niente per tutti', () {
+      final e = _expense('x');
+      expect(involvementFor(e, 'a'), none);
+      expect(involvementFor(e, 'b'), none);
+    });
+
+    test('spesa solo per sé: non ha prestato niente', () {
+      expect(involvementFor(_expense('x', split: _equal(['a'])), 'a'), none);
+    });
+
+    test('ownShareTotal: le quote delle spese, senza rimborsi', () {
+      final expenses = [spesa, rimborso, _expense('da sistemare')];
+      expect(ownShareTotal(expenses, 'b'), 3333);
+      expect(ownShareTotal(expenses, 'a'), 3334);
+      expect(ownShareTotal(expenses, 'd'), 0);
     });
   });
 
