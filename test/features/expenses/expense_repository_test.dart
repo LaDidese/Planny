@@ -1,10 +1,15 @@
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/features/expenses/data/expense_repository.dart';
+import 'package:tplanner/features/expenses/data/expense_split.dart';
 import 'package:tplanner/features/expenses/data/expenses_table.dart';
+import 'package:tplanner/features/members/data/member_providers.dart';
+import 'package:tplanner/features/members/data/members_table.dart';
+import 'package:tplanner/features/trips/data/trip_providers.dart';
 
 void main() {
   late AppDatabase db;
@@ -93,6 +98,8 @@ void main() {
       date: DateTime(2027, 4, 2, 9),
       note: '',
       receiptFileName: 'r.jpg',
+      payerId: null,
+      split: null,
     );
 
     final after = (await repo.watchExpense(id).first)!;
@@ -126,6 +133,8 @@ void main() {
         fxSource: FxSource.ecb,
         category: ExpenseCategory.food,
         date: DateTime(2027, 4, 5),
+        payerId: null,
+        split: null,
       );
       expect(await repo.lastCurrency('viaggio'), 'KRW');
 
@@ -246,6 +255,8 @@ void main() {
         fxProvisional: true,
         category: ExpenseCategory.food,
         date: DateTime(2027, 4, 2),
+        payerId: null,
+        split: null,
       );
 
       final written = await repo.applyFreshRate(
@@ -262,4 +273,241 @@ void main() {
       expect(e.fxProvisional, isTrue);
     },
   );
+
+  const split = ExpenseSplit(
+    payerName: 'Davide',
+    mode: SplitMode.equal,
+    members: [
+      SplitMember(id: 'uidA', name: 'Davide'),
+      SplitMember(id: 'uidB', name: 'Anna'),
+    ],
+  );
+
+  Future<String> addShared({bool provisional = false}) {
+    return repo.createExpense(
+      tripId: 'viaggio',
+      amountMinor: 1200,
+      currency: 'JPY',
+      baseAmountMinor: 732,
+      fxRateToBase: 0.0061,
+      fxRateDate: DateTime.utc(2027, 4, 1),
+      fxSource: FxSource.ecb,
+      fxProvisional: provisional,
+      category: ExpenseCategory.food,
+      date: DateTime(2027, 4, 1),
+      payerId: 'uidA',
+      split: split,
+    );
+  }
+
+  Future<void> update(
+    String id, {
+    required String? payerId,
+    required ExpenseSplit? split,
+  }) {
+    return repo.updateExpense(
+      id,
+      amountMinor: 2400,
+      currency: 'JPY',
+      baseAmountMinor: 1464,
+      fxRateToBase: 0.0061,
+      fxRateDate: DateTime.utc(2027, 4, 1),
+      fxSource: FxSource.ecb,
+      category: ExpenseCategory.food,
+      date: DateTime(2027, 4, 1),
+      payerId: payerId,
+      split: split,
+    );
+  }
+
+  test('createExpense salva payerId e split codificato', () async {
+    final id = await addShared();
+
+    final e = (await repo.watchExpense(id).first)!;
+    expect(e.kind, ExpenseKind.expense);
+    expect(e.payerId, 'uidA');
+    expect(e.split, split.encode());
+
+    final plain = await add(date: DateTime(2027, 4, 1));
+    final p = (await repo.watchExpense(plain).first)!;
+    expect(p.payerId, isNull);
+    expect(p.split, isNull);
+  });
+
+  test(
+    'updateExpense cambia insieme importo, payerId e split in una scrittura',
+    () async {
+      final id = await addShared();
+      final before = (await repo.watchExpense(id).first)!;
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      var writes = 0;
+      final sub = db.tableUpdates().listen((_) => writes++);
+      const other = ExpenseSplit(
+        payerName: 'Anna',
+        mode: SplitMode.equal,
+        members: [SplitMember(id: 'uidB', name: 'Anna')],
+      );
+
+      await update(id, payerId: 'uidB', split: other);
+      await Future<void>.delayed(Duration.zero);
+      await sub.cancel();
+
+      expect(writes, 1);
+      final after = (await repo.watchExpense(id).first)!;
+      expect(after.amountMinor, 2400);
+      expect(after.payerId, 'uidB');
+      expect(after.split, other.encode());
+      expect(after.updatedAt.isAfter(before.updatedAt), isTrue);
+    },
+  );
+
+  test('updateExpense con payerId null e split null li svuota', () async {
+    final id = await addShared();
+
+    await update(id, payerId: null, split: null);
+
+    final e = (await repo.watchExpense(id).first)!;
+    expect(e.payerId, isNull);
+    expect(e.split, isNull);
+  });
+
+  Future<String> settle() {
+    return repo.createSettlement(
+      tripId: 'viaggio',
+      fromId: 'uidB',
+      fromName: 'Anna',
+      toId: 'uidA',
+      toName: 'Davide',
+      amountMinor: 3333,
+      currency: 'EUR',
+      date: DateTime(2027, 4, 2, 23, 30),
+      addedBy: 'uidB',
+    );
+  }
+
+  test('createSettlement crea un rimborso identity, other, pagato da chi dà, '
+      'diviso su chi riceve', () async {
+    final id = await settle();
+
+    final e = (await repo.watchExpense(id).first)!;
+    expect(e.kind, ExpenseKind.settlement);
+    expect(e.tripId, 'viaggio');
+    expect(e.amountMinor, 3333);
+    expect(e.baseAmountMinor, 3333);
+    expect(e.currency, 'EUR');
+    expect(e.fxSource, FxSource.identity);
+    expect(e.fxRateToBase, 1);
+    expect(e.fxProvisional, isFalse);
+    expect(e.date, DateTime.utc(2027, 4, 2));
+    expect(e.fxRateDate, DateTime.utc(2027, 4, 2));
+    expect(e.category, ExpenseCategory.other);
+    expect(e.payerId, 'uidB');
+    expect(e.addedBy, 'uidB');
+    expect(
+      ExpenseSplit.tryDecode(e.split),
+      const ExpenseSplit(
+        payerName: 'Anna',
+        mode: SplitMode.equal,
+        members: [SplitMember(id: 'uidA', name: 'Davide')],
+      ),
+    );
+  });
+
+  test('updateSettlement cambia persone, importo e giorno', () async {
+    final id = await settle();
+    final before = (await repo.watchExpense(id).first)!;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+
+    await repo.updateSettlement(
+      id,
+      fromId: 'uidC',
+      fromName: 'Luca',
+      toId: 'uidB',
+      toName: 'Anna',
+      amountMinor: 1000,
+      date: DateTime(2027, 4, 3, 18),
+    );
+
+    final e = (await repo.watchExpense(id).first)!;
+    expect(e.kind, ExpenseKind.settlement);
+    expect(e.amountMinor, 1000);
+    expect(e.baseAmountMinor, 1000);
+    expect(e.currency, 'EUR');
+    expect(e.date, DateTime.utc(2027, 4, 3));
+    expect(e.fxRateDate, DateTime.utc(2027, 4, 3));
+    expect(e.payerId, 'uidC');
+    expect(
+      ExpenseSplit.tryDecode(e.split),
+      const ExpenseSplit(
+        payerName: 'Luca',
+        mode: SplitMode.equal,
+        members: [SplitMember(id: 'uidB', name: 'Anna')],
+      ),
+    );
+    expect(e.addedBy, 'uidB');
+    expect(e.updatedAt.isAfter(before.updatedAt), isTrue);
+  });
+
+  test('provisionalExpenses ignora i rimborsi', () async {
+    final id = await settle();
+    await (db.update(db.expenses)..where((e) => e.id.equals(id))).write(
+      const ExpensesCompanion(fxProvisional: Value(true)),
+    );
+
+    expect(await repo.provisionalExpenses(), isEmpty);
+  });
+
+  test('applyFreshRate su una spesa divisa: split e payerId restano, cambia '
+      'solo base', () async {
+    final id = await addShared(provisional: true);
+    final before = (await repo.watchExpense(id).first)!;
+
+    final written = await repo.applyFreshRate(
+      id,
+      expectedUpdatedAt: before.updatedAt,
+      fxRateToBase: 0.0062,
+      fxRateDate: DateTime.utc(2027, 4, 1),
+      baseAmountMinor: 744,
+    );
+
+    expect(written, isTrue);
+    final after = (await repo.watchExpense(id).first)!;
+    expect(after.baseAmountMinor, 744);
+    expect(after.amountMinor, before.amountMinor);
+    expect(after.payerId, 'uidA');
+    expect(after.split, before.split);
+  });
+
+  test('removedMembersProvider elenca solo i membri cancellati', () async {
+    Future<void> member(
+      String uid, {
+      String tripId = 'viaggio',
+      bool removed = false,
+    }) => db
+        .into(db.members)
+        .insert(
+          MembersCompanion.insert(
+            id: Value(uid),
+            tripId: tripId,
+            uid: uid,
+            displayName: uid,
+            role: MemberRole.participant,
+            deletedAt: Value(removed ? DateTime.utc(2027, 4, 2) : null),
+          ),
+        );
+    await member('attivo');
+    await member('uscito', removed: true);
+    await member('altrove', tripId: 'altro', removed: true);
+    final container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+    container.listen(removedMembersProvider('viaggio'), (_, _) {});
+
+    final removed = await container.read(
+      removedMembersProvider('viaggio').future,
+    );
+
+    expect(removed.map((m) => m.id), ['uscito']);
+  });
 }

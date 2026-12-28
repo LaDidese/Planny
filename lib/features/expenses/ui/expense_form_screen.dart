@@ -23,6 +23,7 @@ import '../../trips/data/trip_providers.dart';
 import '../../trips/data/trip_timing.dart';
 import '../data/expense_providers.dart';
 import '../data/expense_repository.dart';
+import '../data/expense_split.dart';
 import '../data/expenses_table.dart';
 import '../data/fx_rate_repository.dart';
 import '../data/receipt_files.dart';
@@ -424,6 +425,9 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
           date: _date!,
           note: _noteController.text,
           receiptFileName: _receipt,
+          // Il modulo non li cambia ancora: restano quelli della spesa.
+          payerId: _original?.payerId,
+          split: ExpenseSplit.tryDecode(_original?.split),
         );
       } else {
         await _repo.createExpense(

@@ -75,6 +75,18 @@ final membersProvider = StreamProvider.family<List<Member>, String>((
   );
 });
 
+/// I membri usciti o rimossi (righe cancellate): servono per i nomi nelle
+/// spese e nei saldi.
+final removedMembersProvider = StreamProvider.family<List<Member>, String>((
+  ref,
+  tripId,
+) {
+  final db = ref.watch(appDatabaseProvider);
+  final query = db.select(db.members)
+    ..where((m) => m.tripId.equals(tripId) & m.deletedAt.isNotNull());
+  return query.watch();
+});
+
 /// Il codice di invito attivo del viaggio.
 final inviteProvider = StreamProvider.family<Invite?, String>(
   (ref, tripId) => ref.watch(sharingServiceProvider).watchInvite(tripId),
