@@ -478,6 +478,18 @@ void main() {
     expect(after.split, before.split);
   });
 
+  test(
+    'dopo un rimborso lastCurrency resta la valuta dell’ultima spesa',
+    () async {
+      await add(currency: 'JPY', date: DateTime(2027, 4, 1));
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await settle(); // in EUR, creato dopo
+
+      expect(await repo.lastCurrency('viaggio'), 'JPY');
+      expect(await repo.usedCurrencies('viaggio'), ['JPY']);
+    },
+  );
+
   test('removedMembersProvider elenca solo i membri cancellati', () async {
     Future<void> member(
       String uid, {

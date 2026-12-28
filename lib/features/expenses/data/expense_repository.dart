@@ -236,10 +236,16 @@ class ExpenseRepository {
   }
 
   /// Valuta dell'ultima spesa creata nel viaggio (non cancellata), o null.
-  /// Serve a proporre la stessa valuta nella spesa successiva.
+  /// Serve a proporre la stessa valuta nella spesa successiva: i rimborsi,
+  /// sempre nella valuta del viaggio, non contano.
   Future<String?> lastCurrency(String tripId) async {
     final query = _db.select(_db.expenses)
-      ..where((e) => e.tripId.equals(tripId) & e.deletedAt.isNull())
+      ..where(
+        (e) =>
+            e.tripId.equals(tripId) &
+            e.deletedAt.isNull() &
+            e.kind.equalsValue(ExpenseKind.settlement).not(),
+      )
       ..orderBy([(e) => OrderingTerm.desc(e.createdAt)])
       ..limit(1);
     return (await query.getSingleOrNull())?.currency;
@@ -261,12 +267,15 @@ class ExpenseRepository {
     return (await query.getSingleOrNull())?.fxRateToBase;
   }
 
-  /// Valute distinte delle spese non cancellate del viaggio.
+  /// Valute distinte delle spese non cancellate del viaggio, senza i
+  /// rimborsi.
   Future<List<String>> usedCurrencies(String tripId) async {
     final query = _db.selectOnly(_db.expenses, distinct: true)
       ..addColumns([_db.expenses.currency])
       ..where(
-        _db.expenses.tripId.equals(tripId) & _db.expenses.deletedAt.isNull(),
+        _db.expenses.tripId.equals(tripId) &
+            _db.expenses.deletedAt.isNull() &
+            _db.expenses.kind.equalsValue(ExpenseKind.settlement).not(),
       );
     final rows = await query.get();
     return [for (final row in rows) row.read(_db.expenses.currency)!];
