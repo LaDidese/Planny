@@ -556,6 +556,23 @@ basso con i documenti (icona del tipo, titolo, "PDF"/"Immagine") per scegliere.
   da 18): con la rete chiude il dialogo con il cambio del giorno
   ("aggiornato"), senza rete "Nessuna connessione: riprova più tardi" in
   `error` e il dialogo resta. Vale per tutte le valute (BCE o mercato).
+- **Pagato da / Diviso tra** (solo nei viaggi condivisi, sotto importo e
+  cambio): due righe come il campo della data (`InputDecorator` in un
+  `InkWell` con `AppShapes.field`, `chevron_right` a destra). "Pagato da"
+  mostra "Anna (tu)", un nome o "Nessuno" (in `onSurfaceVariant` se non è un
+  membro attivo); "Diviso tra" il riassunto ("Tutti (4) · in parti uguali",
+  "2 persone · per quote") e, con importi che non tornano, "Restano X" /
+  "Troppo di X" come errore del campo: intanto "Salva" è spento. Senza
+  pagatore "Diviso tra" è spento.
+  - Foglio "Pagato da": i membri attivi, `ListTile` alte 56 con il segno su
+    quello scelto.
+  - Foglio "Diviso tra": titolo `titleLarge`, `ChoiceButtonGroup` Parti
+    uguali | Quote | Importi diversi, una `CheckboxListTile` per persona (gli
+    ex membri in `onSurfaceVariant`; l'ultima spuntata è spenta). Con Quote
+    a destra − n + e sotto il nome quanto gli tocca (nella valuta del
+    viaggio, come nei saldi); con Importi diversi un campo largo 128 nella
+    valuta pagata. In fondo "Restano X" / "Troppo di X" in `error` e
+    "Fatto" (`FilledButton` a tutta larghezza alto 48).
 - Categorie come `ChoiceChip` con icona, nessuna scelta all'inizio; poi data,
   nota (200 caratteri) e "Allega scontrino" (`OutlinedButton`); con lo
   scontrino, anteprima con "Apri", "Sostituisci", "Togli".

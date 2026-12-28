@@ -14,6 +14,7 @@ import 'package:tplanner/features/documents/data/document_file_store.dart';
 import 'package:tplanner/features/documents/data/screen_brightness_controller.dart';
 import 'package:tplanner/features/expenses/data/expense_providers.dart';
 import 'package:tplanner/features/expenses/data/expense_repository.dart';
+import 'package:tplanner/features/expenses/ui/expense_form_screen.dart';
 import 'package:tplanner/features/expenses/data/expenses_table.dart';
 import 'package:tplanner/features/expenses/ui/receipt_viewer_screen.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
@@ -136,6 +137,17 @@ void main() {
     await open(tester);
     final id = await addExpense(tester, addedBy: 'um');
     await go(tester, 'expenses/$id');
+    // Nel viaggio condiviso ci sono anche Pagato da e Diviso tra: si scorre.
+    await tester.scrollUntilVisible(
+      find.text(_marco),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ExpenseFormScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text(_marco), findsOneWidget);
     expect(
       tester

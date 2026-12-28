@@ -71,3 +71,13 @@ double? parseRate(String text) {
   if (value == null || !value.isFinite || value <= 0) return null;
   return value;
 }
+
+/// [minor] scritto come si scrive nel campo di un importo: all'italiana e
+/// senza punti delle migliaia (`12,50`, `1200`). [parseAmount] lo rilegge.
+String amountFieldText(int minor, String currency) {
+  final decimals = currencyDecimals(currency);
+  if (decimals == 0) return '$minor';
+  final unit = _pow10(decimals);
+  final fraction = (minor % unit).toString().padLeft(decimals, '0');
+  return '${minor ~/ unit},$fraction';
+}

@@ -81,6 +81,10 @@ class ExpenseRepository {
   /// Riscrive tutti i campi modificabili di una spesa (anche quelli null).
   /// Importo, [payerId] e [split] vanno nella stessa scrittura: nella
   /// sincronizzazione vince la riga intera.
+  ///
+  /// Con [keepPayerAndSplit] `payerId` e `split` restano quelli salvati
+  /// ([payerId] e [split] si ignorano): così una divisione che questa
+  /// versione non sa leggere non si perde cambiando solo l'importo.
   Future<void> updateExpense(
     String id, {
     required int amountMinor,
@@ -96,6 +100,7 @@ class ExpenseRepository {
     String? receiptFileName,
     required String? payerId,
     required ExpenseSplit? split,
+    bool keepPayerAndSplit = false,
   }) async {
     await (_db.update(_db.expenses)..where((e) => e.id.equals(id))).write(
       ExpensesCompanion(
@@ -110,8 +115,10 @@ class ExpenseRepository {
         date: Value(calendarDateUtc(date)),
         note: Value(_cleanNote(note)),
         receiptFileName: Value(receiptFileName),
-        payerId: Value(payerId),
-        split: Value(split?.encode()),
+        payerId: keepPayerAndSplit ? const Value.absent() : Value(payerId),
+        split: keepPayerAndSplit
+            ? const Value.absent()
+            : Value(split?.encode()),
         updatedAt: Value(nowUtc()),
       ),
     );

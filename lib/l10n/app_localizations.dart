@@ -1699,6 +1699,126 @@ abstract class AppLocalizations {
   /// **'Questa spesa non esiste più'**
   String get expenseNotFound;
 
+  /// No description provided for @expensePayer.
+  ///
+  /// In it, this message translates to:
+  /// **'Pagato da'**
+  String get expensePayer;
+
+  /// No description provided for @expenseSplit.
+  ///
+  /// In it, this message translates to:
+  /// **'Diviso tra'**
+  String get expenseSplit;
+
+  /// No description provided for @expensePayerNone.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuno'**
+  String get expensePayerNone;
+
+  /// No description provided for @expensePayerYou.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} (tu)'**
+  String expensePayerYou(String name);
+
+  /// No description provided for @splitAllEqual.
+  ///
+  /// In it, this message translates to:
+  /// **'Tutti ({count}) · in parti uguali'**
+  String splitAllEqual(int count);
+
+  /// No description provided for @splitAllShares.
+  ///
+  /// In it, this message translates to:
+  /// **'Tutti ({count}) · per quote'**
+  String splitAllShares(int count);
+
+  /// No description provided for @splitAllAmounts.
+  ///
+  /// In it, this message translates to:
+  /// **'Tutti ({count}) · importi diversi'**
+  String splitAllAmounts(int count);
+
+  /// No description provided for @splitSomeEqual.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 persona} other{{count} persone}} · in parti uguali'**
+  String splitSomeEqual(int count);
+
+  /// No description provided for @splitSomeShares.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 persona} other{{count} persone}} · per quote'**
+  String splitSomeShares(int count);
+
+  /// No description provided for @splitSomeAmounts.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 persona} other{{count} persone}} · importi diversi'**
+  String splitSomeAmounts(int count);
+
+  /// No description provided for @splitModeEqual.
+  ///
+  /// In it, this message translates to:
+  /// **'Parti uguali'**
+  String get splitModeEqual;
+
+  /// No description provided for @splitModeShares.
+  ///
+  /// In it, this message translates to:
+  /// **'Quote'**
+  String get splitModeShares;
+
+  /// No description provided for @splitModeAmounts.
+  ///
+  /// In it, this message translates to:
+  /// **'Importi diversi'**
+  String get splitModeAmounts;
+
+  /// No description provided for @splitLeft.
+  ///
+  /// In it, this message translates to:
+  /// **'Restano {amount}'**
+  String splitLeft(String amount);
+
+  /// No description provided for @splitOver.
+  ///
+  /// In it, this message translates to:
+  /// **'Troppo di {amount}'**
+  String splitOver(String amount);
+
+  /// No description provided for @splitSharesMore.
+  ///
+  /// In it, this message translates to:
+  /// **'Una quota in più a {name}'**
+  String splitSharesMore(String name);
+
+  /// No description provided for @splitSharesLess.
+  ///
+  /// In it, this message translates to:
+  /// **'Una quota in meno a {name}'**
+  String splitSharesLess(String name);
+
+  /// No description provided for @splitAmountOf.
+  ///
+  /// In it, this message translates to:
+  /// **'Importo di {name}'**
+  String splitAmountOf(String name);
+
+  /// No description provided for @splitDone.
+  ///
+  /// In it, this message translates to:
+  /// **'Fatto'**
+  String get splitDone;
+
+  /// No description provided for @exMember.
+  ///
+  /// In it, this message translates to:
+  /// **'Ex membro'**
+  String get exMember;
+
   /// No description provided for @currencyPickerSearch.
   ///
   /// In it, this message translates to:

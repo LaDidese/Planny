@@ -371,6 +371,37 @@ void main() {
     expect(e.split, isNull);
   });
 
+  test(
+    'updateExpense con keepPayerAndSplit non tocca payerId né split',
+    () async {
+      final id = await addShared();
+      // Una divisione scritta da una versione futura, che qui non si legge.
+      await (db.update(db.expenses)..where((e) => e.id.equals(id))).write(
+        const ExpensesCompanion(split: Value('{"futuro":true}')),
+      );
+
+      await repo.updateExpense(
+        id,
+        amountMinor: 2400,
+        currency: 'JPY',
+        baseAmountMinor: 1464,
+        fxRateToBase: 0.0061,
+        fxRateDate: DateTime.utc(2027, 4, 1),
+        fxSource: FxSource.ecb,
+        category: ExpenseCategory.food,
+        date: DateTime(2027, 4, 1),
+        payerId: null,
+        split: null,
+        keepPayerAndSplit: true,
+      );
+
+      final e = (await repo.watchExpense(id).first)!;
+      expect(e.amountMinor, 2400);
+      expect(e.payerId, 'uidA');
+      expect(e.split, '{"futuro":true}');
+    },
+  );
+
   Future<String> settle() {
     return repo.createSettlement(
       tripId: 'viaggio',

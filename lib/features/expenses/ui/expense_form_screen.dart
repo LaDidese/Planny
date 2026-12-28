@@ -19,8 +19,10 @@ import '../../documents/data/document_file_store.dart';
 import '../../documents/data/documents_table.dart';
 import '../../documents/ui/add_document_sheet.dart';
 import '../../members/data/files_elsewhere.dart';
+import '../../members/data/member_providers.dart';
 import '../../trips/data/trip_providers.dart';
 import '../../trips/data/trip_timing.dart';
+import '../data/balances.dart';
 import '../data/expense_providers.dart';
 import '../data/expense_repository.dart';
 import '../data/expense_split.dart';
@@ -29,8 +31,11 @@ import '../data/fx_rate_repository.dart';
 import '../data/receipt_files.dart';
 import 'currency_picker_sheet.dart';
 import 'expense_category_style.dart';
+import 'expense_split_rows.dart';
 import 'fx_rate_row.dart';
+import 'payer_sheet.dart';
 import 'receipt_viewer_screen.dart';
+import 'split_sheet.dart';
 
 /// Modulo di una spesa: nuova se [expenseId] è null, altrimenti modifica
 /// (con il pulsante Elimina).
@@ -96,6 +101,19 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   /// Il salvataggio è riuscito: gli scontrini copiati restano.
   bool _saved = false;
 
+  /// Spese di gruppo (solo nei viaggi condivisi): i membri attivi e usciti,
+  /// il proprio id, chi ha pagato e la divisione in corso.
+  bool _shared = false;
+  List<Member> _active = const [];
+  List<Member> _removed = const [];
+  String? _myId;
+  String? _payerId;
+  bool _payerTouched = false;
+  SplitDraft? _draft;
+
+  /// La spesa aveva una divisione che questa versione non sa leggere.
+  bool _storedUnreadable = false;
+
   bool get _isEdit => widget.expenseId != null;
 
   String get _baseCurrency => _trip!.baseCurrency;
@@ -132,6 +150,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     }
     _amountController.dispose();
     _noteController.dispose();
+    _draft?.dispose();
     super.dispose();
   }
 
@@ -166,10 +185,14 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
               ),
             ],
           );
+    final shared = trip.sharedAt != null;
+    final active = shared ? sortMembers(await _members()) : const <Member>[];
+    final removed = shared ? await _members(removed: true) : const <Member>[];
     if (!mounted) return;
 
     final now = ref.read(clockProvider)();
     setState(() {
+      if (shared) _fillGroup(trip, expense, active, removed);
       _trip = trip;
       _original = expense;
       _used = used;
@@ -178,7 +201,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
         _currency = expense.currency;
         _category = expense.category;
         _date = expense.date;
-        _amountController.text = _amountText(
+        _amountController.text = amountFieldText(
           expense.amountMinor,
           expense.currency,
         );
@@ -208,25 +231,162 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     if (expense == null) _requestQuote();
   }
 
-  /// I membri del viaggio, letti una volta.
-  Future<List<Member>> _members() {
+  /// I membri del viaggio, letti una volta; con [removed] quelli usciti.
+  Future<List<Member>> _members({bool removed = false}) {
     final db = ref.read(appDatabaseProvider);
-    return (db.select(db.members)
-          ..where((m) => m.tripId.equals(widget.tripId) & m.deletedAt.isNull()))
+    return (db.select(db.members)..where(
+          (m) =>
+              m.tripId.equals(widget.tripId) &
+              (removed ? m.deletedAt.isNotNull() : m.deletedAt.isNull()),
+        ))
         .get();
   }
 
-  /// L'importo salvato riscritto nel campo, all'italiana e senza punti
-  /// delle migliaia (`12,50`, `1200`).
-  static String _amountText(int minor, String currency) {
-    final decimals = currencyDecimals(currency);
-    if (decimals == 0) return '$minor';
-    var unit = 1;
-    for (var i = 0; i < decimals; i++) {
-      unit *= 10;
+  /// Chi ha pagato e la divisione all'apertura. Spesa nuova: io, tra
+  /// tutti in parti uguali. Spesa salvata: quelli salvati; se la divisione
+  /// manca o non si legge, si propone tutti in parti uguali.
+  void _fillGroup(
+    Trip trip,
+    Expense? expense,
+    List<Member> active,
+    List<Member> removed,
+  ) {
+    _shared = true;
+    _active = active;
+    _removed = removed;
+    _myId = trip.accountUid;
+    final activeIds = [for (final m in active) m.id];
+    if (expense == null) {
+      _payerId = activeIds.contains(_myId) ? _myId : null;
+    } else {
+      _payerId = expense.payerId;
     }
-    final fraction = (minor % unit).toString().padLeft(decimals, '0');
-    return '${minor ~/ unit},$fraction';
+    final stored = ExpenseSplit.tryDecode(expense?.split);
+    _storedUnreadable = expense?.split != null && stored == null;
+    if (activeIds.isEmpty && stored == null) return;
+    _draft = stored == null
+        ? SplitDraft.everyone(activeIds)
+        : SplitDraft.fromSplit(
+            stored,
+            activeIds: activeIds,
+            currency: expense!.currency,
+          );
+    _draft!.addListener(() => setState(() {}));
+  }
+
+  /// Il nome di [id] per lo schermo e per il salvataggio.
+  String _nameOf(String id) => personName(
+    id,
+    active: _active,
+    removed: _removed,
+    expenses: [?_original],
+    exMember: AppLocalizations.of(context).exMember,
+  );
+
+  /// Chi ha pagato e la divisione restano quelli salvati: viaggio non
+  /// condiviso, pagatore mai scelto, o divisione illeggibile non toccata.
+  bool get _keepPayerAndSplit {
+    if (!_shared) return true;
+    if (!_isEdit) return false;
+    if (_payerId == null) return true;
+    return _storedUnreadable && !_payerTouched && !(_draft?.touched ?? false);
+  }
+
+  /// Con "Importi diversi" che non fanno il totale non si salva.
+  bool get _splitBlocksSave {
+    final draft = _draft;
+    if (draft == null || _keepPayerAndSplit) return false;
+    final currency = _currency!;
+    return !draft.isComplete(
+      parseAmount(_amountController.text, currency),
+      currency,
+    );
+  }
+
+  Future<void> _pickPayer() async {
+    final picked = await showPayerSheet(
+      context,
+      active: _active,
+      selected: _payerId,
+      myId: _myId,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _payerTouched = _payerTouched || picked != _payerId;
+      _payerId = picked;
+    });
+  }
+
+  Future<void> _pickSplit() async {
+    final currency = _currency!;
+    final amount = parseAmount(_amountController.text, currency);
+    final int? base;
+    if (currency == _baseCurrency) {
+      base = amount;
+    } else {
+      final quote = _quote;
+      base = amount == null || quote == null
+          ? null
+          : convertMinor(
+              amountMinor: amount,
+              from: currency,
+              to: _baseCurrency,
+              rate: quote.rate,
+            );
+    }
+    FocusScope.of(context).unfocus();
+    await showSplitSheet(
+      context,
+      draft: _draft!,
+      nameOf: _nameOf,
+      amountMinor: amount,
+      currency: currency,
+      baseAmountMinor: base,
+      baseCurrency: _baseCurrency,
+      payerId: _payerId,
+    );
+  }
+
+  /// Il riassunto della divisione nella riga "Diviso tra".
+  String _splitSummary(AppLocalizations l10n) {
+    final draft = _draft!;
+    final count = draft.checked.length;
+    final all = draft.everyone;
+    return switch (draft.mode) {
+      SplitMode.equal =>
+        all ? l10n.splitAllEqual(count) : l10n.splitSomeEqual(count),
+      SplitMode.shares =>
+        all ? l10n.splitAllShares(count) : l10n.splitSomeShares(count),
+      SplitMode.amounts =>
+        all ? l10n.splitAllAmounts(count) : l10n.splitSomeAmounts(count),
+    };
+  }
+
+  Widget _groupRows(AppLocalizations l10n) {
+    final payerId = _payerId;
+    final draft = _draft;
+    final currency = _currency!;
+    final String payer;
+    if (payerId == null) {
+      payer = l10n.expensePayerNone;
+    } else if (payerId == _myId) {
+      payer = l10n.expensePayerYou(_nameOf(payerId));
+    } else {
+      payer = _nameOf(payerId);
+    }
+    final amount = parseAmount(_amountController.text, currency);
+    String? error;
+    if (draft != null && !_keepPayerAndSplit) {
+      error = splitGapText(l10n, draft.amountsGap(amount, currency), currency);
+    }
+    return ExpenseSplitRows(
+      payer: payer,
+      payerGrey: !_active.any((m) => m.id == payerId),
+      split: draft == null ? l10n.expensePayerNone : _splitSummary(l10n),
+      splitError: error,
+      onPayer: _saving || _active.isEmpty ? null : _pickPayer,
+      onSplit: _saving || draft == null || payerId == null ? null : _pickSplit,
+    );
   }
 
   /// Chiede il cambio per la valuta e la data attuali.
@@ -382,7 +542,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
       _categoryError = _category == null;
       _rateError = needsRate && quote == null;
     });
-    if (!amountOk || _categoryError || _rateError) return;
+    if (!amountOk || _categoryError || _rateError || _splitBlocksSave) return;
 
     final amount = parseAmount(_amountController.text, currency)!;
     final rate = needsRate ? quote!.rate : 1.0;
@@ -409,6 +569,16 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
       rate: rate,
     );
 
+    final keep = _keepPayerAndSplit;
+    final payerId = keep ? null : _payerId;
+    final split = payerId == null
+        ? null
+        : _draft?.toSplit(
+            payerName: _nameOf(payerId),
+            nameOf: _nameOf,
+            currency: currency,
+          );
+
     setState(() => _saving = true);
     try {
       if (_isEdit) {
@@ -425,9 +595,9 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
           date: _date!,
           note: _noteController.text,
           receiptFileName: _receipt,
-          // Il modulo non li cambia ancora: restano quelli della spesa.
-          payerId: _original?.payerId,
-          split: ExpenseSplit.tryDecode(_original?.split),
+          payerId: split == null ? null : payerId,
+          split: split,
+          keepPayerAndSplit: keep,
         );
       } else {
         await _repo.createExpense(
@@ -443,6 +613,8 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
           date: _date!,
           note: _noteController.text,
           receiptFileName: _receipt,
+          payerId: split == null ? null : payerId,
+          split: split,
           addedBy: addedByFor(
             ref.read(tripProvider(widget.tripId)).value ?? _trip,
           ),
@@ -599,6 +771,10 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                   onEditRate: _writeRate,
                 ),
               ],
+              if (_shared) ...[
+                const SizedBox(height: AppSpacing.field),
+                _groupRows(l10n),
+              ],
               const SizedBox(height: AppSpacing.field),
               Text(
                 l10n.expenseCategory,
@@ -674,7 +850,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
                 ),
-                onPressed: _saving ? null : _save,
+                onPressed: _saving || _splitBlocksSave ? null : _save,
                 icon: const Icon(Icons.check),
                 label: Text(l10n.formSave),
               ),
@@ -703,7 +879,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
         title: Text(_isEdit ? l10n.expensesEdit : l10n.expensesNew),
         actions: [
           TextButton(
-            onPressed: _saving || !_filled ? null : _save,
+            onPressed: _saving || !_filled || _splitBlocksSave ? null : _save,
             child: Text(l10n.formSave),
           ),
         ],

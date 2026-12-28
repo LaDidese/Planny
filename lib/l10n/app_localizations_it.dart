@@ -1010,6 +1010,108 @@ class AppLocalizationsIt extends AppLocalizations {
   String get expenseNotFound => 'Questa spesa non esiste più';
 
   @override
+  String get expensePayer => 'Pagato da';
+
+  @override
+  String get expenseSplit => 'Diviso tra';
+
+  @override
+  String get expensePayerNone => 'Nessuno';
+
+  @override
+  String expensePayerYou(String name) {
+    return '$name (tu)';
+  }
+
+  @override
+  String splitAllEqual(int count) {
+    return 'Tutti ($count) · in parti uguali';
+  }
+
+  @override
+  String splitAllShares(int count) {
+    return 'Tutti ($count) · per quote';
+  }
+
+  @override
+  String splitAllAmounts(int count) {
+    return 'Tutti ($count) · importi diversi';
+  }
+
+  @override
+  String splitSomeEqual(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count persone',
+      one: '1 persona',
+    );
+    return '$_temp0 · in parti uguali';
+  }
+
+  @override
+  String splitSomeShares(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count persone',
+      one: '1 persona',
+    );
+    return '$_temp0 · per quote';
+  }
+
+  @override
+  String splitSomeAmounts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count persone',
+      one: '1 persona',
+    );
+    return '$_temp0 · importi diversi';
+  }
+
+  @override
+  String get splitModeEqual => 'Parti uguali';
+
+  @override
+  String get splitModeShares => 'Quote';
+
+  @override
+  String get splitModeAmounts => 'Importi diversi';
+
+  @override
+  String splitLeft(String amount) {
+    return 'Restano $amount';
+  }
+
+  @override
+  String splitOver(String amount) {
+    return 'Troppo di $amount';
+  }
+
+  @override
+  String splitSharesMore(String name) {
+    return 'Una quota in più a $name';
+  }
+
+  @override
+  String splitSharesLess(String name) {
+    return 'Una quota in meno a $name';
+  }
+
+  @override
+  String splitAmountOf(String name) {
+    return 'Importo di $name';
+  }
+
+  @override
+  String get splitDone => 'Fatto';
+
+  @override
+  String get exMember => 'Ex membro';
+
+  @override
   String get currencyPickerSearch => 'Cerca per nome o codice';
 
   @override

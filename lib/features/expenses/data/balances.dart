@@ -20,8 +20,26 @@ Map<String, int>? sharesFor(Expense e) {
   final payerId = e.payerId;
   final split = ExpenseSplit.tryDecode(e.split);
   if (e.deletedAt != null || payerId == null || split == null) return null;
+  return sharesOf(
+    split,
+    baseAmountMinor: e.baseAmountMinor,
+    amountMinor: e.amountMinor,
+    payerId: payerId,
+  );
+}
 
-  final base = e.baseAmountMinor;
+/// Le quote di [split] su [baseAmountMinor] (nella valuta del viaggio), con
+/// le regole di [sharesFor]: [amountMinor] è l'importo nella valuta pagata,
+/// che con [SplitMode.amounts] gli importi devono fare. Null se non lo fanno.
+///
+/// Serve anche al modulo, per mostrare a ognuno la stessa quota dei saldi.
+Map<String, int>? sharesOf(
+  ExpenseSplit split, {
+  required int baseAmountMinor,
+  required int amountMinor,
+  required String payerId,
+}) {
+  final base = baseAmountMinor;
   final shares = <String, int>{};
   switch (split.mode) {
     case SplitMode.equal:
@@ -32,7 +50,7 @@ Map<String, int>? sharesFor(Expense e) {
       // tryDecode garantisce che ogni membro ha il suo importo.
       final total = split.members.fold(0, (sum, m) => sum + m.amountMinor!);
       // Con un importo zero non c'è una proporzione da fare.
-      if (total != e.amountMinor || total == 0) return null;
+      if (total != amountMinor || total == 0) return null;
       for (final member in split.members) {
         shares[member.id] = member.amountMinor! * base ~/ total;
       }
