@@ -23,9 +23,11 @@
   `{"payerName":"Davide","mode":"equal","members":[{"id":"uidA","name":"Davide"},…]}`;
   con `"mode":"amounts"` ogni membro ha anche `"amountMinor"`, nella **valuta pagata**, e la somma è uguale ad `amountMinor` della spesa.
 - La spesa **conta nei saldi** solo se: non è cancellata, `payerId != null` e `split` è leggibile e valido. Le altre con `payerId` impostato ma `split` non valido sono "da sistemare". Quelle con `payerId == null`, nei viaggi condivisi, sono "da sistemare" anche loro.
-- Quote nella valuta del viaggio, ricavate ogni volta da `baseAmountMinor`:
-  - `equal`: parte intera di `base ÷ n`; i centesimi in più vanno uno a testa ai primi membri in ordine di `id`.
-  - `amounts`: metodo dei resti più grandi su `amountMinor_i × base ÷ amount`; a parità di resto vince l'ordine di `id`.
+- Quote nella valuta del viaggio, ricavate ogni volta da `baseAmountMinor`, **divisione esatta** (decisione di Davide):
+  - `equal`: ognuno `base ÷ n` per difetto;
+  - `amounts`: ognuno `amountMinor_i × base ÷ amount` per difetto;
+  - i centesimi che avanzano si aggiungono alla quota di **chi ha pagato** (`payerId`), anche se non è nella divisione;
+  - esempio: 100,00 € tra 3 → 33,33 a testa.
 - Saldo = somma di `baseAmountMinor` pagati − somma delle proprie quote. La somma di tutti i saldi è sempre 0.
 - Chi dà a chi: chi ha il debito più grande paga a chi ha il credito più grande il minimo dei due; si ripete. A parità di importo vince l'ordine di `id`.
 - I rimborsi non entrano in: totale, totale del giorno, percentuali per categoria, cambi provvisori.
@@ -127,8 +129,12 @@
   - `String personName(String id, {required List<Member> active, required List<Member> removed, required List<Expense> expenses, required String exMember})`.
 
 - [ ] **Step 1: test con i valori esatti.**
-  - **Quote `equal`:** base 100 tra `a`, `b`, `c` → `{a:34, b:33, c:33}`.
-  - **Quote `amounts`:** `amountMinor` 1000 con `a:700`, `b:300`, base 613 → `{a:429, b:184}`; a parità, `a:500`, `b:500`, base 101 → `{a:51, b:50}`.
+  - **Quote `equal`:**
+    - base 10000 tra `a`, `b`, `c`, pagata da `a` → `{a:3334, b:3333, c:3333}`;
+    - pagata da `d`, che non è nella divisione → `{a:3333, b:3333, c:3333, d:1}`.
+  - **Quote `amounts`:** `amountMinor` 1000 con `a:700`, `b:300`, base 613:
+    - pagata da `a` → `{a:430, b:183}`;
+    - pagata da `b` → `{a:429, b:184}`.
   - **Spese che non contano:** per `payerId` null, `split` null, `split` illeggibile e `amounts` che somma 999 su 1000, `sharesFor` dà null e `needsFixing` dà true. Una spesa cancellata dà `sharesFor` null e `needsFixing` false.
   - **Saldi:** spesa pagata da `a`, base 300, `equal` su `a`, `b`, `c`, più un rimborso pagato da `b`, base 100, diviso su `[a]` → `{a:100, b:0, c:-100}`. La somma è 0 (asserita in ogni test dei saldi).
   - **Rimborso eliminato** (stessi dati, rimborso con `deletedAt`) → `{a:200, b:-100, c:-100}`. **Parziale** a 40 → `{a:160, b:-60, c:-100}`.
@@ -142,7 +148,7 @@
     - presente solo come membro di uno `split` → il `name` di quel membro;
     - nessuna traccia → `exMember`.
 - [ ] **Step 2:** esegui i test: devono fallire.
-- [ ] **Step 3:** scrivi `balances.dart`. I resti più grandi si fanno come in `percentByCategory`. Per i nomi da `split` vince la spesa più recente per `updatedAt`.
+- [ ] **Step 3:** scrivi `balances.dart`. Per i nomi da `split` vince la spesa più recente per `updatedAt`.
 - [ ] **Step 4:** esegui i test: devono passare. Poi `flutter analyze` e `dart format .`.
 - [ ] **Step 5:** commit "Spese di gruppo: saldi e chi dà a chi".
 

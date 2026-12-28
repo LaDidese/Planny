@@ -177,14 +177,16 @@ Diviso tra       Tutti (4) · in parti uguali   ›
 ### Quote nella valuta del viaggio
 Ogni spesa ha già `baseAmountMinor`. Le quote si ricavano da lì, in interi:
 
-- **`equal`:** `baseAmountMinor ÷ n`.
-  - I centesimi che avanzano vanno uno a testa ai primi membri in ordine di `id`.
-  - Esempio: 100 tra 3 → 34, 33, 33.
-- **`amounts`:** ogni quota è proporzionale (`amountMinor_i × base ÷ amount`),
-  con il metodo dei resti più grandi.
-  - A parità di resto vince l'ordine di `id`.
-  - La somma è sempre esattamente `baseAmountMinor`.
-  - È lo stesso metodo di `percentByCategory`.
+- **Divisione esatta** (decisione di Davide, 28/12/2026): ognuno deve la sua
+  parte esatta al centesimo, arrotondata per difetto. I centesimi che avanzano
+  li paga **chi ha pagato**, anche se non è tra le persone della divisione.
+  Così nessuno paga più degli altri e la somma dei saldi resta 0.
+- **`equal`:** `baseAmountMinor ÷ n`, arrotondato per difetto.
+  - Esempio: 100,00 € tra 3 → 33,33 ciascuno; il centesimo che avanza resta a
+    chi ha pagato (la sua quota è 33,34, o 0,01 se non è nella divisione).
+- **`amounts`:** ogni quota è `amountMinor_i × base ÷ amount`, arrotondata per
+  difetto; i centesimi che avanzano vanno a chi ha pagato. La somma è sempre
+  esattamente `baseAmountMinor`.
 - Le quote si ricalcolano ogni volta da `baseAmountMinor`. Quando un cambio
   provvisorio si aggiorna da solo, le quote lo seguono.
 
