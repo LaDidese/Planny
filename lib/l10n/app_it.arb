@@ -445,6 +445,7 @@
   "@splitSomeShares": { "placeholders": { "count": { "type": "int" } } },
   "splitSomeAmounts": "{count, plural, =1{1 persona} other{{count} persone}} · importi diversi",
   "@splitSomeAmounts": { "placeholders": { "count": { "type": "int" } } },
+  "splitNeedsFixing": "Divisione da sistemare",
   "splitModeEqual": "Parti uguali",
   "splitModeShares": "Quote",
   "splitModeAmounts": "Importi diversi",

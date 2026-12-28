@@ -109,6 +109,9 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   String? _myId;
   String? _payerId;
   bool _payerTouched = false;
+
+  /// Il foglio "Diviso tra" è stato aperto almeno una volta.
+  bool _splitOpened = false;
   SplitDraft? _draft;
 
   /// La spesa aveva una divisione che questa versione non sa leggere.
@@ -232,6 +235,10 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   }
 
   /// I membri del viaggio, letti una volta; con [removed] quelli usciti.
+  ///
+  /// Una lettura sola da Drift e non `membersProvider`: il modulo si riempie
+  /// una volta e non deve cambiare sotto le dita. Chi entra o esce mentre il
+  /// modulo è aperto si vede riaprendolo.
   Future<List<Member>> _members({bool removed = false}) {
     final db = ref.read(appDatabaseProvider);
     return (db.select(db.members)..where(
@@ -289,8 +296,12 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     if (!_shared) return true;
     if (!_isEdit) return false;
     if (_payerId == null) return true;
-    return _storedUnreadable && !_payerTouched && !(_draft?.touched ?? false);
+    return _storedUnreadable && _untouchedGroup;
   }
+
+  /// Né "Pagato da" né "Diviso tra" sono stati toccati.
+  bool get _untouchedGroup =>
+      !_payerTouched && !_splitOpened && !(_draft?.touched ?? false);
 
   /// Con "Importi diversi" che non fanno il totale non si salva.
   bool get _splitBlocksSave {
@@ -335,6 +346,8 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
             );
     }
     FocusScope.of(context).unfocus();
+    // Aperto il foglio, la divisione proposta diventa quella da salvare.
+    setState(() => _splitOpened = true);
     await showSplitSheet(
       context,
       draft: _draft!,
@@ -382,7 +395,11 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     return ExpenseSplitRows(
       payer: payer,
       payerGrey: !_active.any((m) => m.id == payerId),
-      split: draft == null ? l10n.expensePayerNone : _splitSummary(l10n),
+      // Una divisione illeggibile non si spaccia per "Tutti": finché non si
+      // tocca, resta da sistemare.
+      split: draft == null || (_storedUnreadable && _untouchedGroup)
+          ? l10n.splitNeedsFixing
+          : _splitSummary(l10n),
       splitError: error,
       onPayer: _saving || _active.isEmpty ? null : _pickPayer,
       onSplit: _saving || draft == null || payerId == null ? null : _pickSplit,

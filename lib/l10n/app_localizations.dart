@@ -1759,6 +1759,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 persona} other{{count} persone}} · importi diversi'**
   String splitSomeAmounts(int count);
 
+  /// No description provided for @splitNeedsFixing.
+  ///
+  /// In it, this message translates to:
+  /// **'Divisione da sistemare'**
+  String get splitNeedsFixing;
+
   /// No description provided for @splitModeEqual.
   ///
   /// In it, this message translates to:

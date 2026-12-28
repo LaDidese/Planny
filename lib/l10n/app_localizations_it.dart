@@ -1072,6 +1072,9 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get splitNeedsFixing => 'Divisione da sistemare';
+
+  @override
   String get splitModeEqual => 'Parti uguali';
 
   @override

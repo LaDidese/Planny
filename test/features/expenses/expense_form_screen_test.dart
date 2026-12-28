@@ -1013,6 +1013,32 @@ void main() {
       },
     );
 
+    testWidgets(
+      'Importi diversi 7,00 + 3,00 su 10,00 €, poi la valuta passa a JPY: Salva disabilitato',
+      (tester) async {
+        await prepareShared(tester);
+        source.rate = 160;
+        await open(tester);
+
+        await tester.enterText(amountField(), '10,00');
+        await chooseCategory(tester, 'Cibo');
+        await openSplit(tester);
+        await tester.tap(find.text('Importi diversi'));
+        await tester.pumpAndSettle();
+        await tester.enterText(splitAmount('ua'), '7,00');
+        await tester.enterText(splitAmount('um'), '3,00');
+        await closeSheet(tester);
+        expect(saveEnabled(tester), isTrue);
+
+        await chooseCurrency(tester, 'JPY');
+        expect(saveEnabled(tester), isFalse);
+        await tester.tap(saveButton(), warnIfMissed: false);
+        await settleIo(tester);
+        expect(await saved(tester), isEmpty);
+        await close(tester);
+      },
+    );
+
     testWidgets('Importi diversi con importo 0: Salva disabilitato', (
       tester,
     ) async {
@@ -1198,6 +1224,8 @@ void main() {
         );
         await open(tester, expenseId: id);
 
+        expect(find.text('Divisione da sistemare'), findsOneWidget);
+        expect(find.text('Tutti (2) · in parti uguali'), findsNothing);
         await tester.enterText(amountField(), '45');
         await tapSave(tester);
 
@@ -1205,6 +1233,30 @@ void main() {
         expect(e.amountMinor, 4500);
         expect(e.payerId, 'um');
         expect(e.split, '{"futuro":true}');
+        await close(tester);
+      },
+    );
+
+    testWidgets(
+      'divisione illeggibile: aperto il foglio si salva la proposta in parti uguali',
+      (tester) async {
+        await prepareShared(tester);
+        final id = await addShared(
+          tester,
+          payerId: 'um',
+          split: '{"futuro":true}',
+        );
+        await open(tester, expenseId: id);
+
+        await openSplit(tester);
+        await closeSheet(tester);
+        expect(find.text('Tutti (2) · in parti uguali'), findsOneWidget);
+        await tapSave(tester);
+
+        final e = (await saved(tester)).single;
+        expect(e.payerId, 'um');
+        expect(savedSplit(e).mode, SplitMode.equal);
+        expect(savedSplit(e).members.map((m) => m.id), ['ua', 'um']);
         await close(tester);
       },
     );
