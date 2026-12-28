@@ -21,11 +21,13 @@
 - `kind`: `expense` | `settlement`, default `expense`. `split`: testo JSON o null; nel cloud resta una **stringa**.
 - Formato `split`, chiavi in quest'ordine, membri ordinati per `id`:
   `{"payerName":"Davide","mode":"equal","members":[{"id":"uidA","name":"Davide"},…]}`;
-  con `"mode":"amounts"` ogni membro ha anche `"amountMinor"`, nella **valuta pagata**, e la somma è uguale ad `amountMinor` della spesa.
+  con `"mode":"amounts"` ogni membro ha anche `"amountMinor"`, nella **valuta pagata**, e la somma è uguale ad `amountMinor` della spesa;
+  con `"mode":"shares"` (idea da Splitwise, scelta di Davide) ogni membro ha anche `"shares"`, intero da 1 in su.
 - La spesa **conta nei saldi** solo se: non è cancellata, `payerId != null` e `split` è leggibile e valido. Le altre con `payerId` impostato ma `split` non valido sono "da sistemare". Quelle con `payerId == null`, nei viaggi condivisi, sono "da sistemare" anche loro.
 - Quote nella valuta del viaggio, ricavate ogni volta da `baseAmountMinor`, **divisione esatta** (decisione di Davide):
   - `equal`: ognuno `base ÷ n` per difetto;
   - `amounts`: ognuno `amountMinor_i × base ÷ amount` per difetto;
+  - `shares`: ognuno `shares_i × base ÷ (somma delle quote)` per difetto;
   - i centesimi che avanzano si aggiungono alla quota di **chi ha pagato** (`payerId`), anche se non è nella divisione;
   - esempio: 100,00 € tra 3 → 33,33 a testa.
 - Saldo = somma di `baseAmountMinor` pagati − somma delle proprie quote. La somma di tutti i saldi è sempre 0.
@@ -39,7 +41,8 @@
 - La divisione salvata **non si ricostruisce mai** dai membri attuali.
 - Testi in italiano nei file ARB, con la copia esatta della specifica:
   - "Pagato da", "Diviso tra", "Tutti ({count}) · in parti uguali";
-  - "Parti uguali", "Importi diversi", "Restano {amount}", "Troppo di {amount}";
+  - "Parti uguali", "Quote", "Importi diversi", "Restano {amount}", "Troppo di {amount}";
+  - "La tua parte del viaggio: {amount}", "Hai prestato {amount}", "Devi {amount}", "Hai dato {amount}", "Hai ricevuto {amount}";
   - "Nessuno", "Saldi", "Vedi chi dà a chi", "{count} spese da sistemare: non contano";
   - "Chi dà a chi", "Segna come rimborsato", "Siete pari", "rimborso", "Ex membro";
   - "{name} ha ancora un saldo di {amount}".
@@ -50,10 +53,10 @@
 - Mai stampare né mettere in git `GoogleService-Info.plist` o le sue chiavi.
 
 ## Review Focus
-1. Con "Importi diversi" scelto, l'utente cambia l'importo totale o la valuta: il salvataggio resta bloccato finché la somma non torna esatta; mai una divisione salvata che non somma. Test in Task 4.
+1. Con "Importi diversi" scelto, l'utente cambia l'importo totale o la valuta: il salvataggio resta bloccato finché la somma non torna esatta; mai una divisione salvata che non somma. Test in Task 5.
 2. Un cambio provvisorio si aggiorna da solo (`applyFreshRate`): le quote seguono il nuovo `baseAmountMinor` e la somma dei saldi resta 0. Test in Task 2 e 3.
-3. Viaggio condiviso con un solo membro (l'organizzatore): ogni spesa è sua, saldo 0, "Siete pari", nessun "Chi dà a chi". Test in Task 2 e 5.
-4. Un rimborso eliminato (o modificato a importo parziale): il debito torna aperto (o resta la differenza). Test in Task 2 e 5.
+3. Viaggio condiviso con un solo membro (l'organizzatore): ogni spesa è sua, saldo 0, "Siete pari", nessun "Chi dà a chi". Test in Task 2 e 6.
+4. Un rimborso eliminato (o modificato a importo parziale): il debito torna aperto (o resta la differenza). Test in Task 2 e 6.
 5. Spesa pagata da un ex membro, ricevuta da un telefono entrato dopo (nessuna riga `members` per lui): il nome viene da `payerName` e i saldi includono quella persona. Test in Task 2.
 
 ---
@@ -183,7 +186,55 @@
 - [ ] **Step 4:** esegui i test: devono passare. Poi tutti i test, `flutter analyze` e `dart format .`.
 - [ ] **Step 5:** commit "Spese di gruppo: repository e rimborsi fuori dai totali".
 
-### Task 4: Modulo della spesa (Pagato da, Diviso tra)
+### Task 4: Divisione per quote e parte personale (idee da Splitwise)
+
+**Files:**
+- Modify: `lib/features/expenses/data/expense_split.dart`, `lib/features/expenses/data/balances.dart`
+- Test: `test/features/expenses/expense_split_test.dart`, `test/features/expenses/balances_test.dart`
+
+**Interfaces:**
+- Consumes: Task 1 (`ExpenseSplit`), Task 2 (`sharesFor`, `needsFixing`).
+- Produces:
+  - `enum SplitMode { equal, amounts, shares }`;
+  - `SplitMember({required String id, required String name, int? amountMinor, int? shares})`;
+  - `enum InvolvementKind { lent, owes, gave, received, none }`;
+  - `class Involvement { const Involvement(this.kind, this.amountMinor); }` con `==` per valore;
+  - `Involvement involvementFor(Expense e, String uid)`;
+  - `int ownShareTotal(List<Expense> expenses, String uid)`.
+
+**Regole:**
+- `shares`: `encode` scrive `"shares"` dopo `"name"`, solo in modo `shares`; `tryDecode` rifiuta il modo `shares` con `shares` assente, non intero o minore di 1. `==` considera `shares` solo in modo `shares` (e `amountMinor` solo in `amounts`, come oggi). `encode` asserisce `shares >= 1` in modo `shares`.
+- `sharesFor` in modo `shares`: `shares_i × base ÷ somma` per difetto, avanzo a chi ha pagato.
+- `involvementFor`:
+  - spesa che non conta (`sharesFor == null`) → `none`, 0;
+  - `kind == expense`:
+    - se `uid` ha pagato → `lent`, `base − (quota di uid o 0)`; se è 0 → `none`;
+    - altrimenti, se `uid` ha una quota → `owes`, quella quota;
+    - altrimenti → `none`;
+  - `kind == settlement`: `uid` ha pagato → `gave`, base; `uid` riceve → `received`, base; altrimenti `none`.
+- `ownShareTotal`: somma delle quote di `uid` nelle spese che contano con `kind == expense` (rimborsi esclusi).
+
+- [ ] **Step 1: test.**
+  - `expense_split_test.dart`:
+    - "shares: encode e tryDecode" → `…{"id":"a","name":"Anna","shares":2}…`;
+    - "tryDecode null per shares assente, 0, negativo o 1.5";
+    - "in modo shares conta shares, non amountMinor".
+  - `balances_test.dart`:
+    - "quote shares": base 10000, `a:2`, `b:1`; pagata da `a` → `{a:6667, b:3333}`; pagata da `b` → `{a:6666, b:3334}`;
+    - spesa base 10000, `equal` su `a`, `b`, `c`, pagata da `a`:
+      - `involvementFor(…, 'a')` → `lent 6666`;
+      - `'b'` → `owes 3333`;
+      - `'d'` → `none`;
+    - rimborso pagato da `b`, base 500, diviso su `[a]` → `'b'` `gave 500`, `'a'` `received 500`, `'c'` `none`;
+    - spesa da sistemare → `none` per tutti;
+    - spesa di `a` divisa solo su `[a]` → `'a'` `none` (non ha prestato niente);
+    - `ownShareTotal` con la spesa e il rimborso qui sopra: `'b'` → 3333, `'a'` → 3334 (il rimborso non conta).
+- [ ] **Step 2:** esegui i test: devono fallire.
+- [ ] **Step 3:** implementa.
+- [ ] **Step 4:** esegui i test: devono passare. Poi `flutter test`, `flutter analyze` e `dart format .`.
+- [ ] **Step 5:** commit "Spese di gruppo: divisione per quote e parte personale".
+
+### Task 5: Modulo della spesa (Pagato da, Diviso tra)
 
 **Files:**
 - Create: `lib/features/expenses/ui/split_sheet.dart`, `lib/features/expenses/ui/payer_sheet.dart`
@@ -194,7 +245,7 @@
 - Consumes:
   - da Task 1: `ExpenseSplit`;
   - da Task 3: `createExpense`/`updateExpense` con `payerId`/`split`, `removedMembersProvider`;
-  - da Task 2: `personName`;
+  - da Task 2: `personName`; da Task 4: `SplitMode.shares`, `SplitMember.shares`;
   - esistenti: `membersProvider(tripId)`, l'uid da `authServiceProvider`.
 
 **Comportamento (vedi la specifica, sezione "Modulo della spesa"):**
@@ -204,7 +255,8 @@
 - **Foglio "Diviso tra":**
   - caselle dei membri attivi, più gli ex membri presenti nella divisione salvata (spuntati, in grigio; tolti, spariscono dal foglio);
   - almeno uno spuntato;
-  - selettore Parti uguali / Importi diversi;
+  - selettore Parti uguali / Quote / Importi diversi;
+  - con "Quote", un contatore − 1 + per persona (minimo 1, di default 1) e accanto l'importo che le tocca;
   - con "Importi diversi", un campo per persona nella valuta pagata, e in fondo "Restano X" o "Troppo di X".
 - **Somma con "Importi diversi":** Salva è disabilitato finché la somma non è esatta, anche se l'importo o la valuta cambiano dopo (Review Focus 1).
 - **Pagatore:** il foglio elenca solo i membri attivi. Un pagatore ex membro resta mostrato finché non si cambia.
@@ -215,6 +267,8 @@
   - "nuova spesa condivisa: salvo solo l'importo → payerId mio, split equal su tutti";
   - "Importi diversi: con 700+200 su 1000 Salva è disabilitato e si legge Restano 1,00 €; con 700+300 salva";
   - "Importi diversi, poi l'importo passa a 1200: Salva torna disabilitato";
+  - "Quote: Davide 2, Marco 1 su 100,00 € → accanto 66,66 € e 33,33 €; salva mode shares";
+  - "Importi diversi con importo 0: Salva disabilitato";
   - "spesa con un ex membro: è spuntato e in grigio; tolto non torna; cambiando solo l'importo split resta con le stesse persone";
   - "spesa vecchia senza pagatore: Nessuno; salvare senza sceglierlo lascia null".
 - [ ] **Step 2:** esegui i test: devono fallire.
@@ -222,7 +276,7 @@
 - [ ] **Step 4:** esegui i test: devono passare. Poi `flutter analyze`, `dart format .` e la build per il simulatore (`flutter build ios --simulator --debug`).
 - [ ] **Step 5:** commit "Spese di gruppo: chi ha pagato e divisione nel modulo".
 
-### Task 5: Schermata Spese, pagina Saldi, rimborsi
+### Task 6: Schermata Spese, pagina Saldi, rimborsi
 
 **Files:**
 - Create: `lib/features/expenses/ui/balances_card.dart`, `lib/features/expenses/ui/balances_screen.dart`, `lib/features/expenses/ui/settlement_form_screen.dart`
@@ -231,7 +285,7 @@
 
 **Interfaces:**
 - Consumes:
-  - da Task 2: `balancesOf`, `settleUp`, `needsFixing`, `personName`;
+  - da Task 2: `balancesOf`, `settleUp`, `needsFixing`, `personName`; da Task 4: `involvementFor`, `ownShareTotal`;
   - da Task 3: `createSettlement`, `updateSettlement`, `removedMembersProvider`.
 - Produces: la rotta `/trips/:tripId/expenses/balances` (in `_expensesRoutes`, prima di `:expenseId`). La rotta esistente `/trips/:tripId/expenses/:expenseId` apre `SettlementFormScreen` quando `kind == settlement`.
 
@@ -239,10 +293,11 @@
 - **Scheda Saldi** (solo nei viaggi condivisi, sotto il riepilogo):
   - persone ordinate per saldo decrescente, a parità per nome;
   - importi con segno nella valuta del viaggio;
+  - "La tua parte del viaggio: X" con `ownShareTotal`;
   - "Vedi chi dà a chi" porta alla pagina Saldi.
   - Con spese da sistemare c'è la riga "{count} spese da sistemare: non contano". Toccandola si filtra l'elenco; un `InputChip` "Da sistemare" lo toglie.
 - **Elenco:**
-  - nei viaggi condivisi ogni spesa mostra "Pagato da {name}";
+  - nei viaggi condivisi ogni spesa mostra "Pagato da {name}" e, con `involvementFor` e il proprio uid, "Hai prestato X", "Devi X", "Hai dato X" o "Hai ricevuto X" (niente con `none`);
   - un rimborso ha un'icona diversa e il testo "{da} → {a} · rimborso".
 - **Pagina Saldi:**
   - i saldi, poi "Chi dà a chi" con `settleUp`;
@@ -253,6 +308,8 @@
 - [ ] **Step 1: test di widget.**
   - "viaggio non condiviso: nessuna scheda Saldi";
   - "scheda Saldi con +42,10 / −30,00 / −12,10 nell'ordine";
+  - "La tua parte del viaggio: 33,33 € dopo una spesa di 100,00 € tra 3 pagata da un altro";
+  - "elenco: Hai prestato 66,66 € sulla propria spesa, Devi 33,33 € su quella di un altro";
   - "riga da sistemare: 2 spese, il tocco filtra l'elenco, il chip lo toglie";
   - "il rimborso nell'elenco: Marco → Davide · rimborso, fuori dal totale del giorno";
   - "pagina Saldi: Segna come rimborsato con 30,00 → la riga sparisce";
@@ -264,7 +321,7 @@
 - [ ] **Step 4:** esegui i test: devono passare. Poi `flutter analyze`, `dart format .` e la build per il simulatore.
 - [ ] **Step 5:** commit "Spese di gruppo: saldi, chi dà a chi e rimborsi".
 
-### Task 6: Avviso del saldo aperto, documentazione, prova finale
+### Task 7: Avviso del saldo aperto, documentazione, prova finale
 
 **Files:**
 - Modify: `lib/features/members/ui/sharing_actions.dart` (`confirmAndLeaveTrip`), `lib/features/members/ui/members_screen.dart` (conferma di Togli), `lib/l10n/app_it.arb`, `CLAUDE.md`, `docs/design/linee-guida.md`, `TASKS.md`
