@@ -1,20 +1,21 @@
 # Planny — cose da fare
 
-Lista aggiornata al 27/12/2026 (versione v0.11.3, ramo `condivisione`).
+Lista aggiornata al 28/12/2026 (versione v0.11.3, ramo `condivisione`).
 
 ## 1. Adesso: condivisione e sincronizzazione
 Piano: `docs/superpowers/plans/2026-12-26-condivisione.md`, eseguito con un revisore a ogni passo.
-- [ ] Passo 1: schema 12 (membri, colonne di sincronizzazione, categorie deterministiche)
-- [ ] Passo 2: strumenti e regole di Firestore
-- [ ] Passo 3: RemoteStore e codifica delle righe
-- [ ] Passo 4: SyncEngine (invio e ricezione)
-- [ ] Passo 5: FirestoreRemoteStore e avvio del sincronizzatore
-- [ ] Passo 6: condividere un viaggio e pagina Membri
-- [ ] Passo 7: entrare con un codice
-- [ ] Passo 8: uscire, essere tolti, eliminazione, cambio di account
-- [ ] Passo 9: documenti personali e comuni
-- [ ] Passo 10: regole online, prova su due simulatori, documentazione
-  - **Davide:** creare il database Firestore nella console e fare `firebase login`
+- [x] Passo 1: schema 12 (membri, colonne di sincronizzazione, categorie deterministiche)
+- [x] Passo 2: strumenti e regole di Firestore
+- [x] Passo 3: RemoteStore e codifica delle righe
+- [x] Passo 4: SyncEngine (invio e ricezione)
+- [x] Passo 5: FirestoreRemoteStore e avvio del sincronizzatore
+- [x] Passo 6: condividere un viaggio e pagina Membri
+- [x] Passo 7: entrare con un codice
+- [x] Passo 8: uscire, essere tolti, eliminazione, cambio di account
+- [x] Passo 9: documenti personali e comuni
+- [x] Passo 10: regole online, prova su due simulatori, documentazione
+  - [x] Database Firestore creato (Milano), `firebase login` fatto, regole e indice pubblicati
+- [x] Dopo la revisione: "Esci dal viaggio" anche in Membri, codice d'invito leggibile dall'organizzatore su ogni telefono, nuovo codice dopo "Togli", viaggi che tornano da soli con lo stesso account
 - [ ] **Davide:** limitare la chiave iOS di Firebase nella console (il repository è pubblico)
 
 ## 2. Dopo la condivisione
@@ -22,6 +23,12 @@ Piano: `docs/superpowers/plans/2026-12-26-condivisione.md`, eseguito con un revi
 - [ ] Proposte e voti (`lib/features/proposals` è vuota)
 - [ ] Notifiche (Cloud Messaging)
 - [ ] Lingua inglese (oggi c'è solo l'italiano)
+- [ ] File di documenti e scontrini nel cloud (Firebase Storage); oggi degli altri arriva solo la riga
+- [ ] Piccole cose rimaste dalla condivisione:
+  - stato della sincronizzazione per viaggio, non per account;
+  - "Viaggio non trovato" se il viaggio sparisce mentre è aperto;
+  - aggiornare tutti i telefoni dell'organizzatore alla stessa versione (con una build vecchia il codice d'invito sugli altri può essere vecchio);
+  - nome del luogo e etichetta dei documenti in una riga sola: l'etichetta può essere tagliata
 
 ## 3. Obbligatorie prima dell'App Store
 - [ ] Accedi con Apple (serve l'Apple Developer Program)
