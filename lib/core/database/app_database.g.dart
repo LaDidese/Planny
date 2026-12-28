@@ -4586,6 +4586,25 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<ExpenseKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('expense'),
+      ).withConverter<ExpenseKind>($ExpensesTable.$converterkind);
+  static const VerificationMeta _splitMeta = const VerificationMeta('split');
+  @override
+  late final GeneratedColumn<String> split = GeneratedColumn<String>(
+    'split',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _addedByMeta = const VerificationMeta(
     'addedBy',
   );
@@ -4617,6 +4636,8 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     note,
     receiptFileName,
     payerId,
+    kind,
+    split,
     addedBy,
   ];
   @override
@@ -4756,6 +4777,12 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         payerId.isAcceptableOrUnknown(data['payer_id']!, _payerIdMeta),
       );
     }
+    if (data.containsKey('split')) {
+      context.handle(
+        _splitMeta,
+        split.isAcceptableOrUnknown(data['split']!, _splitMeta),
+      );
+    }
     if (data.containsKey('added_by')) {
       context.handle(
         _addedByMeta,
@@ -4847,6 +4874,16 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         DriftSqlType.string,
         data['${effectivePrefix}payer_id'],
       ),
+      kind: $ExpensesTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      split: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}split'],
+      ),
       addedBy: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}added_by'],
@@ -4865,6 +4902,8 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
   $convertercategory = const EnumNameConverter<ExpenseCategory>(
     ExpenseCategory.values,
   );
+  static JsonTypeConverter2<ExpenseKind, String, String> $converterkind =
+      const EnumNameConverter<ExpenseKind>(ExpenseKind.values);
 }
 
 class Expense extends DataClass implements Insertable<Expense> {
@@ -4918,6 +4957,10 @@ class Expense extends DataClass implements Insertable<Expense> {
 
   /// Chi ha pagato (`Members.id`). Sempre null finché l'app si usa da soli.
   final String? payerId;
+  final ExpenseKind kind;
+
+  /// Tra chi si divide: il JSON di `ExpenseSplit`, null se non divisa.
+  final String? split;
 
   /// uid di chi ha aggiunto la spesa, nei viaggi condivisi.
   final String? addedBy;
@@ -4940,6 +4983,8 @@ class Expense extends DataClass implements Insertable<Expense> {
     this.note,
     this.receiptFileName,
     this.payerId,
+    required this.kind,
+    this.split,
     this.addedBy,
   });
   @override
@@ -4981,6 +5026,12 @@ class Expense extends DataClass implements Insertable<Expense> {
     if (!nullToAbsent || payerId != null) {
       map['payer_id'] = Variable<String>(payerId);
     }
+    {
+      map['kind'] = Variable<String>($ExpensesTable.$converterkind.toSql(kind));
+    }
+    if (!nullToAbsent || split != null) {
+      map['split'] = Variable<String>(split);
+    }
     if (!nullToAbsent || addedBy != null) {
       map['added_by'] = Variable<String>(addedBy);
     }
@@ -5015,6 +5066,10 @@ class Expense extends DataClass implements Insertable<Expense> {
       payerId: payerId == null && nullToAbsent
           ? const Value.absent()
           : Value(payerId),
+      kind: Value(kind),
+      split: split == null && nullToAbsent
+          ? const Value.absent()
+          : Value(split),
       addedBy: addedBy == null && nullToAbsent
           ? const Value.absent()
           : Value(addedBy),
@@ -5049,6 +5104,10 @@ class Expense extends DataClass implements Insertable<Expense> {
       note: serializer.fromJson<String?>(json['note']),
       receiptFileName: serializer.fromJson<String?>(json['receiptFileName']),
       payerId: serializer.fromJson<String?>(json['payerId']),
+      kind: $ExpensesTable.$converterkind.fromJson(
+        serializer.fromJson<String>(json['kind']),
+      ),
+      split: serializer.fromJson<String?>(json['split']),
       addedBy: serializer.fromJson<String?>(json['addedBy']),
     );
   }
@@ -5078,6 +5137,10 @@ class Expense extends DataClass implements Insertable<Expense> {
       'note': serializer.toJson<String?>(note),
       'receiptFileName': serializer.toJson<String?>(receiptFileName),
       'payerId': serializer.toJson<String?>(payerId),
+      'kind': serializer.toJson<String>(
+        $ExpensesTable.$converterkind.toJson(kind),
+      ),
+      'split': serializer.toJson<String?>(split),
       'addedBy': serializer.toJson<String?>(addedBy),
     };
   }
@@ -5101,6 +5164,8 @@ class Expense extends DataClass implements Insertable<Expense> {
     Value<String?> note = const Value.absent(),
     Value<String?> receiptFileName = const Value.absent(),
     Value<String?> payerId = const Value.absent(),
+    ExpenseKind? kind,
+    Value<String?> split = const Value.absent(),
     Value<String?> addedBy = const Value.absent(),
   }) => Expense(
     id: id ?? this.id,
@@ -5123,6 +5188,8 @@ class Expense extends DataClass implements Insertable<Expense> {
         ? receiptFileName.value
         : this.receiptFileName,
     payerId: payerId.present ? payerId.value : this.payerId,
+    kind: kind ?? this.kind,
+    split: split.present ? split.value : this.split,
     addedBy: addedBy.present ? addedBy.value : this.addedBy,
   );
   Expense copyWithCompanion(ExpensesCompanion data) {
@@ -5157,6 +5224,8 @@ class Expense extends DataClass implements Insertable<Expense> {
           ? data.receiptFileName.value
           : this.receiptFileName,
       payerId: data.payerId.present ? data.payerId.value : this.payerId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      split: data.split.present ? data.split.value : this.split,
       addedBy: data.addedBy.present ? data.addedBy.value : this.addedBy,
     );
   }
@@ -5182,13 +5251,15 @@ class Expense extends DataClass implements Insertable<Expense> {
           ..write('note: $note, ')
           ..write('receiptFileName: $receiptFileName, ')
           ..write('payerId: $payerId, ')
+          ..write('kind: $kind, ')
+          ..write('split: $split, ')
           ..write('addedBy: $addedBy')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     createdAt,
     updatedAt,
@@ -5207,8 +5278,10 @@ class Expense extends DataClass implements Insertable<Expense> {
     note,
     receiptFileName,
     payerId,
+    kind,
+    split,
     addedBy,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5231,6 +5304,8 @@ class Expense extends DataClass implements Insertable<Expense> {
           other.note == this.note &&
           other.receiptFileName == this.receiptFileName &&
           other.payerId == this.payerId &&
+          other.kind == this.kind &&
+          other.split == this.split &&
           other.addedBy == this.addedBy);
 }
 
@@ -5253,6 +5328,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
   final Value<String?> note;
   final Value<String?> receiptFileName;
   final Value<String?> payerId;
+  final Value<ExpenseKind> kind;
+  final Value<String?> split;
   final Value<String?> addedBy;
   final Value<int> rowid;
   const ExpensesCompanion({
@@ -5274,6 +5351,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.note = const Value.absent(),
     this.receiptFileName = const Value.absent(),
     this.payerId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.split = const Value.absent(),
     this.addedBy = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -5296,6 +5375,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.note = const Value.absent(),
     this.receiptFileName = const Value.absent(),
     this.payerId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.split = const Value.absent(),
     this.addedBy = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : tripId = Value(tripId),
@@ -5326,6 +5407,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Expression<String>? note,
     Expression<String>? receiptFileName,
     Expression<String>? payerId,
+    Expression<String>? kind,
+    Expression<String>? split,
     Expression<String>? addedBy,
     Expression<int>? rowid,
   }) {
@@ -5348,6 +5431,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       if (note != null) 'note': note,
       if (receiptFileName != null) 'receipt_file_name': receiptFileName,
       if (payerId != null) 'payer_id': payerId,
+      if (kind != null) 'kind': kind,
+      if (split != null) 'split': split,
       if (addedBy != null) 'added_by': addedBy,
       if (rowid != null) 'rowid': rowid,
     });
@@ -5372,6 +5457,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Value<String?>? note,
     Value<String?>? receiptFileName,
     Value<String?>? payerId,
+    Value<ExpenseKind>? kind,
+    Value<String?>? split,
     Value<String?>? addedBy,
     Value<int>? rowid,
   }) {
@@ -5394,6 +5481,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       note: note ?? this.note,
       receiptFileName: receiptFileName ?? this.receiptFileName,
       payerId: payerId ?? this.payerId,
+      kind: kind ?? this.kind,
+      split: split ?? this.split,
       addedBy: addedBy ?? this.addedBy,
       rowid: rowid ?? this.rowid,
     );
@@ -5460,6 +5549,14 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     if (payerId.present) {
       map['payer_id'] = Variable<String>(payerId.value);
     }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $ExpensesTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (split.present) {
+      map['split'] = Variable<String>(split.value);
+    }
     if (addedBy.present) {
       map['added_by'] = Variable<String>(addedBy.value);
     }
@@ -5490,6 +5587,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
           ..write('note: $note, ')
           ..write('receiptFileName: $receiptFileName, ')
           ..write('payerId: $payerId, ')
+          ..write('kind: $kind, ')
+          ..write('split: $split, ')
           ..write('addedBy: $addedBy, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -9305,6 +9404,8 @@ typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
   Value<String?> note,
   Value<String?> receiptFileName,
   Value<String?> payerId,
+  Value<ExpenseKind> kind,
+  Value<String?> split,
   Value<String?> addedBy,
   Value<int> rowid,
 });
@@ -9327,6 +9428,8 @@ typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
   Value<String?> note,
   Value<String?> receiptFileName,
   Value<String?> payerId,
+  Value<ExpenseKind> kind,
+  Value<String?> split,
   Value<String?> addedBy,
   Value<int> rowid,
 });
@@ -9429,6 +9532,17 @@ class $$ExpensesTableFilterComposer
 
   ColumnFilters<String> get payerId => $composableBuilder(
     column: $table.payerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<ExpenseKind, ExpenseKind, String> get kind =>
+      $composableBuilder(
+        column: $table.kind,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get split => $composableBuilder(
+    column: $table.split,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9537,6 +9651,16 @@ class $$ExpensesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get split => $composableBuilder(
+    column: $table.split,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get addedBy => $composableBuilder(
     column: $table.addedBy,
     builder: (column) => ColumnOrderings(column),
@@ -9618,6 +9742,12 @@ class $$ExpensesTableAnnotationComposer
   GeneratedColumn<String> get payerId =>
       $composableBuilder(column: $table.payerId, builder: (column) => column);
 
+  GeneratedColumnWithTypeConverter<ExpenseKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get split =>
+      $composableBuilder(column: $table.split, builder: (column) => column);
+
   GeneratedColumn<String> get addedBy =>
       $composableBuilder(column: $table.addedBy, builder: (column) => column);
 }
@@ -9668,6 +9798,8 @@ class $$ExpensesTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<String?> receiptFileName = const Value.absent(),
                 Value<String?> payerId = const Value.absent(),
+                Value<ExpenseKind> kind = const Value.absent(),
+                Value<String?> split = const Value.absent(),
                 Value<String?> addedBy = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExpensesCompanion(
@@ -9689,6 +9821,8 @@ class $$ExpensesTableTableManager
                 note: note,
                 receiptFileName: receiptFileName,
                 payerId: payerId,
+                kind: kind,
+                split: split,
                 addedBy: addedBy,
                 rowid: rowid,
               ),
@@ -9712,6 +9846,8 @@ class $$ExpensesTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<String?> receiptFileName = const Value.absent(),
                 Value<String?> payerId = const Value.absent(),
+                Value<ExpenseKind> kind = const Value.absent(),
+                Value<String?> split = const Value.absent(),
                 Value<String?> addedBy = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExpensesCompanion.insert(
@@ -9733,6 +9869,8 @@ class $$ExpensesTableTableManager
                 note: note,
                 receiptFileName: receiptFileName,
                 payerId: payerId,
+                kind: kind,
+                split: split,
                 addedBy: addedBy,
                 rowid: rowid,
               ),

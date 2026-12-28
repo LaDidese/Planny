@@ -265,6 +265,7 @@ void main() {
       receiptFileName: 'e1.jpg',
       payerId: 'u1',
       addedBy: 'u1',
+      kind: ExpenseKind.expense,
     );
 
     final remote = RowCodec.toRemote(expense);
@@ -278,6 +279,89 @@ void main() {
     expect(
       await store(db.expenses, remote),
       expense.copyWith(pushedAt: Value(updated)),
+    );
+  });
+
+  Expense sharedExpense() => Expense(
+    id: 'e1',
+    createdAt: created,
+    updatedAt: updated,
+    pushedAt: pushed,
+    tripId: 't1',
+    amountMinor: 1200,
+    currency: 'EUR',
+    baseAmountMinor: 1200,
+    fxRateToBase: 1,
+    fxRateDate: day,
+    fxSource: FxSource.identity,
+    fxProvisional: false,
+    category: ExpenseCategory.other,
+    date: day,
+    payerId: 'u1',
+    addedBy: 'u1',
+    kind: ExpenseKind.settlement,
+    split:
+        '{"payerName":"Anna","mode":"equal",'
+        '"members":[{"id":"u2","name":"Bea"}]}',
+  );
+
+  RemoteRow withData(RemoteRow remote, Map<String, Object?> data) => RemoteRow(
+    collection: remote.collection,
+    tripId: remote.tripId,
+    id: remote.id,
+    data: data,
+  );
+
+  test('spesa: andata e ritorno con kind settlement e split', () async {
+    final expense = sharedExpense();
+
+    final remote = RowCodec.toRemote(expense);
+    expectAllColumns(expense);
+
+    expect(remote.data['kind'], 'settlement');
+    expect(remote.data['split'], expense.split);
+    expect(
+      await store(db.expenses, remote),
+      expense.copyWith(pushedAt: Value(updated)),
+    );
+  });
+
+  test('spesa: riga senza kind vale expense', () async {
+    final remote = RowCodec.toRemote(sharedExpense());
+
+    final stored = await store(
+      db.expenses,
+      withData(
+        remote,
+        {...remote.data}
+          ..remove('kind')
+          ..remove('split'),
+      ),
+    );
+
+    expect(stored.kind, ExpenseKind.expense);
+    expect(stored.split, isNull);
+  });
+
+  test('spesa: split non stringa diventa null', () async {
+    final remote = RowCodec.toRemote(sharedExpense());
+
+    final stored = await store(
+      db.expenses,
+      withData(remote, {...remote.data, 'split': 42}),
+    );
+
+    expect(stored.split, isNull);
+  });
+
+  test('spesa: kind sconosciuto dà FormatException', () {
+    final remote = RowCodec.toRemote(sharedExpense());
+
+    expect(
+      () => RowCodec.fromRemote(
+        withData(remote, {...remote.data, 'kind': 'regalo'}),
+      ),
+      throwsFormatException,
     );
   });
 

@@ -13,6 +13,12 @@ enum ExpenseCategory { food, transport, lodging, activities, shopping, other }
 /// - `manual`: cambio scritto a mano.
 enum FxSource { identity, ecb, manual, market }
 
+/// Che riga è:
+/// - `expense`: una spesa;
+/// - `settlement`: un rimborso tra due persone, pagato da chi dà e diviso
+///   tutto su chi riceve.
+enum ExpenseKind { expense, settlement }
+
 /// Spesa di un viaggio.
 ///
 /// Gli importi sono interi in unità minori (centesimi, yen...), mai `double`.
@@ -59,6 +65,12 @@ class Expenses extends Table with SyncColumns, PushedColumn {
 
   /// Chi ha pagato (`Members.id`). Sempre null finché l'app si usa da soli.
   TextColumn get payerId => text().nullable()();
+
+  TextColumn get kind =>
+      textEnum<ExpenseKind>().withDefault(const Constant('expense'))();
+
+  /// Tra chi si divide: il JSON di `ExpenseSplit`, null se non divisa.
+  TextColumn get split => text().nullable()();
 
   /// uid di chi ha aggiunto la spesa, nei viaggi condivisi.
   TextColumn get addedBy => text().nullable()();

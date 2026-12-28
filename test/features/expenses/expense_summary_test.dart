@@ -25,6 +25,7 @@ Expense _expense(
     fxProvisional: false,
     category: category,
     date: date,
+    kind: ExpenseKind.expense,
   );
 }
 

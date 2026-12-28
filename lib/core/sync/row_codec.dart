@@ -103,6 +103,8 @@ abstract final class RowCodec {
       'note': row.note,
       'receiptFileName': row.receiptFileName,
       'payerId': row.payerId,
+      'kind': row.kind.name,
+      'split': row.split,
       'addedBy': row.addedBy,
     }),
     Document() => _row(SyncCollection.documents, row.tripId, row.id, {
@@ -272,6 +274,14 @@ abstract final class RowCodec {
           note: _field(data, 'note'),
           receiptFileName: _field(data, 'receiptFileName'),
           payerId: _field(data, 'payerId'),
+          // Le righe della 0.12 non hanno questi due campi.
+          kind: data.containsKey('kind')
+              ? _enum(data, 'kind', ExpenseKind.values)
+              : const Value(ExpenseKind.expense),
+          split: Value(switch (data['split']) {
+            final String split => split,
+            _ => null,
+          }),
           addedBy: _field(data, 'addedBy'),
         );
       });

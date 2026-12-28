@@ -6,8 +6,8 @@ import 'remote_store.dart';
 /// `lib/` perché lo usano test di cartelle diverse).
 ///
 /// Delle regole di sicurezza applica solo i campi che un aggiornamento non
-/// può cambiare (vedi [_checkUnchanged]); gli altri rifiuti si simulano con
-/// [rejectIds].
+/// può cambiare (vedi [_checkUnchanged]) o togliere (vedi [_checkKept]); gli
+/// altri rifiuti si simulano con [rejectIds].
 class FakeRemoteStore implements RemoteStore {
   /// false simula la mancanza di rete: ogni operazione lancia
   /// [RemoteUnavailable]. Le `watch` continuano a dare quello che c'è.
@@ -52,6 +52,7 @@ class FakeRemoteStore implements RemoteStore {
       _checkAllowed(row.id);
       if (rowsNeedTripBefore) _checkTripBefore(row);
       _checkUnchanged(row);
+      _checkKept(row);
     }
     for (final row in rows) {
       final key = (row.collection, row.tripId, row.id);
@@ -85,6 +86,20 @@ class FakeRemoteStore implements RemoteStore {
       if (before.containsKey(key) != row.data.containsKey(key) ||
           !_same(before[key], row.data[key])) {
         throw RemoteRejected('$key non si cambia: ${row.id}');
+      }
+    }
+  }
+
+  /// Come le regole sulle spese: se la riga ha `kind` o `split`, chi la
+  /// riscrive non li può togliere (la 0.12 riscrive la spesa senza questi
+  /// campi).
+  void _checkKept(RemoteRow row) {
+    if (row.collection != SyncCollection.expenses) return;
+    final before = _rows[(row.collection, row.tripId, row.id)]?.data;
+    if (before == null) return;
+    for (final key in const ['kind', 'split']) {
+      if (before.containsKey(key) && !row.data.containsKey(key)) {
+        throw RemoteRejected('$key non si toglie: ${row.id}');
       }
     }
   }
