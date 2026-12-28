@@ -4957,6 +4957,8 @@ class Expense extends DataClass implements Insertable<Expense> {
 
   /// Chi ha pagato (`Members.id`). Sempre null finché l'app si usa da soli.
   final String? payerId;
+
+  /// Spesa normale o rimborso (vedi [ExpenseKind]).
   final ExpenseKind kind;
 
   /// Tra chi si divide: il JSON di `ExpenseSplit`, null se non divisa.

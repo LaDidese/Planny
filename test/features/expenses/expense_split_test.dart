@@ -44,6 +44,34 @@ void main() {
     }
   });
 
+  test('in parti uguali amountMinor non conta: andata e ritorno uguale', () {
+    const split = ExpenseSplit(
+      payerName: 'Davide',
+      mode: SplitMode.equal,
+      members: [SplitMember(id: 'a', name: 'Anna', amountMinor: 5)],
+    );
+    final decoded = ExpenseSplit.tryDecode(split.encode());
+    expect(decoded, split);
+    expect(decoded.hashCode, split.hashCode);
+  });
+
+  test('encode rifiuta una divisione che tryDecode non leggerebbe', () {
+    const invalid = <(SplitMode, List<SplitMember>)>[
+      (SplitMode.equal, []),
+      (SplitMode.equal, [anna, SplitMember(id: 'a', name: 'Bea')]),
+      (SplitMode.amounts, [anna]),
+      (SplitMode.amounts, [SplitMember(id: 'a', name: 'A', amountMinor: -1)]),
+    ];
+    for (final (mode, members) in invalid) {
+      final split = ExpenseSplit(
+        payerName: 'Davide',
+        mode: mode,
+        members: members,
+      );
+      expect(split.encode, throwsA(isA<AssertionError>()), reason: '$members');
+    }
+  });
+
   test('due divisioni diverse non sono uguali', () {
     expect(equal, isNot(amounts));
     expect(

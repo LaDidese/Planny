@@ -49,18 +49,33 @@ class ExpenseSplit {
 
   /// Il testo JSON: chiavi in ordine fisso e membri ordinati per id, così la
   /// stessa divisione dà sempre lo stesso testo.
-  String encode() => jsonEncode({
-    'payerName': payerName,
-    'mode': mode.name,
-    'members': [
-      for (final member in _sortedById)
-        {
-          'id': member.id,
-          'name': member.name,
-          if (mode == SplitMode.amounts) 'amountMinor': member.amountMinor,
-        },
-    ],
-  });
+  ///
+  /// La divisione dev'essere di quelle che [tryDecode] rilegge: lo
+  /// controllano gli assert.
+  String encode() {
+    assert(members.isNotEmpty, 'divisione senza persone');
+    assert(
+      {for (final member in members) member.id}.length == members.length,
+      'id ripetuto',
+    );
+    assert(
+      mode != SplitMode.amounts ||
+          members.every((member) => (member.amountMinor ?? -1) >= 0),
+      'importo mancante o negativo',
+    );
+    return jsonEncode({
+      'payerName': payerName,
+      'mode': mode.name,
+      'members': [
+        for (final member in _sortedById)
+          {
+            'id': member.id,
+            'name': member.name,
+            if (mode == SplitMode.amounts) 'amountMinor': member.amountMinor,
+          },
+      ],
+    });
+  }
 
   /// La divisione scritta in [json], o null se manca o non è valida.
   static ExpenseSplit? tryDecode(String? json) {
@@ -103,6 +118,15 @@ class ExpenseSplit {
     return null;
   }
 
+  /// I membri per i confronti: ordinati per id e, in parti uguali, senza
+  /// `amountMinor`, che lì non conta (e non si salva).
+  List<SplitMember> get _comparable => mode == SplitMode.amounts
+      ? _sortedById
+      : [
+          for (final member in _sortedById)
+            SplitMember(id: member.id, name: member.name),
+        ];
+
   /// Uguali per valore: l'ordine dei membri non conta.
   @override
   bool operator ==(Object other) {
@@ -112,8 +136,8 @@ class ExpenseSplit {
         other.members.length != members.length) {
       return false;
     }
-    final mine = _sortedById;
-    final theirs = other._sortedById;
+    final mine = _comparable;
+    final theirs = other._comparable;
     for (var i = 0; i < mine.length; i++) {
       if (mine[i] != theirs[i]) return false;
     }
@@ -121,5 +145,5 @@ class ExpenseSplit {
   }
 
   @override
-  int get hashCode => Object.hash(payerName, mode, Object.hashAll(_sortedById));
+  int get hashCode => Object.hash(payerName, mode, Object.hashAll(_comparable));
 }

@@ -66,6 +66,7 @@ class Expenses extends Table with SyncColumns, PushedColumn {
   /// Chi ha pagato (`Members.id`). Sempre null finché l'app si usa da soli.
   TextColumn get payerId => text().nullable()();
 
+  /// Spesa normale o rimborso (vedi [ExpenseKind]).
   TextColumn get kind =>
       textEnum<ExpenseKind>().withDefault(const Constant('expense'))();
 
