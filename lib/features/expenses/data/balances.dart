@@ -1,0 +1,158 @@
+import '../../../core/database/app_database.dart';
+import 'expense_split.dart';
+
+/// I conti delle spese di gruppo: funzioni pure, senza database, come
+/// funzioni C che lavorano solo sui parametri. Tutti gli importi sono interi
+/// nella valuta del viaggio, in unità minori.
+///
+/// Spese e rimborsi si contano allo stesso modo: un rimborso è una spesa
+/// pagata da chi dà e divisa tutta su chi riceve.
+
+/// La quota di ognuno (per id) in [e], o null se la spesa non conta nei
+/// saldi: cancellata, senza pagatore, o con una divisione che manca, non si
+/// legge o non somma l'importo.
+///
+/// Le quote si arrotondano per difetto; i centesimi che avanzano vanno a chi
+/// ha pagato, anche se non è nella divisione. La loro somma è sempre
+/// `baseAmountMinor`.
+Map<String, int>? sharesFor(Expense e) {
+  final payerId = e.payerId;
+  final split = ExpenseSplit.tryDecode(e.split);
+  if (e.deletedAt != null || payerId == null || split == null) return null;
+
+  final base = e.baseAmountMinor;
+  final shares = <String, int>{};
+  switch (split.mode) {
+    case SplitMode.equal:
+      for (final member in split.members) {
+        shares[member.id] = base ~/ split.members.length;
+      }
+    case SplitMode.amounts:
+      // tryDecode garantisce che ogni membro ha il suo importo.
+      final total = split.members.fold(0, (sum, m) => sum + m.amountMinor!);
+      // Con un importo zero non c'è una proporzione da fare.
+      if (total != e.amountMinor || total == 0) return null;
+      for (final member in split.members) {
+        shares[member.id] = member.amountMinor! * base ~/ total;
+      }
+  }
+
+  final left = base - shares.values.fold<int>(0, (a, b) => a + b);
+  if (left != 0) shares[payerId] = (shares[payerId] ?? 0) + left;
+  return shares;
+}
+
+/// true se la spesa dovrebbe contare nei saldi ma non può: l'utente deve
+/// sistemare chi ha pagato o la divisione. Una spesa cancellata mai.
+bool needsFixing(Expense e) => e.deletedAt == null && sharesFor(e) == null;
+
+/// Il saldo di ogni persona: quanto ha pagato meno le sue quote. Positivo se
+/// deve ricevere, negativo se deve dare; la somma è sempre zero.
+///
+/// Ci sono solo le persone presenti nelle spese che contano, anche con saldo
+/// zero.
+Map<String, int> balancesOf(List<Expense> expenses) {
+  final balances = <String, int>{};
+  for (final e in expenses) {
+    final shares = sharesFor(e);
+    if (shares == null) continue;
+    final payerId = e.payerId!;
+    balances[payerId] = (balances[payerId] ?? 0) + e.baseAmountMinor;
+    for (final MapEntry(key: id, value: share) in shares.entries) {
+      balances[id] = (balances[id] ?? 0) - share;
+    }
+  }
+  return balances;
+}
+
+/// Un passaggio di soldi: [fromId] dà [amountMinor] a [toId].
+class Transfer {
+  const Transfer({
+    required this.fromId,
+    required this.toId,
+    required this.amountMinor,
+  });
+
+  final String fromId;
+  final String toId;
+  final int amountMinor;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Transfer &&
+      other.fromId == fromId &&
+      other.toId == toId &&
+      other.amountMinor == amountMinor;
+
+  @override
+  int get hashCode => Object.hash(fromId, toId, amountMinor);
+
+  @override
+  String toString() => 'Transfer($fromId → $toId: $amountMinor)';
+}
+
+/// Chi dà a chi per azzerare [balances] (la somma dev'essere zero).
+///
+/// A ogni giro chi ha il debito più grande paga a chi ha il credito più
+/// grande il minore dei due importi; a parità vince l'id minore.
+List<Transfer> settleUp(Map<String, int> balances) {
+  // Una copia ordinata per id: la mappa ricevuta non si tocca.
+  final ids = balances.keys.toList()..sort();
+  final left = {for (final id in ids) id: balances[id]!};
+  final transfers = <Transfer>[];
+  while (true) {
+    String? debtor;
+    String? creditor;
+    for (final id in ids) {
+      // Confronti stretti: a parità resta il primo, cioè l'id minore.
+      if (left[id]! < 0 && (debtor == null || left[id]! < left[debtor]!)) {
+        debtor = id;
+      }
+      if (left[id]! > 0 && (creditor == null || left[id]! > left[creditor]!)) {
+        creditor = id;
+      }
+    }
+    if (debtor == null || creditor == null) return transfers;
+
+    final debt = -left[debtor]!;
+    final credit = left[creditor]!;
+    final amount = debt < credit ? debt : credit;
+    left[debtor] = left[debtor]! + amount;
+    left[creditor] = left[creditor]! - amount;
+    transfers.add(
+      Transfer(fromId: debtor, toId: creditor, amountMinor: amount),
+    );
+  }
+}
+
+/// Il nome da mostrare per la persona [id], nell'ordine:
+/// 1. il membro attivo;
+/// 2. la riga cancellata in `members`;
+/// 3. il nome salvato nella divisione di una spesa, la più recente;
+/// 4. [exMember].
+String personName(
+  String id, {
+  required List<Member> active,
+  required List<Member> removed,
+  required List<Expense> expenses,
+  required String exMember,
+}) {
+  for (final member in [...active, ...removed]) {
+    if (member.id == id) return member.displayName;
+  }
+
+  String? name;
+  DateTime? stamp;
+  for (final e in expenses) {
+    if (stamp != null && !e.updatedAt.isAfter(stamp)) continue;
+    final split = ExpenseSplit.tryDecode(e.split);
+    if (split == null) continue;
+    final saved = e.payerId == id
+        ? split.payerName
+        : split.members.where((m) => m.id == id).firstOrNull?.name;
+    if (saved == null) continue;
+    name = saved;
+    stamp = e.updatedAt;
+  }
+  return name ?? exMember;
+}
