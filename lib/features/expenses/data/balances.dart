@@ -116,7 +116,10 @@ Involvement involvementFor(Expense e, String uid) {
         final lent = e.baseAmountMinor - (share ?? 0);
         return lent == 0 ? none : Involvement(InvolvementKind.lent, lent);
       }
-      return share == null ? none : Involvement(InvolvementKind.owes, share);
+      // Una quota zero vale come nessuna quota: non si deve niente.
+      return share == null || share == 0
+          ? none
+          : Involvement(InvolvementKind.owes, share);
     case ExpenseKind.settlement:
       if (paid) {
         return Involvement(InvolvementKind.gave, e.baseAmountMinor);

@@ -150,6 +150,16 @@ void main() {
     expect(sharesFor(paidBy('b')), {'a': 6666, 'b': 3334});
   });
 
+  test('quote shares, pagatore fuori dalla divisione: solo l\'avanzo', () {
+    final e = _expense(
+      'x',
+      payer: 'c',
+      base: 10000,
+      split: _shares({'a': 1, 'b': 2}),
+    );
+    expect(sharesFor(e), {'a': 3333, 'b': 6666, 'c': 1});
+  });
+
   group('spese che non contano', () {
     final broken = {
       'senza pagatore': _expense('x', payer: null, split: _equal(['a'])),
@@ -303,6 +313,31 @@ void main() {
 
     test('spesa solo per sé: non ha prestato niente', () {
       expect(involvementFor(_expense('x', split: _equal(['a'])), 'a'), none);
+    });
+
+    test('quota zero: niente, non "devi 0"', () {
+      final e = _expense('x', split: _amounts({'a': 300, 'b': 0}));
+      expect(involvementFor(e, 'b'), none);
+    });
+
+    test('pagata da chi è fuori dalla divisione: ha prestato tutto', () {
+      final e = _expense('x', payer: 'd', split: _equal(['a', 'b', 'c']));
+      expect(
+        involvementFor(e, 'd'),
+        const Involvement(InvolvementKind.lent, 300),
+      );
+    });
+
+    test('rimborso a sé stessi: hai dato', () {
+      final e = _expense(
+        'x',
+        split: _equal(['a']),
+        kind: ExpenseKind.settlement,
+      );
+      expect(
+        involvementFor(e, 'a'),
+        const Involvement(InvolvementKind.gave, 300),
+      );
     });
 
     test('ownShareTotal: le quote delle spese, senza rimborsi', () {
