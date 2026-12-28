@@ -37,8 +37,10 @@ Map<String, int>? sharesFor(Expense e) {
       }
   }
 
-  final left = base - shares.values.fold<int>(0, (a, b) => a + b);
-  if (left != 0) shares[payerId] = (shares[payerId] ?? 0) + left;
+  final remainder = base - shares.values.fold<int>(0, (a, b) => a + b);
+  if (remainder != 0) {
+    shares[payerId] = (shares[payerId] ?? 0) + remainder;
+  }
   return shares;
 }
 
@@ -128,7 +130,9 @@ List<Transfer> settleUp(Map<String, int> balances) {
 /// Il nome da mostrare per la persona [id], nell'ordine:
 /// 1. il membro attivo;
 /// 2. la riga cancellata in `members`;
-/// 3. il nome salvato nella divisione di una spesa, la più recente;
+/// 3. il nome salvato nella divisione di una spesa, la più recente per
+///    `updatedAt`; a parità vince la spesa con l'`id` maggiore, così non
+///    conta l'ordine della lista;
 /// 4. [exMember].
 String personName(
   String id, {
@@ -142,9 +146,14 @@ String personName(
   }
 
   String? name;
-  DateTime? stamp;
+  Expense? source;
   for (final e in expenses) {
-    if (stamp != null && !e.updatedAt.isAfter(stamp)) continue;
+    if (source != null) {
+      final byDate = e.updatedAt.compareTo(source.updatedAt);
+      if (byDate < 0 || (byDate == 0 && e.id.compareTo(source.id) < 0)) {
+        continue;
+      }
+    }
     final split = ExpenseSplit.tryDecode(e.split);
     if (split == null) continue;
     final saved = e.payerId == id
@@ -152,7 +161,7 @@ String personName(
         : split.members.where((m) => m.id == id).firstOrNull?.name;
     if (saved == null) continue;
     name = saved;
-    stamp = e.updatedAt;
+    source = e;
   }
   return name ?? exMember;
 }

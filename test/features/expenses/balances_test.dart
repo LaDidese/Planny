@@ -287,6 +287,13 @@ void main() {
       expect(name('a', expenses: [recent, old]), 'Marco R.');
     });
 
+    test('a parità di data vince l\'id maggiore, in qualunque ordine', () {
+      final first = _expense('m', split: _equal(['b'], payerName: 'Marco'));
+      final second = _expense('n', split: _equal(['b'], payerName: 'Marco R.'));
+      expect(name('a', expenses: [first, second]), 'Marco R.');
+      expect(name('a', expenses: [second, first]), 'Marco R.');
+    });
+
     test('nessuna traccia', () {
       expect(name('z', expenses: [old, _expense('x')]), 'Ex membro');
     });
