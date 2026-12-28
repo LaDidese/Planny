@@ -1,6 +1,6 @@
 # Planny — cose da fare
 
-Lista aggiornata al 28/12/2026 (versione v0.11.3, ramo `condivisione`).
+Lista aggiornata al 28/12/2026 (versione v0.12.0).
 
 ## 1. Adesso: condivisione e sincronizzazione
 Piano: `docs/superpowers/plans/2026-12-26-condivisione.md`, eseguito con un revisore a ogni passo.
