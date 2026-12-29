@@ -92,7 +92,10 @@ Diviso tra       Tutti (4) · in parti uguali   ›
 - **Diviso tra**: di default tutti i membri attivi, in parti uguali. Toccando
   la riga si apre un foglio con:
   - un elenco di membri con una casella ciascuno (almeno uno spuntato);
-  - un selettore **Parti uguali / Importi diversi**.
+  - un selettore **Parti uguali / Quote / Importi diversi**.
+    - Con **Quote** (idea presa da Splitwise, scelta di Davide il 28/12/2026),
+      ogni persona spuntata ha un contatore − 1 + (minimo 1): una coppia vale 2,
+      chi mangia il doppio vale 2. Accanto a ognuno si vede quanto gli tocca.
     - Con **Importi diversi**, ogni persona spuntata ha un campo importo nella
       **valuta pagata**.
     - In fondo, "Restano X" oppure "Troppo di X". Si salva solo quando la
@@ -117,8 +120,15 @@ Diviso tra       Tutti (4) · in parti uguali   ›
 
   - Se ci sono spese senza chi ha pagato, compare una riga: "2 spese senza chi
     ha pagato: non contano". Toccandola, l'elenco filtra quelle spese.
+- La scheda Saldi mostra anche **"La tua parte del viaggio: X"**: quanto hai
+  consumato tu (la somma delle tue quote nelle spese che contano, rimborsi
+  esclusi), non quanto hai pagato. Idea presa da Splitwise.
 - **Elenco delle spese:**
   - ogni spesa mostra in piccolo "Pagato da Marco";
+  - accanto, cosa ti riguarda (idea presa da Splitwise): "Hai prestato X" se hai
+    pagato tu (il totale meno la tua quota), "Devi X" se hai una quota e ha
+    pagato un altro, niente se non ti riguarda; per un rimborso "Hai dato X" o
+    "Hai ricevuto X". Una spesa da sistemare non mostra niente;
   - i rimborsi hanno un'icona diversa e il testo "Marco → Davide · rimborso";
   - un rimborso non entra nel totale del giorno.
 - Il **riepilogo** (totale e percentuali per categoria) ignora i rimborsi.
@@ -144,19 +154,22 @@ Diviso tra       Tutti (4) · in parti uguali   ›
 
 ### Uscire o togliere un membro con un saldo aperto
 - La conferma di **Esci dal viaggio** e di **Togli** aggiunge una riga, per
-  esempio: "Marco ha ancora un saldo di −30,00 €".
+  esempio: "Marco deve ancora 30,00 € al gruppo" (o "Il gruppo deve ancora
+  30,00 € a Marco"; per sé "Devi ancora … al gruppo" / "Il gruppo ti deve ancora …").
 - **Non blocca:** decide l'utente.
 
 ## Regole dei conti
 
 ### Formato di `split` (JSON in una colonna `TEXT`)
 ```json
-{"mode":"equal","members":[{"id":"uidA","name":"Davide"},{"id":"uidB","name":"Marco"}]}
-{"mode":"amounts","members":[{"id":"uidA","name":"Davide","amountMinor":1500},…]}
+{"payerName":"Davide","mode":"equal","members":[{"id":"uidA","name":"Davide"},{"id":"uidB","name":"Marco"}]}
+{"payerName":"Davide","mode":"amounts","members":[{"id":"uidA","name":"Davide","amountMinor":1500},…]}
+{"payerName":"Davide","mode":"shares","members":[{"id":"uidA","name":"Davide","shares":2},…]}
 ```
 
 - **`amountMinor`**: è nella **valuta pagata** (`currency`), e la somma è
   uguale ad `amountMinor` della spesa.
+- **`shares`**: intero da 1 in su, solo in modo `shares`.
 - **`name`**: il nome al momento del salvataggio, per i telefoni che non
   conoscono più quel membro (vedi "Membri usciti"). Se il membro è
   conosciuto, si mostra il suo nome attuale.
@@ -187,6 +200,10 @@ Ogni spesa ha già `baseAmountMinor`. Le quote si ricavano da lì, in interi:
 - **`amounts`:** ogni quota è `amountMinor_i × base ÷ amount`, arrotondata per
   difetto; i centesimi che avanzano vanno a chi ha pagato. La somma è sempre
   esattamente `baseAmountMinor`.
+- **`shares`:** ogni quota è `shares_i × base ÷ (somma delle quote)`,
+  arrotondata per difetto; i centesimi che avanzano vanno a chi ha pagato.
+  - Esempio: 100,00 € con Davide 2 e Marco 1 → 66,66 e 33,33; il centesimo
+    resta a chi ha pagato.
 - Le quote si ricalcolano ogni volta da `baseAmountMinor`. Quando un cambio
   provvisorio si aggiorna da solo, le quote lo seguono.
 

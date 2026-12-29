@@ -8,6 +8,9 @@ import '../../../core/database/app_database.dart';
 import '../../../core/sync/remote_store.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../account/ui/account_screen.dart';
+import '../../../core/money/money.dart';
+import '../../expenses/data/balances.dart';
+import '../../expenses/data/expense_providers.dart';
 import '../data/member_providers.dart';
 import '../data/sharing_service.dart';
 
@@ -162,6 +165,49 @@ class _YourNameDialogState extends State<YourNameDialog> {
   }
 }
 
+/// La riga in più delle conferme di "Esci dal viaggio" e "Togli": il saldo
+/// ancora aperto di [uid] nelle spese di [trip], a parole. A saldo zero
+/// non occupa posto. Avvisa soltanto: si può uscire o togliere lo stesso.
+class OpenBalanceNotice extends ConsumerWidget {
+  const OpenBalanceNotice({
+    super.key,
+    required this.trip,
+    required this.uid,
+    this.name,
+  });
+
+  final Trip trip;
+
+  /// Di chi è il saldo.
+  final String? uid;
+
+  /// Il nome di un altro membro; null se il saldo è il proprio.
+  final String? name;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final expenses = ref.watch(expensesProvider(trip.id)).value ?? const [];
+    final balance = balancesOf(expenses)[uid] ?? 0;
+    if (balance == 0) return const SizedBox.shrink();
+    final amount = formatMoney(balance.abs(), trip.baseCurrency);
+    final name = this.name;
+    final owes = balance < 0;
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Text(
+        name == null
+            ? (owes
+                  ? l10n.leaveOwesGroup(amount)
+                  : l10n.leaveGroupOwesYou(amount))
+            : (owes
+                  ? l10n.memberOwesGroup(name, amount)
+                  : l10n.groupOwesMember(name, amount)),
+      ),
+    );
+  }
+}
+
 /// Dialogo "Uscire da «…»?": vero se confermato.
 Future<bool> confirmLeaveTrip(BuildContext context, Trip trip) async {
   final l10n = AppLocalizations.of(context);
@@ -172,7 +218,14 @@ Future<bool> confirmLeaveTrip(BuildContext context, Trip trip) async {
       // Con il testo grande il contenuto scorre.
       scrollable: true,
       title: Text(l10n.leaveTripTitle(trip.title)),
-      content: Text(l10n.leaveTripBody),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.leaveTripBody),
+          OpenBalanceNotice(trip: trip, uid: trip.accountUid),
+        ],
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),

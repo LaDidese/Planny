@@ -62,17 +62,29 @@ final membersProvider = StreamProvider.family<List<Member>, String>((
   final db = ref.watch(appDatabaseProvider);
   final query = db.select(db.members)
     ..where((m) => m.tripId.equals(tripId) & m.deletedAt.isNull());
+  return query.watch().map(sortMembers);
+});
+
+/// [members] in un elenco nuovo: prima l'organizzatore, poi per nome.
+List<Member> sortMembers(List<Member> members) {
   int rank(Member m) => m.role == MemberRole.organizer ? 0 : 1;
-  return query.watch().map(
-    (members) => members.toList()
-      ..sort((a, b) {
-        final byRole = rank(a) - rank(b);
-        if (byRole != 0) return byRole;
-        return a.displayName.toLowerCase().compareTo(
-          b.displayName.toLowerCase(),
-        );
-      }),
-  );
+  return members.toList()..sort((a, b) {
+    final byRole = rank(a) - rank(b);
+    if (byRole != 0) return byRole;
+    return a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase());
+  });
+}
+
+/// I membri usciti o rimossi (righe cancellate): servono per i nomi nelle
+/// spese e nei saldi.
+final removedMembersProvider = StreamProvider.family<List<Member>, String>((
+  ref,
+  tripId,
+) {
+  final db = ref.watch(appDatabaseProvider);
+  final query = db.select(db.members)
+    ..where((m) => m.tripId.equals(tripId) & m.deletedAt.isNotNull());
+  return query.watch();
 });
 
 /// Il codice di invito attivo del viaggio.

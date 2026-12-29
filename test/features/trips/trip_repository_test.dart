@@ -330,6 +330,30 @@ void main() {
       expect(c.receipts, 1);
     });
 
+    test('i rimborsi non contano come spese: date fuori e contenuti', () async {
+      final id = await createSample();
+      await addExpense(id, date: DateTime.utc(2027, 4, 14));
+      await ExpenseRepository(db).createSettlement(
+        tripId: id,
+        fromId: 'um',
+        fromName: 'Marco',
+        toId: 'ud',
+        toName: 'Davide',
+        amountMinor: 1000,
+        currency: 'JPY',
+        date: DateTime(2027, 4, 14),
+        addedBy: 'ud',
+      );
+
+      final out = await repo.countOutsideDates(
+        id,
+        DateTime(2027, 4, 5),
+        DateTime(2027, 4, 10),
+      );
+      expect(out.expenses, 1);
+      expect((await repo.contents(id)).expenses, 1);
+    });
+
     test(
       'deleteTrip cancella viaggio e contenuti, restituisce i file',
       () async {

@@ -183,6 +183,25 @@ service cloud.firestore {
                 'deletedAt', 'updatedAt', 'createdAt', 'addedBy']));
         }
 
+        // Spese di gruppo: kind e split, se ci sono, hanno la forma giusta
+        // (split è il JSON della divisione, come testo).
+        function validExpense() {
+          return collection != 'expenses'
+            || ((!('kind' in incoming())
+                || incoming().kind in ['expense', 'settlement'])
+              && (incoming().get('split', null) == null
+                || (incoming().split is string
+                  && incoming().split.size() <= 10000)));
+        }
+
+        // Una spesa che ha kind o split non li perde: la 0.12 riscrive la
+        // spesa senza questi campi, e cancellerebbe la divisione a tutti.
+        function keepsSplit() {
+          return collection != 'expenses'
+            || ((!('kind' in resource.data) || 'kind' in incoming())
+              && (!('split' in resource.data) || 'split' in incoming()));
+        }
+
         function canTouch() {
           return isRowCollection() && isMember(tripId) && tripAlive(tripId);
         }
@@ -194,12 +213,15 @@ service cloud.firestore {
           && incoming().tripId == tripId
           && addedBySelf()
           && sane(incoming().updatedAt)
-          && documentVisible();
+          && documentVisible()
+          && validExpense();
 
         allow update: if canTouch()
           && unchanged(['id', 'tripId', 'createdAt', 'addedBy'])
           && sane(incoming().updatedAt)
-          && documentVisible();
+          && documentVisible()
+          && validExpense()
+          && keepsSplit();
 
         // Niente cancellazione vera: si usa deletedAt.
         allow delete: if false;

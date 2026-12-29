@@ -1010,6 +1010,237 @@ class AppLocalizationsIt extends AppLocalizations {
   String get expenseNotFound => 'Questa spesa non esiste più';
 
   @override
+  String get expensePayer => 'Pagato da';
+
+  @override
+  String get expenseSplit => 'Diviso tra';
+
+  @override
+  String get expensePayerNone => 'Nessuno';
+
+  @override
+  String expensePayerYou(String name) {
+    return '$name (tu)';
+  }
+
+  @override
+  String splitAllEqual(int count) {
+    return 'Tutti ($count) · in parti uguali';
+  }
+
+  @override
+  String splitAllShares(int count) {
+    return 'Tutti ($count) · per quote';
+  }
+
+  @override
+  String splitAllAmounts(int count) {
+    return 'Tutti ($count) · importi diversi';
+  }
+
+  @override
+  String splitSomeEqual(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count persone',
+      one: '1 persona',
+    );
+    return '$_temp0 · in parti uguali';
+  }
+
+  @override
+  String splitSomeShares(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count persone',
+      one: '1 persona',
+    );
+    return '$_temp0 · per quote';
+  }
+
+  @override
+  String splitSomeAmounts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count persone',
+      one: '1 persona',
+    );
+    return '$_temp0 · importi diversi';
+  }
+
+  @override
+  String get splitNeedsFixing => 'Divisione da sistemare';
+
+  @override
+  String get splitModeEqual => 'Parti uguali';
+
+  @override
+  String get splitModeShares => 'Quote';
+
+  @override
+  String get splitModeAmounts => 'Importi diversi';
+
+  @override
+  String splitLeft(String amount) {
+    return 'Restano $amount';
+  }
+
+  @override
+  String splitOver(String amount) {
+    return 'Troppo di $amount';
+  }
+
+  @override
+  String splitSharesMore(String name) {
+    return 'Una quota in più a $name';
+  }
+
+  @override
+  String splitSharesLess(String name) {
+    return 'Una quota in meno a $name';
+  }
+
+  @override
+  String splitAmountOf(String name) {
+    return 'Importo di $name';
+  }
+
+  @override
+  String get splitDone => 'Fatto';
+
+  @override
+  String get exMember => 'Ex membro';
+
+  @override
+  String get balancesTitle => 'Saldi';
+
+  @override
+  String get balancesSeeTransfers => 'Vedi chi dà a chi';
+
+  @override
+  String balancesNeedsFixing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count spese da sistemare: non contano',
+      one: '1 spesa da sistemare: non conta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String balancesOwnShare(String amount) {
+    return 'La tua parte del viaggio: $amount';
+  }
+
+  @override
+  String balancesYouOwe(String amount) {
+    return 'Devi $amount';
+  }
+
+  @override
+  String balancesYouAreOwed(String amount) {
+    return 'Ti devono $amount';
+  }
+
+  @override
+  String get balancesYouEven => 'Sei pari';
+
+  @override
+  String balanceSemanticsGets(String name, String amount) {
+    return '$name riceve $amount';
+  }
+
+  @override
+  String balanceSemanticsGives(String name, String amount) {
+    return '$name dà $amount';
+  }
+
+  @override
+  String balanceSemanticsEven(String name) {
+    return '$name è pari';
+  }
+
+  @override
+  String transferSemantics(String from, String to, String amount) {
+    return '$from dà a $to $amount';
+  }
+
+  @override
+  String get balancesTransfers => 'Chi dà a chi';
+
+  @override
+  String get balancesMarkSettled => 'Segna come rimborsato';
+
+  @override
+  String get balancesEven => 'Siete pari';
+
+  @override
+  String balancesTransfer(String from, String to) {
+    return '$from → $to';
+  }
+
+  @override
+  String balancesSettleMax(String amount) {
+    return 'Al massimo $amount';
+  }
+
+  @override
+  String get expensesFilterNeedsFixing => 'Da sistemare';
+
+  @override
+  String expensePaidBy(String name) {
+    return 'Pagato da $name';
+  }
+
+  @override
+  String involvementLent(String amount) {
+    return 'Hai prestato $amount';
+  }
+
+  @override
+  String involvementOwes(String amount) {
+    return 'Devi $amount';
+  }
+
+  @override
+  String involvementGave(String amount) {
+    return 'Hai dato $amount';
+  }
+
+  @override
+  String involvementReceived(String amount) {
+    return 'Hai ricevuto $amount';
+  }
+
+  @override
+  String settlementTitle(String from, String to) {
+    return '$from → $to · rimborso';
+  }
+
+  @override
+  String get settlementEdit => 'Rimborso';
+
+  @override
+  String get settlementFrom => 'Chi dà';
+
+  @override
+  String get settlementTo => 'Chi riceve';
+
+  @override
+  String get settlementSamePerson =>
+      'Chi dà e chi riceve devono essere diversi';
+
+  @override
+  String get settlementDelete => 'Elimina rimborso';
+
+  @override
+  String get settlementDeleteConfirm => 'Eliminare questo rimborso?';
+
+  @override
   String get currencyPickerSearch => 'Cerca per nome o codice';
 
   @override
@@ -1287,6 +1518,26 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get leaveTripConfirm => 'Esci';
+
+  @override
+  String leaveOwesGroup(String amount) {
+    return 'Devi ancora $amount al gruppo';
+  }
+
+  @override
+  String leaveGroupOwesYou(String amount) {
+    return 'Il gruppo ti deve ancora $amount';
+  }
+
+  @override
+  String memberOwesGroup(String name, String amount) {
+    return '$name deve ancora $amount al gruppo';
+  }
+
+  @override
+  String groupOwesMember(String name, String amount) {
+    return 'Il gruppo deve ancora $amount a $name';
+  }
 
   @override
   String get leaveTripDone => 'Sei uscito dal viaggio';

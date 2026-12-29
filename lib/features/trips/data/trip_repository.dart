@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/dates.dart';
 import '../../checklist/data/checklist_repository.dart';
+import '../../expenses/data/expenses_table.dart';
 
 /// Righe di un viaggio che restano fuori da nuove date (vedi
 /// [TripRepository.countOutsideDates]).
@@ -174,6 +175,17 @@ class TripRepository {
     );
   }
 
+  /// Le spese non cancellate del viaggio, senza i rimborsi: per chi le usa
+  /// un rimborso non è una spesa.
+  Future<List<Expense>> _expensesOnly(String tripId) =>
+      (_db.select(_db.expenses)..where(
+            (e) =>
+                e.tripId.equals(tripId) &
+                e.deletedAt.isNull() &
+                e.kind.equalsValue(ExpenseKind.expense),
+          ))
+          .get();
+
   /// Quante tappe, voci dell'itinerario e spese (non cancellate) restano
   /// fuori dai giorni da [start] a [end] compresi. Una tappa è fuori se
   /// l'arrivo o la partenza cadono fuori.
@@ -195,9 +207,7 @@ class TripRepository {
     final items = await (_db.select(
       _db.itineraryItems,
     )..where((i) => i.tripId.equals(tripId) & i.deletedAt.isNull())).get();
-    final expenses = await (_db.select(
-      _db.expenses,
-    )..where((e) => e.tripId.equals(tripId) & e.deletedAt.isNull())).get();
+    final expenses = await _expensesOnly(tripId);
     return OutsideDates(
       stops: stops
           .where((s) => outside(s.arrivalDate) || outside(s.departureDate))
@@ -212,9 +222,7 @@ class TripRepository {
     final items = await (_db.select(
       _db.itineraryItems,
     )..where((i) => i.tripId.equals(tripId) & i.deletedAt.isNull())).get();
-    final expenses = await (_db.select(
-      _db.expenses,
-    )..where((e) => e.tripId.equals(tripId) & e.deletedAt.isNull())).get();
+    final expenses = await _expensesOnly(tripId);
     final documents = await (_db.select(
       _db.documents,
     )..where((d) => d.tripId.equals(tripId) & d.deletedAt.isNull())).get();

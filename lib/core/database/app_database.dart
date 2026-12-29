@@ -57,9 +57,10 @@ class AppDatabase extends _$AppDatabase {
   /// 12. condivisione: tabella `members`, colonne di sincronizzazione,
   ///     trigger di `updated_at`, categorie fisse con ID deterministico;
   /// 13. il trigger dei viaggi ignora le colonne solo locali (archiviare un
-  ///     viaggio non è una modifica da inviare).
+  ///     viaggio non è una modifica da inviare);
+  /// 14. spese di gruppo: `kind` e `split` sulle spese.
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   /// Come passare da una versione all'altra senza perdere i dati.
   ///
@@ -185,6 +186,13 @@ class AppDatabase extends _$AppDatabase {
         if (from == 12) {
           await m.drop(tripsUpdatedAt);
           await m.createTrigger(tripsUpdatedAt);
+        }
+        // Spese di gruppo: solo per chi aveva già le spese (da v8); da
+        // prima la tabella nasce già con le colonne. Il trigger di
+        // `updated_at` scatta su ogni colonna: resta com'è.
+        if (from >= 8 && from < 14) {
+          await m.addColumn(expenses, expenses.kind);
+          await m.addColumn(expenses, expenses.split);
         }
       });
     },

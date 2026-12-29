@@ -1699,6 +1699,306 @@ abstract class AppLocalizations {
   /// **'Questa spesa non esiste più'**
   String get expenseNotFound;
 
+  /// No description provided for @expensePayer.
+  ///
+  /// In it, this message translates to:
+  /// **'Pagato da'**
+  String get expensePayer;
+
+  /// No description provided for @expenseSplit.
+  ///
+  /// In it, this message translates to:
+  /// **'Diviso tra'**
+  String get expenseSplit;
+
+  /// No description provided for @expensePayerNone.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuno'**
+  String get expensePayerNone;
+
+  /// No description provided for @expensePayerYou.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} (tu)'**
+  String expensePayerYou(String name);
+
+  /// No description provided for @splitAllEqual.
+  ///
+  /// In it, this message translates to:
+  /// **'Tutti ({count}) · in parti uguali'**
+  String splitAllEqual(int count);
+
+  /// No description provided for @splitAllShares.
+  ///
+  /// In it, this message translates to:
+  /// **'Tutti ({count}) · per quote'**
+  String splitAllShares(int count);
+
+  /// No description provided for @splitAllAmounts.
+  ///
+  /// In it, this message translates to:
+  /// **'Tutti ({count}) · importi diversi'**
+  String splitAllAmounts(int count);
+
+  /// No description provided for @splitSomeEqual.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 persona} other{{count} persone}} · in parti uguali'**
+  String splitSomeEqual(int count);
+
+  /// No description provided for @splitSomeShares.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 persona} other{{count} persone}} · per quote'**
+  String splitSomeShares(int count);
+
+  /// No description provided for @splitSomeAmounts.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 persona} other{{count} persone}} · importi diversi'**
+  String splitSomeAmounts(int count);
+
+  /// No description provided for @splitNeedsFixing.
+  ///
+  /// In it, this message translates to:
+  /// **'Divisione da sistemare'**
+  String get splitNeedsFixing;
+
+  /// No description provided for @splitModeEqual.
+  ///
+  /// In it, this message translates to:
+  /// **'Parti uguali'**
+  String get splitModeEqual;
+
+  /// No description provided for @splitModeShares.
+  ///
+  /// In it, this message translates to:
+  /// **'Quote'**
+  String get splitModeShares;
+
+  /// No description provided for @splitModeAmounts.
+  ///
+  /// In it, this message translates to:
+  /// **'Importi diversi'**
+  String get splitModeAmounts;
+
+  /// No description provided for @splitLeft.
+  ///
+  /// In it, this message translates to:
+  /// **'Restano {amount}'**
+  String splitLeft(String amount);
+
+  /// No description provided for @splitOver.
+  ///
+  /// In it, this message translates to:
+  /// **'Troppo di {amount}'**
+  String splitOver(String amount);
+
+  /// No description provided for @splitSharesMore.
+  ///
+  /// In it, this message translates to:
+  /// **'Una quota in più a {name}'**
+  String splitSharesMore(String name);
+
+  /// No description provided for @splitSharesLess.
+  ///
+  /// In it, this message translates to:
+  /// **'Una quota in meno a {name}'**
+  String splitSharesLess(String name);
+
+  /// No description provided for @splitAmountOf.
+  ///
+  /// In it, this message translates to:
+  /// **'Importo di {name}'**
+  String splitAmountOf(String name);
+
+  /// No description provided for @splitDone.
+  ///
+  /// In it, this message translates to:
+  /// **'Fatto'**
+  String get splitDone;
+
+  /// No description provided for @exMember.
+  ///
+  /// In it, this message translates to:
+  /// **'Ex membro'**
+  String get exMember;
+
+  /// No description provided for @balancesTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Saldi'**
+  String get balancesTitle;
+
+  /// No description provided for @balancesSeeTransfers.
+  ///
+  /// In it, this message translates to:
+  /// **'Vedi chi dà a chi'**
+  String get balancesSeeTransfers;
+
+  /// No description provided for @balancesNeedsFixing.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, =1{1 spesa da sistemare: non conta} other{{count} spese da sistemare: non contano}}'**
+  String balancesNeedsFixing(int count);
+
+  /// No description provided for @balancesOwnShare.
+  ///
+  /// In it, this message translates to:
+  /// **'La tua parte del viaggio: {amount}'**
+  String balancesOwnShare(String amount);
+
+  /// No description provided for @balancesYouOwe.
+  ///
+  /// In it, this message translates to:
+  /// **'Devi {amount}'**
+  String balancesYouOwe(String amount);
+
+  /// No description provided for @balancesYouAreOwed.
+  ///
+  /// In it, this message translates to:
+  /// **'Ti devono {amount}'**
+  String balancesYouAreOwed(String amount);
+
+  /// No description provided for @balancesYouEven.
+  ///
+  /// In it, this message translates to:
+  /// **'Sei pari'**
+  String get balancesYouEven;
+
+  /// No description provided for @balanceSemanticsGets.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} riceve {amount}'**
+  String balanceSemanticsGets(String name, String amount);
+
+  /// No description provided for @balanceSemanticsGives.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} dà {amount}'**
+  String balanceSemanticsGives(String name, String amount);
+
+  /// No description provided for @balanceSemanticsEven.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} è pari'**
+  String balanceSemanticsEven(String name);
+
+  /// No description provided for @transferSemantics.
+  ///
+  /// In it, this message translates to:
+  /// **'{from} dà a {to} {amount}'**
+  String transferSemantics(String from, String to, String amount);
+
+  /// No description provided for @balancesTransfers.
+  ///
+  /// In it, this message translates to:
+  /// **'Chi dà a chi'**
+  String get balancesTransfers;
+
+  /// No description provided for @balancesMarkSettled.
+  ///
+  /// In it, this message translates to:
+  /// **'Segna come rimborsato'**
+  String get balancesMarkSettled;
+
+  /// No description provided for @balancesEven.
+  ///
+  /// In it, this message translates to:
+  /// **'Siete pari'**
+  String get balancesEven;
+
+  /// No description provided for @balancesTransfer.
+  ///
+  /// In it, this message translates to:
+  /// **'{from} → {to}'**
+  String balancesTransfer(String from, String to);
+
+  /// No description provided for @balancesSettleMax.
+  ///
+  /// In it, this message translates to:
+  /// **'Al massimo {amount}'**
+  String balancesSettleMax(String amount);
+
+  /// No description provided for @expensesFilterNeedsFixing.
+  ///
+  /// In it, this message translates to:
+  /// **'Da sistemare'**
+  String get expensesFilterNeedsFixing;
+
+  /// No description provided for @expensePaidBy.
+  ///
+  /// In it, this message translates to:
+  /// **'Pagato da {name}'**
+  String expensePaidBy(String name);
+
+  /// No description provided for @involvementLent.
+  ///
+  /// In it, this message translates to:
+  /// **'Hai prestato {amount}'**
+  String involvementLent(String amount);
+
+  /// No description provided for @involvementOwes.
+  ///
+  /// In it, this message translates to:
+  /// **'Devi {amount}'**
+  String involvementOwes(String amount);
+
+  /// No description provided for @involvementGave.
+  ///
+  /// In it, this message translates to:
+  /// **'Hai dato {amount}'**
+  String involvementGave(String amount);
+
+  /// No description provided for @involvementReceived.
+  ///
+  /// In it, this message translates to:
+  /// **'Hai ricevuto {amount}'**
+  String involvementReceived(String amount);
+
+  /// No description provided for @settlementTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'{from} → {to} · rimborso'**
+  String settlementTitle(String from, String to);
+
+  /// No description provided for @settlementEdit.
+  ///
+  /// In it, this message translates to:
+  /// **'Rimborso'**
+  String get settlementEdit;
+
+  /// No description provided for @settlementFrom.
+  ///
+  /// In it, this message translates to:
+  /// **'Chi dà'**
+  String get settlementFrom;
+
+  /// No description provided for @settlementTo.
+  ///
+  /// In it, this message translates to:
+  /// **'Chi riceve'**
+  String get settlementTo;
+
+  /// No description provided for @settlementSamePerson.
+  ///
+  /// In it, this message translates to:
+  /// **'Chi dà e chi riceve devono essere diversi'**
+  String get settlementSamePerson;
+
+  /// No description provided for @settlementDelete.
+  ///
+  /// In it, this message translates to:
+  /// **'Elimina rimborso'**
+  String get settlementDelete;
+
+  /// No description provided for @settlementDeleteConfirm.
+  ///
+  /// In it, this message translates to:
+  /// **'Eliminare questo rimborso?'**
+  String get settlementDeleteConfirm;
+
   /// No description provided for @currencyPickerSearch.
   ///
   /// In it, this message translates to:
@@ -2202,6 +2502,30 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Esci'**
   String get leaveTripConfirm;
+
+  /// No description provided for @leaveOwesGroup.
+  ///
+  /// In it, this message translates to:
+  /// **'Devi ancora {amount} al gruppo'**
+  String leaveOwesGroup(String amount);
+
+  /// No description provided for @leaveGroupOwesYou.
+  ///
+  /// In it, this message translates to:
+  /// **'Il gruppo ti deve ancora {amount}'**
+  String leaveGroupOwesYou(String amount);
+
+  /// No description provided for @memberOwesGroup.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} deve ancora {amount} al gruppo'**
+  String memberOwesGroup(String name, String amount);
+
+  /// No description provided for @groupOwesMember.
+  ///
+  /// In it, this message translates to:
+  /// **'Il gruppo deve ancora {amount} a {name}'**
+  String groupOwesMember(String name, String amount);
 
   /// No description provided for @leaveTripDone.
   ///

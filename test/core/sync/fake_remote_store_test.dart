@@ -159,6 +159,35 @@ void main() {
     expect(stored.data['addedBy'], 'ua');
   });
 
+  test('come le regole: una spesa con kind e split non si riscrive senza, '
+      'una vecchia sì', () async {
+    RemoteRow expense(String id, Map<String, Object?> data) => row(
+      id,
+      collection: SyncCollection.expenses,
+      data: {'tripId': 't1', 'amountMinor': 100, ...data},
+    );
+    await store.write([
+      expense('nuova', {'kind': 'expense', 'split': null}),
+      expense('vecchia', {}),
+    ]);
+
+    for (final data in <Map<String, Object?>>[
+      {},
+      {'kind': 'expense'},
+      {'split': null},
+    ]) {
+      await expectLater(
+        store.write([expense('nuova', data)]),
+        throwsA(isA<RemoteRejected>()),
+        reason: '$data',
+      );
+    }
+    await store.write([
+      expense('nuova', {'kind': 'settlement', 'split': '{}'}),
+      expense('vecchia', {'amountMinor': 200}),
+    ]);
+  });
+
   test('come le regole: il viaggio non cambia createdAt', () async {
     final trip = {'createdAt': DateTime.utc(2027, 1, 1), 'title': 'Giappone'};
     await store.write([

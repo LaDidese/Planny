@@ -3,8 +3,12 @@ import 'expenses_table.dart';
 
 /// Calcoli sulle spese per la schermata: funzioni pure, senza database,
 /// come funzioni C che lavorano solo sui parametri.
+///
+/// I rimborsi (`kind == settlement`) sono soldi che passano tra due persone,
+/// non soldi spesi: non entrano in totali e percentuali.
 
-/// Le spese di un giorno e il loro totale nella valuta del viaggio.
+/// Le righe di un giorno (spese e rimborsi) e il totale delle sole spese
+/// nella valuta del viaggio.
 class DayGroup {
   const DayGroup({
     required this.day,
@@ -19,7 +23,8 @@ class DayGroup {
 }
 
 /// Raggruppa le spese per giorno, giorno più recente prima. Dentro un
-/// giorno le spese restano nell'ordine ricevuto.
+/// giorno le spese restano nell'ordine ricevuto. I rimborsi restano nella
+/// lista ma non nel totale del giorno.
 List<DayGroup> groupByDay(List<Expense> expenses) {
   final byDay = <DateTime, List<Expense>>{};
   for (final e in expenses) {
@@ -36,20 +41,24 @@ List<DayGroup> groupByDay(List<Expense> expenses) {
   ];
 }
 
-/// Somma degli importi nella valuta del viaggio.
-int totalBaseMinor(List<Expense> expenses) =>
-    expenses.fold(0, (sum, e) => sum + e.baseAmountMinor);
+/// Le righe che sono soldi spesi: tutte tranne i rimborsi.
+Iterable<Expense> _spending(List<Expense> expenses) =>
+    expenses.where((e) => e.kind != ExpenseKind.settlement);
 
-/// Percentuale intera di ogni categoria sul totale. Ci sono solo le
-/// categorie con importo maggiore di zero; la mappa è vuota se il totale è
-/// zero.
+/// Somma degli importi nella valuta del viaggio, senza i rimborsi.
+int totalBaseMinor(List<Expense> expenses) =>
+    _spending(expenses).fold(0, (sum, e) => sum + e.baseAmountMinor);
+
+/// Percentuale intera di ogni categoria sul totale, senza i rimborsi. Ci sono
+/// solo le categorie con importo maggiore di zero; la mappa è vuota se il
+/// totale è zero.
 ///
 /// Metodo dei resti più grandi: ognuna prende la parte intera, poi i punti
 /// che mancano a 100 vanno a chi ha il resto più grande. Così la somma è
 /// sempre esattamente 100 (tre terzi diventano 34, 33, 33).
 Map<ExpenseCategory, int> percentByCategory(List<Expense> expenses) {
   final amounts = <ExpenseCategory, int>{};
-  for (final e in expenses) {
+  for (final e in _spending(expenses)) {
     amounts[e.category] = (amounts[e.category] ?? 0) + e.baseAmountMinor;
   }
   amounts.removeWhere((_, amount) => amount <= 0);

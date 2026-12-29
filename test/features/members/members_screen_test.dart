@@ -18,6 +18,9 @@ import 'package:tplanner/core/sync/fake_remote_store.dart';
 import 'package:tplanner/core/sync/remote_store.dart';
 import 'package:tplanner/core/sync/sync_providers.dart';
 import 'package:tplanner/features/account/ui/account_screen.dart';
+import 'package:tplanner/features/expenses/data/expense_repository.dart';
+import 'package:tplanner/features/expenses/data/expense_split.dart';
+import 'package:tplanner/features/expenses/data/expenses_table.dart';
 import 'package:tplanner/features/members/data/member_providers.dart';
 import 'package:tplanner/features/members/data/members_table.dart';
 import 'package:tplanner/features/members/ui/members_screen.dart';
@@ -56,6 +59,7 @@ void main() {
     AppUser? user = _anna,
     double textScale = 1,
     List<Object> overrides = const [],
+    String currency = 'JPY',
   }) async {
     auth = FakeAuthService(signedIn: user);
     db = AppDatabase(NativeDatabase.memory());
@@ -66,7 +70,7 @@ void main() {
         startDate: DateTime(2027, 4, 1),
         endDate: DateTime(2027, 4, 15),
         timeZone: 'Asia/Tokyo',
-        baseCurrency: 'JPY',
+        baseCurrency: currency,
       ),
     ))!;
     final router = GoRouter(
@@ -140,7 +144,7 @@ void main() {
   String shownCode(WidgetTester tester) =>
       tester.widget<Text>(find.byKey(const Key('inviteCode'))).data!;
 
-  Future<void> addBruno(WidgetTester tester) async {
+  Future<void> addBruno(WidgetTester tester, {String name = 'Bruno'}) async {
     final now = DateTime.now().toUtc();
     await tester.runAsync(() async {
       await cloud.write([
@@ -152,7 +156,7 @@ void main() {
             'id': 'ub',
             'tripId': tripId,
             'uid': 'ub',
-            'displayName': 'Bruno',
+            'displayName': name,
             'role': 'participant',
             'createdAt': now,
             'updatedAt': now,
@@ -422,6 +426,137 @@ void main() {
     final leave = find.widgetWithText(ListTile, 'Esci dal viaggio');
     await tester.scrollUntilVisible(leave, 100);
     expect(tester.widget<ListTile>(leave).enabled, isFalse);
+    await close(tester);
+  });
+
+  /// Il secondo membro ha pagato 60,00 € divisi a metà con Anna.
+  /// Con [payerId] 'ua' paga Anna, e il saldo si rovescia.
+  Future<void> addExpense(
+    WidgetTester tester, {
+    String name = 'Bruno',
+    String payerId = 'ub',
+  }) async {
+    await tester.runAsync(
+      () => ExpenseRepository(db).createExpense(
+        tripId: tripId,
+        amountMinor: 6000,
+        currency: 'EUR',
+        baseAmountMinor: 6000,
+        fxRateToBase: 1,
+        fxRateDate: DateTime(2027, 4, 2),
+        fxSource: FxSource.identity,
+        category: ExpenseCategory.food,
+        date: DateTime(2027, 4, 2),
+        payerId: payerId,
+        split: ExpenseSplit(
+          payerName: payerId == 'ua' ? 'Anna' : name,
+          mode: SplitMode.equal,
+          members: [
+            const SplitMember(id: 'ua', name: 'Anna'),
+            SplitMember(id: 'ub', name: name),
+          ],
+        ),
+      ),
+    );
+    await settle(tester);
+  }
+
+  /// La riga del saldo aperto, di chiunque sia.
+  final openBalance = find.textContaining(
+    RegExp('(deve|devi) ancora', caseSensitive: false),
+  );
+
+  testWidgets('Esci dal viaggio con un debito: la conferma dice Devi ancora '
+      '30,00 € al gruppo e si può uscire', (tester) async {
+    await open(tester, currency: 'EUR');
+    await share(tester);
+    await addBruno(tester);
+    await addExpense(tester);
+    await becomeParticipant(tester);
+
+    final leave = find.widgetWithText(ListTile, 'Esci dal viaggio');
+    await tester.scrollUntilVisible(leave, 100);
+    await tap(tester, leave);
+
+    expect(find.text('Devi ancora 30,00\u00a0€ al gruppo'), findsOneWidget);
+    await tap(tester, find.widgetWithText(FilledButton, 'Esci'));
+
+    expect(find.text('Sei uscito dal viaggio'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('Togli Marco in credito: la conferma dice Il gruppo deve ancora '
+      '30,00 € a Marco e si può togliere', (tester) async {
+    await open(tester, currency: 'EUR');
+    await share(tester);
+    await addBruno(tester, name: 'Marco');
+    await addExpense(tester, name: 'Marco');
+
+    await tap(tester, find.byTooltip('Togli Marco'));
+
+    expect(
+      find.text('Il gruppo deve ancora 30,00\u00a0€ a Marco'),
+      findsOneWidget,
+    );
+    await tap(tester, find.widgetWithText(FilledButton, 'Togli'));
+
+    expect(find.byTooltip('Togli Marco'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('Esci dal viaggio in credito: Il gruppo ti deve ancora', (
+    tester,
+  ) async {
+    await open(tester, currency: 'EUR');
+    await share(tester);
+    await addBruno(tester);
+    await addExpense(tester, payerId: 'ua');
+    await becomeParticipant(tester);
+
+    final leave = find.widgetWithText(ListTile, 'Esci dal viaggio');
+    await tester.scrollUntilVisible(leave, 100);
+    await tap(tester, leave);
+
+    expect(find.text('Il gruppo ti deve ancora 30,00\u00a0€'), findsOneWidget);
+    await tap(tester, find.text('Annulla'));
+    await close(tester);
+  });
+
+  testWidgets('Togli Marco in debito: Marco deve ancora al gruppo', (
+    tester,
+  ) async {
+    await open(tester, currency: 'EUR');
+    await share(tester);
+    await addBruno(tester, name: 'Marco');
+    await addExpense(tester, name: 'Marco', payerId: 'ua');
+
+    await tap(tester, find.byTooltip('Togli Marco'));
+
+    expect(
+      find.text('Marco deve ancora 30,00\u00a0€ al gruppo'),
+      findsOneWidget,
+    );
+    await tap(tester, find.text('Annulla'));
+    await close(tester);
+  });
+
+  testWidgets('saldo 0: nessuna riga in più', (tester) async {
+    await open(tester, currency: 'EUR');
+    await share(tester);
+    await addBruno(tester);
+
+    await tap(tester, find.byTooltip('Togli Bruno'));
+    expect(find.text('Togliere Bruno?'), findsOneWidget);
+    expect(openBalance, findsNothing);
+    await tap(tester, find.text('Annulla'));
+
+    await becomeParticipant(tester);
+    final leave = find.widgetWithText(ListTile, 'Esci dal viaggio');
+    await tester.scrollUntilVisible(leave, 100);
+    await tap(tester, leave);
+    expect(find.text('Uscire da «Giappone 2027»?'), findsOneWidget);
+    expect(openBalance, findsNothing);
+    await tap(tester, find.text('Annulla'));
     await close(tester);
   });
 

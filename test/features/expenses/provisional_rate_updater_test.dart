@@ -236,6 +236,8 @@ void main() {
         fxSource: FxSource.manual,
         category: ExpenseCategory.food,
         date: DateTime(2030, 4, 3),
+        payerId: null,
+        split: null,
       );
       source.gate!.complete();
 

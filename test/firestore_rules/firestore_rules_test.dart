@@ -362,6 +362,82 @@ void main() {
       });
     });
 
+    group('spese di gruppo', () {
+      const path = 'trips/$trip/expenses/expense-2';
+      final data = expenseData(trip, 'expense-2', participant);
+
+      test('kind ammesso: expense e settlement sì, altro no', () async {
+        final client = as(participant);
+        for (final bad in ['regalo', null, 1]) {
+          expect(await client.set(path, {...data, 'kind': bad}), denied);
+        }
+        expect(await client.set(path, {...data, 'kind': 'expense'}), allowed);
+        expect(
+          await client.update(path, {'kind': 'settlement', 'updatedAt': now}),
+          allowed,
+        );
+        expect(
+          await client.update(path, {'kind': 'regalo', 'updatedAt': now}),
+          denied,
+        );
+      });
+
+      test('split: stringa sì, numero no, oltre 10000 caratteri no', () async {
+        final client = as(participant);
+        expect(await client.set(path, {...data, 'split': 7}), denied);
+        expect(await client.set(path, {...data, 'split': 'x' * 10001}), denied);
+        expect(
+          await client.set(path, {...data, 'split': 'x' * 10000}),
+          allowed,
+        );
+        expect(
+          await client.update(path, {'split': null, 'updatedAt': now}),
+          allowed,
+        );
+        expect(
+          await client.update(path, {'split': 7, 'updatedAt': now}),
+          denied,
+        );
+        expect(
+          await client.update(path, {'split': 'x' * 10001, 'updatedAt': now}),
+          denied,
+        );
+      });
+
+      test('una spesa con kind e split non si riscrive senza '
+          '(telefono 0.12)', () async {
+        final client = as(participant);
+        final full = {...data, 'kind': 'expense', 'split': null};
+        expect(await client.set(path, full), allowed);
+        expect(await client.set(path, data), denied);
+        expect(await client.set(path, {...data, 'kind': 'expense'}), denied);
+        expect(await client.set(path, {...data, 'split': null}), denied);
+        expect(await client.set(path, full), allowed);
+      });
+
+      test('una spesa vecchia senza kind si aggiorna anche senza', () async {
+        // `expense-1` è scritta come dalla 0.12: senza kind né split.
+        expect(
+          await as(participant).set('trips/$trip/expenses/expense-1', {
+            ...expenseData(trip, 'expense-1', participant),
+            'amountMinor': 1500,
+          }),
+          allowed,
+        );
+      });
+
+      test('le altre raccolte non sono toccate', () async {
+        expect(
+          await as(participant).set(stop(trip, 'stop-2'), {
+            ...stopData(trip, 'stop-2'),
+            'kind': 'transport',
+            'split': 7,
+          }),
+          allowed,
+        );
+      });
+    });
+
     group('documenti', () {
       test('si scrive solo un documento comune', () async {
         final client = as(participant);

@@ -19,7 +19,8 @@ Piano: `docs/superpowers/plans/2026-12-26-condivisione.md`, eseguito con un revi
 - [ ] **Davide:** limitare la chiave iOS di Firebase nella console (il repository è pubblico)
 
 ## 2. Dopo la condivisione
-- [ ] Spese di gruppo: chi ha pagato, divisione tra persone, saldi (`payerId`, `ExpenseShare`)
+- [x] Spese di gruppo: chi ha pagato, divisione (parti uguali, quote, importi diversi), saldi, rimborsi e avviso del saldo aperto (`payerId`, `split`)
+  - [ ] **Davide:** OK a pubblicare le regole di Firestore, poi prova con due account (tutti i telefoni del gruppo vanno aggiornati)
 - [ ] Proposte e voti (`lib/features/proposals` è vuota)
 - [ ] Notifiche (Cloud Messaging)
 - [ ] Lingua inglese (oggi c'è solo l'italiano)

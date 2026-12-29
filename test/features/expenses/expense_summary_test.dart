@@ -9,6 +9,7 @@ Expense _expense(
   required DateTime date,
   required int base,
   ExpenseCategory category = ExpenseCategory.food,
+  ExpenseKind kind = ExpenseKind.expense,
 }) {
   final stamp = DateTime.utc(2027, 4, 1);
   return Expense(
@@ -25,6 +26,7 @@ Expense _expense(
     fxProvisional: false,
     category: category,
     date: date,
+    kind: kind,
   );
 }
 
@@ -85,5 +87,35 @@ void main() {
     final day = DateTime.utc(2027, 4, 1);
     expect(percentByCategory([]), isEmpty);
     expect(percentByCategory([_expense('a', date: day, base: 0)]), isEmpty);
+  });
+
+  test('il totale e le percentuali ignorano i rimborsi; il totale del giorno '
+      'anche, ma il rimborso resta nella lista', () {
+    final day = DateTime.utc(2027, 4, 1);
+    final onlySettlement = DateTime.utc(2027, 4, 2);
+    final list = [
+      _expense('a', date: day, base: 500, category: ExpenseCategory.food),
+      _expense(
+        'r',
+        date: day,
+        base: 900,
+        category: ExpenseCategory.other,
+        kind: ExpenseKind.settlement,
+      ),
+      _expense(
+        's',
+        date: onlySettlement,
+        base: 100,
+        category: ExpenseCategory.other,
+        kind: ExpenseKind.settlement,
+      ),
+    ];
+
+    expect(totalBaseMinor(list), 500);
+    expect(percentByCategory(list), {ExpenseCategory.food: 100});
+    final groups = groupByDay(list);
+    expect(groups.map((g) => g.totalBaseMinor), [0, 500]);
+    expect(groups[0].expenses.map((e) => e.id), ['s']);
+    expect(groups[1].expenses.map((e) => e.id), ['a', 'r']);
   });
 }

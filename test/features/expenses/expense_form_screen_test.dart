@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,14 +14,17 @@ import 'package:tplanner/features/documents/data/document_file_store.dart';
 import 'package:tplanner/features/documents/data/document_source_picker.dart';
 import 'package:tplanner/features/expenses/data/expense_providers.dart';
 import 'package:tplanner/features/expenses/data/expense_repository.dart';
+import 'package:tplanner/features/expenses/data/expense_split.dart';
 import 'package:tplanner/features/expenses/data/expenses_table.dart';
 import 'package:tplanner/features/expenses/data/fx_rate_source.dart';
 import 'package:tplanner/features/expenses/data/receipt_files.dart';
 import 'package:tplanner/features/expenses/ui/expense_form_screen.dart';
+import 'package:tplanner/features/members/data/members_table.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/features/trips/data/trip_repository.dart';
 
 import '../../helpers/localized_app.dart';
+import '../../helpers/shared_trip.dart';
 import '../documents/documents_test_helpers.dart';
 
 final _png = base64Decode(
@@ -783,6 +786,497 @@ void main() {
 
       expect((await saved(tester)).single.receiptFileName, isNull);
       expect(receiptFiles(), isEmpty);
+      await close(tester);
+    });
+  });
+
+  group('spese di gruppo', () {
+    /// Viaggio in euro condiviso: questo telefono è di Anna (`ua`), c'è
+    /// anche Marco (`um`).
+    Future<void> prepareShared(WidgetTester tester) async {
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      db = AppDatabase(NativeDatabase.memory());
+      tripId = (await tester.runAsync(() async {
+        final id = await TripRepository(db).createTrip(
+          title: 'Lisbona',
+          destination: 'Lisbona',
+          startDate: DateTime(2030, 4, 1),
+          endDate: DateTime(2030, 4, 14),
+          timeZone: 'Europe/Lisbon',
+          baseCurrency: 'EUR',
+        );
+        await shareTrip(db, id);
+        return id;
+      }))!;
+    }
+
+    Future<String> addShared(
+      WidgetTester tester, {
+      int amountMinor = 3000,
+      String? payerId,
+      String? split,
+    }) async {
+      return (await tester.runAsync(() async {
+        final id = await ExpenseRepository(db).createExpense(
+          tripId: tripId,
+          amountMinor: amountMinor,
+          currency: 'EUR',
+          baseAmountMinor: amountMinor,
+          fxRateToBase: 1,
+          fxRateDate: DateTime.utc(2030, 4, 2),
+          fxSource: FxSource.identity,
+          category: ExpenseCategory.food,
+          date: DateTime(2030, 4, 2),
+        );
+        await (db.update(db.expenses)..where((e) => e.id.equals(id))).write(
+          ExpensesCompanion(payerId: Value(payerId), split: Value(split)),
+        );
+        return id;
+      }))!;
+    }
+
+    Future<void> removeMember(WidgetTester tester, String id) async {
+      await tester.runAsync(
+        () => (db.update(db.members)..where((m) => m.id.equals(id))).write(
+          MembersCompanion(deletedAt: Value(DateTime.utc(2030, 4, 3))),
+        ),
+      );
+    }
+
+    Finder saveButton() =>
+        find.descendant(of: find.byType(AppBar), matching: find.text('Salva'));
+
+    bool saveEnabled(WidgetTester tester) =>
+        tester
+            .widget<TextButton>(
+              find.ancestor(
+                of: saveButton(),
+                matching: find.byType(TextButton),
+              ),
+            )
+            .onPressed !=
+        null;
+
+    Future<void> openSplit(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('expense-split')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> closeSheet(WidgetTester tester) async {
+      await tester.tap(find.text('Fatto'));
+      await tester.pumpAndSettle();
+    }
+
+    Finder splitAmount(String id) => find.byKey(ValueKey('split-amount-$id'));
+
+    Finder person(String id) => find.byKey(ValueKey('split-person-$id'));
+
+    CheckboxListTile checkbox(WidgetTester tester, String id) =>
+        tester.widget<CheckboxListTile>(
+          find.descendant(
+            of: person(id),
+            matching: find.byType(CheckboxListTile),
+          ),
+        );
+
+    ExpenseSplit savedSplit(Expense e) => ExpenseSplit.tryDecode(e.split)!;
+
+    testWidgets('viaggio non condiviso: niente Pagato da né Diviso tra', (
+      tester,
+    ) async {
+      await prepare(tester);
+      await open(tester);
+
+      expect(find.text('Pagato da'), findsNothing);
+      expect(find.text('Diviso tra'), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets(
+      'nuova spesa condivisa: salvo solo l’importo → payerId mio, split equal su tutti',
+      (tester) async {
+        await prepareShared(tester);
+        await open(tester);
+
+        expect(find.text('Pagato da'), findsOneWidget);
+        expect(find.text('Anna (tu)'), findsOneWidget);
+        expect(find.text('Tutti (2) · in parti uguali'), findsOneWidget);
+        await tester.enterText(amountField(), '30');
+        await chooseCategory(tester, 'Cibo');
+        await tapSave(tester);
+
+        final e = (await saved(tester)).single;
+        expect(e.payerId, 'ua');
+        expect(
+          savedSplit(e),
+          const ExpenseSplit(
+            payerName: 'Anna',
+            mode: SplitMode.equal,
+            members: [
+              SplitMember(id: 'ua', name: 'Anna'),
+              SplitMember(id: 'um', name: 'Marco'),
+            ],
+          ),
+        );
+        await close(tester);
+      },
+    );
+
+    testWidgets('Pagato da: scelgo Marco dal foglio', (tester) async {
+      await prepareShared(tester);
+      await open(tester);
+
+      await tester.enterText(amountField(), '30');
+      await chooseCategory(tester, 'Cibo');
+      await tester.tap(find.byKey(const ValueKey('expense-payer')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Marco'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      await tapSave(tester);
+
+      final e = (await saved(tester)).single;
+      expect(e.payerId, 'um');
+      expect(savedSplit(e).payerName, 'Marco');
+      await close(tester);
+    });
+
+    testWidgets(
+      'Importi diversi: con 700+200 su 1000 Salva è disabilitato e si legge Restano 1,00 €; con 700+300 salva',
+      (tester) async {
+        await prepareShared(tester);
+        await open(tester);
+
+        await tester.enterText(amountField(), '10');
+        await chooseCategory(tester, 'Cibo');
+        await openSplit(tester);
+        await tester.tap(find.text('Importi diversi'));
+        await tester.pumpAndSettle();
+        await tester.enterText(splitAmount('ua'), '7');
+        await tester.enterText(splitAmount('um'), '2');
+        await tester.pump();
+        expect(find.text('Restano ${formatMoney(100, 'EUR')}'), findsWidgets);
+        await closeSheet(tester);
+        expect(saveEnabled(tester), isFalse);
+        expect(find.text('Restano ${formatMoney(100, 'EUR')}'), findsOneWidget);
+
+        await openSplit(tester);
+        await tester.enterText(splitAmount('um'), '4');
+        await tester.pump();
+        expect(find.text('Troppo di ${formatMoney(100, 'EUR')}'), findsWidgets);
+        await tester.enterText(splitAmount('um'), '3');
+        await tester.pump();
+        await closeSheet(tester);
+        expect(saveEnabled(tester), isTrue);
+        expect(find.text('Tutti (2) · importi diversi'), findsOneWidget);
+        await tapSave(tester);
+
+        final split = savedSplit((await saved(tester)).single);
+        expect(split.mode, SplitMode.amounts);
+        expect(
+          {for (final m in split.members) m.id: m.amountMinor},
+          {'ua': 700, 'um': 300},
+        );
+        await close(tester);
+      },
+    );
+
+    testWidgets(
+      'Importi diversi, poi l’importo passa a 1200: Salva torna disabilitato',
+      (tester) async {
+        await prepareShared(tester);
+        await open(tester);
+
+        await tester.enterText(amountField(), '10');
+        await chooseCategory(tester, 'Cibo');
+        await openSplit(tester);
+        await tester.tap(find.text('Importi diversi'));
+        await tester.pumpAndSettle();
+        await tester.enterText(splitAmount('ua'), '7');
+        await tester.enterText(splitAmount('um'), '3');
+        await closeSheet(tester);
+        expect(saveEnabled(tester), isTrue);
+
+        await tester.enterText(amountField(), '12');
+        await tester.pump();
+        expect(saveEnabled(tester), isFalse);
+        expect(find.text('Restano ${formatMoney(200, 'EUR')}'), findsOneWidget);
+        await tester.tap(saveButton(), warnIfMissed: false);
+        await settleIo(tester);
+        expect(await saved(tester), isEmpty);
+        await close(tester);
+      },
+    );
+
+    testWidgets(
+      'Importi diversi 7,00 + 3,00 su 10,00 €, poi la valuta passa a JPY: Salva disabilitato',
+      (tester) async {
+        await prepareShared(tester);
+        source.rate = 160;
+        await open(tester);
+
+        await tester.enterText(amountField(), '10,00');
+        await chooseCategory(tester, 'Cibo');
+        await openSplit(tester);
+        await tester.tap(find.text('Importi diversi'));
+        await tester.pumpAndSettle();
+        await tester.enterText(splitAmount('ua'), '7,00');
+        await tester.enterText(splitAmount('um'), '3,00');
+        await closeSheet(tester);
+        expect(saveEnabled(tester), isTrue);
+
+        await chooseCurrency(tester, 'JPY');
+        expect(saveEnabled(tester), isFalse);
+        await tester.tap(saveButton(), warnIfMissed: false);
+        await settleIo(tester);
+        expect(await saved(tester), isEmpty);
+        await close(tester);
+      },
+    );
+
+    testWidgets('Importi diversi con importo 0: Salva disabilitato', (
+      tester,
+    ) async {
+      await prepareShared(tester);
+      await open(tester);
+
+      await tester.enterText(amountField(), '0');
+      await chooseCategory(tester, 'Cibo');
+      await openSplit(tester);
+      await tester.tap(find.text('Importi diversi'));
+      await tester.pumpAndSettle();
+      await tester.enterText(splitAmount('ua'), '0');
+      await tester.enterText(splitAmount('um'), '0');
+      await closeSheet(tester);
+
+      expect(saveEnabled(tester), isFalse);
+      await close(tester);
+    });
+
+    testWidgets(
+      'Quote: Davide 2, Marco 1 su 100,00 € → accanto 66,66 € e 33,33 €; salva mode shares',
+      (tester) async {
+        await prepareShared(tester);
+        await tester.runAsync(
+          () => addMember(db, tripId, 'ud', 'Davide', MemberRole.participant),
+        );
+        await open(tester);
+
+        await tester.enterText(amountField(), '100');
+        await chooseCategory(tester, 'Cibo');
+        await openSplit(tester);
+        await tester.tap(find.text('Quote'));
+        await tester.pumpAndSettle();
+        // Paga Anna, che non è nella divisione: il centesimo che avanza è
+        // suo e non si vede accanto agli altri.
+        await tester.tap(person('ua'));
+        await tester.pump();
+        await tester.tap(find.byTooltip('Una quota in più a Davide'));
+        await tester.pump();
+
+        expect(find.text(formatMoney(6666, 'EUR')), findsOneWidget);
+        expect(find.text(formatMoney(3333, 'EUR')), findsOneWidget);
+        await closeSheet(tester);
+        expect(find.text('2 persone · per quote'), findsOneWidget);
+        await tapSave(tester);
+
+        final split = savedSplit((await saved(tester)).single);
+        expect(split.mode, SplitMode.shares);
+        expect(
+          {for (final m in split.members) m.id: m.shares},
+          {'ud': 2, 'um': 1},
+        );
+        await close(tester);
+      },
+    );
+
+    testWidgets('Diviso tra: l’ultimo spuntato non si toglie', (tester) async {
+      await prepareShared(tester);
+      await open(tester);
+
+      await openSplit(tester);
+      await tester.tap(person('ua'));
+      await tester.pump();
+      final last = checkbox(tester, 'um');
+      expect(last.value, isTrue);
+      expect(last.onChanged, isNull);
+      await close(tester);
+    });
+
+    testWidgets(
+      'spesa con un ex membro: è spuntato e in grigio; tolto non torna; cambiando solo l’importo split resta con le stesse persone',
+      (tester) async {
+        await prepareShared(tester);
+        await tester.runAsync(
+          () => addMember(db, tripId, 'ul', 'Luca', MemberRole.participant),
+        );
+        await removeMember(tester, 'ul');
+        const stored = ExpenseSplit(
+          payerName: 'Luca',
+          mode: SplitMode.equal,
+          members: [
+            SplitMember(id: 'ua', name: 'Anna'),
+            SplitMember(id: 'ul', name: 'Luca'),
+            SplitMember(id: 'um', name: 'Marco'),
+          ],
+        );
+        final id = await addShared(
+          tester,
+          payerId: 'ul',
+          split: stored.encode(),
+        );
+
+        // Solo l'importo: stesse persone, ex pagatore compreso.
+        await open(tester, expenseId: id);
+        expect(find.text('Luca'), findsOneWidget, reason: 'ex pagatore');
+        await tester.enterText(amountField(), '45');
+        await tapSave(tester);
+        var e = (await saved(tester)).single;
+        expect(e.amountMinor, 4500);
+        expect(e.payerId, 'ul');
+        expect(savedSplit(e), stored);
+
+        await open(tester, expenseId: id);
+        await openSplit(tester);
+        final luca = checkbox(tester, 'ul');
+        expect(luca.value, isTrue);
+        final colors = Theme.of(tester.element(person('ul'))).colorScheme;
+        expect(
+          tester
+              .widget<Text>(
+                find.descendant(of: person('ul'), matching: find.text('Luca')),
+              )
+              .style
+              ?.color,
+          colors.onSurfaceVariant,
+        );
+        await tester.tap(person('ul'));
+        await tester.pump();
+        expect(person('ul'), findsNothing, reason: 'tolto, non si rimette');
+        await closeSheet(tester);
+        await tapSave(tester);
+
+        e = (await saved(tester)).single;
+        expect(savedSplit(e).members.map((m) => m.id), ['ua', 'um']);
+        expect(e.payerId, 'ul', reason: 'l’ex pagatore resta');
+        await close(tester);
+      },
+    );
+
+    testWidgets(
+      'spesa vecchia senza pagatore: Nessuno; salvare senza sceglierlo lascia null',
+      (tester) async {
+        await prepareShared(tester);
+        final id = await addShared(tester);
+        await open(tester, expenseId: id);
+
+        expect(find.text('Nessuno'), findsOneWidget);
+        await tester.enterText(amountField(), '45');
+        await tapSave(tester);
+
+        final e = (await saved(tester)).single;
+        expect(e.amountMinor, 4500);
+        expect(e.payerId, isNull);
+        expect(e.split, isNull);
+        await close(tester);
+      },
+    );
+
+    testWidgets(
+      'spesa vecchia: scelto il pagatore, divisione in parti uguali su tutti',
+      (tester) async {
+        await prepareShared(tester);
+        final id = await addShared(tester);
+        await open(tester, expenseId: id);
+
+        await tester.tap(find.byKey(const ValueKey('expense-payer')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text('Marco'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tapSave(tester);
+
+        final e = (await saved(tester)).single;
+        expect(e.payerId, 'um');
+        expect(savedSplit(e).mode, SplitMode.equal);
+        expect(savedSplit(e).members.map((m) => m.id), ['ua', 'um']);
+        await close(tester);
+      },
+    );
+
+    testWidgets(
+      'divisione illeggibile: cambiando solo l’importo payerId e split restano',
+      (tester) async {
+        await prepareShared(tester);
+        final id = await addShared(
+          tester,
+          payerId: 'um',
+          split: '{"futuro":true}',
+        );
+        await open(tester, expenseId: id);
+
+        expect(find.text('Divisione da sistemare'), findsOneWidget);
+        expect(find.text('Tutti (2) · in parti uguali'), findsNothing);
+        await tester.enterText(amountField(), '45');
+        await tapSave(tester);
+
+        final e = (await saved(tester)).single;
+        expect(e.amountMinor, 4500);
+        expect(e.payerId, 'um');
+        expect(e.split, '{"futuro":true}');
+        await close(tester);
+      },
+    );
+
+    testWidgets(
+      'divisione illeggibile: aperto il foglio si salva la proposta in parti uguali',
+      (tester) async {
+        await prepareShared(tester);
+        final id = await addShared(
+          tester,
+          payerId: 'um',
+          split: '{"futuro":true}',
+        );
+        await open(tester, expenseId: id);
+
+        await openSplit(tester);
+        await closeSheet(tester);
+        expect(find.text('Tutti (2) · in parti uguali'), findsOneWidget);
+        await tapSave(tester);
+
+        final e = (await saved(tester)).single;
+        expect(e.payerId, 'um');
+        expect(savedSplit(e).mode, SplitMode.equal);
+        expect(savedSplit(e).members.map((m) => m.id), ['ua', 'um']);
+        await close(tester);
+      },
+    );
+
+    testWidgets('membri non ancora sul telefono: pagatore senza divisione '
+        'resta salvando', (tester) async {
+      await prepareShared(tester);
+      final id = await addShared(tester, payerId: 'um');
+      // Il viaggio è condiviso ma le righe dei membri non ci sono ancora.
+      await tester.runAsync(() => db.delete(db.members).go());
+      await open(tester, expenseId: id);
+
+      await tester.enterText(amountField(), '45');
+      await tester.pump();
+      await tapSave(tester);
+
+      final e = (await saved(tester)).single;
+      expect(e.amountMinor, 4500);
+      expect(e.payerId, 'um');
+      expect(e.split, isNull);
       await close(tester);
     });
   });
