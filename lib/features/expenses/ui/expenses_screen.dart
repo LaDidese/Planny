@@ -114,6 +114,16 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         waiting(elsewhere) ||
         (shared && (waiting(members) || waiting(removed)));
 
+    // Il filtro vale finché c'è qualcosa da sistemare; poi si spegne (anche
+    // se l'elenco si svuota), così una spesa da sistemare arrivata più tardi
+    // non lo riaccende da sola. (Solo un campo, senza setState: questo build
+    // lo usa già spento.)
+    if (_onlyNeedsFixing &&
+        expenses.hasValue &&
+        !expenses.requireValue.any(needsFixing)) {
+      _onlyNeedsFixing = false;
+    }
+
     final Widget body;
     if (expenses.hasError || trip.hasError) {
       final error = expenses.hasError ? expenses.error : trip.error;
@@ -138,10 +148,6 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               exMember: l10n.exMember,
             )
           : null;
-      // Il filtro vale finché c'è qualcosa da sistemare; poi si spegne, così
-      // una spesa da sistemare arrivata più tardi non lo riaccende da sola.
-      // (Solo un campo, senza setState: questo build lo usa già spento.)
-      if (_onlyNeedsFixing && !all.any(needsFixing)) _onlyNeedsFixing = false;
       final filtering = people != null && _onlyNeedsFixing;
       final list = filtering ? all.where(needsFixing).toList() : all;
       body = ContentInsets(

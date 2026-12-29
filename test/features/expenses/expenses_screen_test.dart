@@ -631,6 +631,32 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('elenco svuotato con il filtro acceso: il filtro si spegne', (
+      tester,
+    ) async {
+      await prepareGroup(
+        tester,
+        () => addGroupExpense(db, tripId, amountMinor: 500, payerId: null),
+      );
+      await openTall(tester);
+      await tester.tap(find.text('1 spesa da sistemare: non conta'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(InputChip), findsOneWidget);
+
+      await tester.runAsync(() => db.delete(db.expenses).go());
+      await _settle(tester);
+      expect(find.byType(ExpenseTile), findsNothing);
+
+      // Una nuova spesa da sistemare non riaccende il filtro.
+      await tester.runAsync(
+        () => addGroupExpense(db, tripId, amountMinor: 900, payerId: null),
+      );
+      await _settle(tester);
+      expect(find.byType(ExpenseTile), findsOneWidget);
+      expect(find.byType(InputChip), findsNothing);
+      await close(tester);
+    });
+
     testWidgets('il rimborso nell’elenco: Marco → Davide · rimborso, fuori '
         'dal totale del giorno', (tester) async {
       await prepareGroup(tester, () async {

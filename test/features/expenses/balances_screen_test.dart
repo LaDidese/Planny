@@ -11,7 +11,9 @@ import 'package:tplanner/core/money/money.dart';
 import 'package:tplanner/core/utils/clock.dart';
 import 'package:tplanner/features/expenses/data/expense_repository.dart';
 import 'package:tplanner/features/expenses/data/expenses_table.dart';
+import 'package:tplanner/features/expenses/ui/balances_card.dart';
 import 'package:tplanner/features/expenses/ui/balances_screen.dart';
+import 'package:tplanner/features/expenses/ui/expense_form_screen.dart';
 import 'package:tplanner/features/expenses/ui/settlement_form_screen.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 
@@ -368,5 +370,46 @@ void main() {
     );
     expect(row!.payerId, 'ug');
     await close(tester);
+  });
+  testWidgets('pagina di una riga non ancora arrivata: quando arriva un '
+      'rimborso si apre il modulo del rimborso', (tester) async {
+    late Expense row;
+    await prepare(tester, () async {
+      final id = await addGroupSettlement(
+        db,
+        tripId,
+        fromId: 'um',
+        toId: 'ud',
+        amountMinor: 1000,
+      );
+      row = await (db.select(
+        db.expenses,
+      )..where((e) => e.id.equals(id))).getSingle();
+      await db.delete(db.expenses).go();
+    });
+    await open(tester, '/trips/$tripId/expenses/${row.id}');
+    expect(find.text('Questa spesa non esiste più'), findsOneWidget);
+
+    // La riga arriva con la sincronizzazione.
+    await tester.runAsync(() => db.into(db.expenses).insert(row));
+    await settle(tester);
+
+    expect(find.byType(SettlementFormScreen), findsOneWidget);
+    expect(find.byType(ExpenseFormScreen), findsNothing);
+    expect(tester.takeException(), isNull);
+    await close(tester);
+  });
+
+  test('saldi a parità di importo e di nome: ordine per id', () {
+    String sameName(String id) => 'Marco';
+    for (final balances in [
+      {'ua': -500, 'ub': -500},
+      {'ub': -500, 'ua': -500},
+    ]) {
+      expect(sortedBalances(balances, sameName).map((e) => e.key), [
+        'ua',
+        'ub',
+      ]);
+    }
   });
 }

@@ -54,7 +54,8 @@ String formatBalance(int amountMinor, String currency) {
 
 /// Le persone di [balances] nell'ordine della scheda: prima chi riceve, poi
 /// chi dà, ognuno dall'importo più grande (come nella specifica: +42,10,
-/// −30,00, −12,10); chi è a zero in fondo. A parità di importo, per nome.
+/// −30,00, −12,10); chi è a zero in fondo. A parità di importo, per nome e
+/// poi per id, così l'ordine è lo stesso su ogni telefono.
 List<MapEntry<String, int>> sortedBalances(
   Map<String, int> balances,
   String Function(String id) nameOf,
@@ -65,7 +66,11 @@ List<MapEntry<String, int>> sortedBalances(
     if (byGroup != 0) return byGroup;
     final bySize = b.value.abs().compareTo(a.value.abs());
     if (bySize != 0) return bySize;
-    return nameOf(a.key).toLowerCase().compareTo(nameOf(b.key).toLowerCase());
+    final byName = nameOf(a.key)
+        .toLowerCase()
+        .compareTo(nameOf(b.key).toLowerCase());
+    if (byName != 0) return byName;
+    return a.key.compareTo(b.key);
   });
 }
 

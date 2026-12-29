@@ -93,6 +93,8 @@ class FakeRemoteStore implements RemoteStore {
   /// Come le regole sulle spese: se la riga ha `kind` o `split`, chi la
   /// riscrive non li può togliere (la 0.12 riscrive la spesa senza questi
   /// campi).
+  /// Il finto applica solo questo (`keepsSplit`), non `validExpense`: il codec
+  /// non può produrre `kind` o `split` non validi.
   void _checkKept(RemoteRow row) {
     if (row.collection != SyncCollection.expenses) return;
     final before = _rows[(row.collection, row.tripId, row.id)]?.data;

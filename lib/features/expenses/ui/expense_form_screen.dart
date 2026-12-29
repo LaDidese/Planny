@@ -166,7 +166,9 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     Expense? expense;
     if (_isEdit) {
       expense = ref.read(expenseProvider(widget.expenseId!)).value;
-      if (expense == null) return;
+      // Un rimborso arrivato dopo l'apertura ha il suo modulo: ci pensa
+      // ExpenseEditScreen.
+      if (expense == null || expense.kind == ExpenseKind.settlement) return;
     }
     _filling = true;
     final used = await _repo.usedCurrencies(widget.tripId);
@@ -291,9 +293,10 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   );
 
   /// Chi ha pagato e la divisione restano quelli salvati: viaggio non
-  /// condiviso, pagatore mai scelto, o divisione illeggibile non toccata.
+  /// condiviso, membri non ancora sul telefono (nessuna divisione da
+  /// proporre), pagatore mai scelto, o divisione illeggibile non toccata.
   bool get _keepPayerAndSplit {
-    if (!_shared) return true;
+    if (!_shared || _draft == null) return true;
     if (!_isEdit) return false;
     if (_payerId == null) return true;
     return _storedUnreadable && _untouchedGroup;

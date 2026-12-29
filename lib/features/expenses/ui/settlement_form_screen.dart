@@ -25,8 +25,10 @@ import 'payer_sheet.dart';
 
 /// La pagina di una riga salvata (`/trips/:tripId/expenses/:expenseId`): il
 /// modulo del rimborso se la riga è un rimborso, altrimenti quello della
-/// spesa. Deciso una volta, alla prima lettura: eliminando la riga il
-/// modulo non cambia mentre si chiude.
+/// spesa. Deciso una volta, alla prima lettura che trova la riga:
+/// eliminandola il modulo non cambia mentre si chiude. Finché la riga non
+/// c'è, il modulo della spesa dice che non esiste, e se poi arriva con la
+/// sincronizzazione si decide allora.
 class ExpenseEditScreen extends ConsumerStatefulWidget {
   const ExpenseEditScreen({
     super.key,
@@ -43,6 +45,9 @@ class ExpenseEditScreen extends ConsumerStatefulWidget {
 
 class _ExpenseEditScreenState extends ConsumerState<ExpenseEditScreen> {
   ExpenseKind? _kind;
+
+  /// La riga per ora non c'è: il tipo resta da decidere.
+  bool _missing = false;
   bool _built = false;
   ProviderSubscription<AsyncValue<Expense?>>? _subscription;
 
@@ -60,6 +65,7 @@ class _ExpenseEditScreenState extends ConsumerState<ExpenseEditScreen> {
     if (oldWidget.expenseId != widget.expenseId) {
       _subscription?.close();
       _kind = null;
+      _missing = false;
       _listen();
     }
   }
@@ -76,20 +82,27 @@ class _ExpenseEditScreenState extends ConsumerState<ExpenseEditScreen> {
       expense,
     ) {
       if (_kind != null) return;
-      // Una riga che non c'è (o un errore) va al modulo della spesa, che
-      // dice "Questa spesa non esiste più".
+      // Un errore va al modulo della spesa. Una riga che non c'è ci va senza
+      // decidere il tipo: potrebbe essere un rimborso non ancora arrivato.
       final kind = switch (expense) {
-        AsyncData(:final value) => value?.kind ?? ExpenseKind.expense,
+        AsyncData(:final value) => value?.kind,
         AsyncError() => ExpenseKind.expense,
         _ => null,
       };
-      if (kind == null) return;
-      // Dentro initState o didUpdateWidget (fireImmediately) basta il
-      // campo: il build arriva subito dopo. Altrimenti serve setState.
-      if (_built && mounted) {
-        setState(() => _kind = kind);
-      } else {
+      final missing = expense is AsyncData<Expense?> && expense.value == null;
+      if (kind == null && !missing) return;
+      void apply() {
         _kind = kind;
+        _missing = missing;
+      }
+
+      // Dentro initState o didUpdateWidget (fireImmediately) il build arriva
+      // comunque; chiamare setState in didUpdateWidget è innocuo. Dopo il
+      // primo build, per le notifiche successive, setState serve.
+      if (_built && mounted) {
+        setState(apply);
+      } else {
+        apply();
       }
     }, fireImmediately: true);
   }
@@ -97,7 +110,7 @@ class _ExpenseEditScreenState extends ConsumerState<ExpenseEditScreen> {
   @override
   Widget build(BuildContext context) {
     _built = true;
-    return switch (_kind) {
+    return switch (_kind ?? (_missing ? ExpenseKind.expense : null)) {
       // La chiave: un'altra riga vuol dire un modulo nuovo, mai riusato.
       ExpenseKind.settlement => SettlementFormScreen(
         key: ValueKey(widget.expenseId),

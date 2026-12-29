@@ -1260,5 +1260,24 @@ void main() {
         await close(tester);
       },
     );
+
+    testWidgets('membri non ancora sul telefono: pagatore senza divisione '
+        'resta salvando', (tester) async {
+      await prepareShared(tester);
+      final id = await addShared(tester, payerId: 'um');
+      // Il viaggio è condiviso ma le righe dei membri non ci sono ancora.
+      await tester.runAsync(() => db.delete(db.members).go());
+      await open(tester, expenseId: id);
+
+      await tester.enterText(amountField(), '45');
+      await tester.pump();
+      await tapSave(tester);
+
+      final e = (await saved(tester)).single;
+      expect(e.amountMinor, 4500);
+      expect(e.payerId, 'um');
+      expect(e.split, isNull);
+      await close(tester);
+    });
   });
 }

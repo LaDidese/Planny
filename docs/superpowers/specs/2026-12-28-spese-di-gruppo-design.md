@@ -161,9 +161,9 @@ Diviso tra       Tutti (4) · in parti uguali   ›
 
 ### Formato di `split` (JSON in una colonna `TEXT`)
 ```json
-{"mode":"equal","members":[{"id":"uidA","name":"Davide"},{"id":"uidB","name":"Marco"}]}
-{"mode":"amounts","members":[{"id":"uidA","name":"Davide","amountMinor":1500},…]}
-{"mode":"shares","members":[{"id":"uidA","name":"Davide","shares":2},…]}
+{"payerName":"Davide","mode":"equal","members":[{"id":"uidA","name":"Davide"},{"id":"uidB","name":"Marco"}]}
+{"payerName":"Davide","mode":"amounts","members":[{"id":"uidA","name":"Davide","amountMinor":1500},…]}
+{"payerName":"Davide","mode":"shares","members":[{"id":"uidA","name":"Davide","shares":2},…]}
 ```
 
 - **`amountMinor`**: è nella **valuta pagata** (`currency`), e la somma è
