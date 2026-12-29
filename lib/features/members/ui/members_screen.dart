@@ -343,13 +343,27 @@ class _MemberTile extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final service = ref.read(sharingServiceProvider);
     final busy = ref.read(sharingBusyProvider.notifier);
+    // C'è già: la pagina Membri lo tiene d'occhio.
+    final trip = ref.read(tripProvider(member.tripId)).value;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         // Con il testo grande il contenuto scorre.
         scrollable: true,
         title: Text(l10n.memberRemoveTitle(member.displayName)),
-        content: Text(l10n.memberRemoveBody),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.memberRemoveBody),
+            if (trip != null)
+              OpenBalanceNotice(
+                trip: trip,
+                uid: member.uid,
+                name: member.displayName,
+              ),
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),

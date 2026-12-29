@@ -2461,6 +2461,18 @@ abstract class AppLocalizations {
   /// **'Esci'**
   String get leaveTripConfirm;
 
+  /// No description provided for @leaveOpenBalance.
+  ///
+  /// In it, this message translates to:
+  /// **'Hai ancora un saldo di {amount}'**
+  String leaveOpenBalance(String amount);
+
+  /// No description provided for @memberOpenBalance.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} ha ancora un saldo di {amount}'**
+  String memberOpenBalance(String name, String amount);
+
   /// No description provided for @leaveTripDone.
   ///
   /// In it, this message translates to:

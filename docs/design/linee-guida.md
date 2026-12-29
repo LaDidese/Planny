@@ -353,6 +353,11 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
   `AlertDialog` "Uscire da «…»?" con "Annulla" (`TextButton`) ed "Esci"
   (`FilledButton` `error`/`onError`). Serve la rete. Finché il ruolo non si
   conosce, "Elimina viaggio" è disattivato.
+- **Saldo aperto:** se chi esce ha un saldo diverso da zero nelle spese, sotto
+  il testo della conferma (16 di stacco, stesso stile) c'è "Hai ancora un saldo
+  di −30,00 €"; con "Togli", "Marco ha ancora un saldo di +30,00 €". Segno e
+  formato della card Saldi. Avvisa soltanto: i pulsanti restano attivi. Vale
+  per ogni conferma di uscita (anche lo scorrimento in I miei viaggi).
 
 ### Condividere e Membri
 - In Altro, sopra le impostazioni: **"Condividi viaggio"** (`group_add_outlined`);
@@ -382,7 +387,8 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
   sottotitolo "Organizzatore" (che è il primo; gli altri per nome).
   L'organizzatore ha su ogni altro membro l'`IconButton`
   `person_remove_outlined`, con `AlertDialog` e `FilledButton`
-  `error`/`onError`. Tolto il membro, SnackBar "Hai tolto … Con un nuovo
+  `error`/`onError` (con il saldo aperto, la riga in più di Impostazioni del
+  viaggio). Tolto il membro, SnackBar "Hai tolto … Con un nuovo
   codice non potrà rientrare" con l'azione "Nuovo codice" e la crocetta
   (resta finché non si sceglie; uscendo dalla pagina Membri si chiude).
 - **Esci dal viaggio** (chi non è l'organizzatore): in fondo alla pagina, un

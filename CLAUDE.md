@@ -56,6 +56,9 @@ Specifica: `docs/superpowers/specs/2026-12-26-condivisione-design.md`.
 - I documenti **personali non lasciano mai il telefono**; i **file non si sincronizzano**: degli
   altri arriva la riga con "File sul telefono di <nome>". Mai nel cloud: `fx_rates`,
   `app_settings`, `archivedAt` (archiviare è personale), `coverImage` (è il percorso di un file).
+- Spese: le regole non lasciano togliere `kind` e `split` da una spesa che li ha, perché una
+  versione vecchia (0.12) riscrive la riga intera: tutti i telefoni di un gruppo vanno aggiornati
+  prima di usare le spese di gruppo.
 - Uscendo dall'account i viaggi condivisi restano sul telefono, in pausa; con un altro account
   spariscono (l'app avvisa prima).
 - Telefono nuovo o app reinstallata: i viaggi dell'account che il telefono non ha affatto si
@@ -76,7 +79,7 @@ Specifica: `docs/superpowers/specs/2026-12-26-condivisione-design.md`.
 
 ## Modello dei dati (prima versione)
 Le tabelle sincronizzate (viaggi, membri, tappe, voci, categorie, voci della checklist, spese,
-documenti) hanno anche `pushedAt?`, solo locale: l'ultimo `updatedAt` inviato. Schema Drift 13.
+documenti) hanno anche `pushedAt?`, solo locale: l'ultimo `updatedAt` inviato. Schema Drift 14.
 - `Trip`: id, title, destination, startDate, endDate, timeZone, baseCurrency, coverImage?, archivedAt?, sharedAt?, accountUid?, remoteRemovedAt?
   - `sharedAt` (quando è stato condiviso), `accountUid` (con quale account) e `remoteRemovedAt`
     (tolto o eliminato da un altro) restano sul telefono, come `pushedAt`
@@ -96,12 +99,20 @@ documenti) hanno anche `pushedAt?`, solo locale: l'ultimo `updatedAt` inviato. S
   - due per viaggio, fisse ("Preparazione viaggio" e "Durante il viaggio"); `name` contiene il valore di `kind`
 - `Expense`: id, tripId, amountMinor, currency, baseAmountMinor, fxRateToBase, fxRateDate,
   fxSource (`identity` | `ecb` | `market` | `manual`), fxProvisional (cambio di riserva: si aggiorna da solo quando c'è rete), category (`food` | `transport` | `lodging` | `activities` | `shopping` | `other`),
-  date, note?, receiptFileName? (relativo alla cartella `receipts/`), payerId? (vuoto finché non ci sono le spese di gruppo), addedBy?
+  date, note?, receiptFileName? (relativo alla cartella `receipts/`), kind (`expense` | `settlement`, cioè un rimborso), payerId?, split?, addedBy?
+  - `payerId` (uid di chi ha pagato) e `split` si usano solo nei viaggi condivisi
+  - `split`: testo JSON con `payerName`, `mode` (`equal` | `amounts` | `shares`) e `members`
+    ordinati per `id` (`id`, `name`, più `amountMinor` nella valuta pagata o `shares` da 1 in su)
+  - divisione esatta: ogni quota per difetto, i centesimi avanzati a chi ha pagato; il saldo è
+    pagato meno quote (somma sempre 0); i conti sono in `lib/features/expenses/data/balances.dart`
+  - un rimborso è una spesa pagata da chi dà e divisa tutta su chi riceve, nella valuta del
+    viaggio (cambio 1, categoria `other`); non entra in totali, percentuali e cambi provvisori
   - `addedBy` (uid): messo alla creazione nei viaggi condivisi, e alla prima condivisione sulle
     righe mai inviate; dopo non cambia mai
   - importi interi in unità minori; il cambio è un `double` (un rapporto); convertito con `.round()`
+  - niente tabella `ExpenseShare`: la divisione sta nella riga della spesa, così pagatore e
+    divisione si sincronizzano insieme
 - `FxRate`: id, fromCurrency, toCurrency, rateDate, rate (cambi BCE e di mercato salvati, uno per coppia e giorno: riserva offline)
-- `ExpenseShare`: expenseId, memberId, shareMinor (non ancora nel codice)
 - `Document`: id, tripId, title, kind (`pdf` | `image`),
   fileName (relativo alla cartella `documents/` dell'app, es. `<id>.pdf`), itemId? (voce dell'itinerario collegata), checklistItemId? (voce della checklist collegata), expiresAt? (non usato per ora), shared, addedBy?
   - `shared`: comune (visibile ai membri) o personale, di default personale; `addedBy` come nelle spese
@@ -163,7 +174,8 @@ Ogni funzionalità ha due sottocartelle:
 2. Itinerario: tappe e giorni, poi la mappa (fatti). Mappa offline rimandata a più avanti:
    per ora l'app si usa con internet (progetto nella specifica della mappa, passo 3).
 3. Checklist, documenti offline, schermata "Oggi".
-4. Spese in più valute e saldi.
+4. Spese in più valute e saldi (fatti, comprese le spese di gruppo:
+   `docs/superpowers/specs/2026-12-28-spese-di-gruppo-design.md`).
 5. Firebase: login con email e password (fatto; `AuthService` in `lib/core/auth/`, Firebase dietro, finto nei test; senza `GoogleService-Info.plist` l'app parte senza account), inviti e sincronizzazione (fatti), poi proposte e voti, notifiche. I file di documenti e scontrini (Firebase Storage) non si sincronizzano ancora. Accedi con Apple prima dell'App Store.
 
 ## Convenzioni

@@ -1487,6 +1487,16 @@ class AppLocalizationsIt extends AppLocalizations {
   String get leaveTripConfirm => 'Esci';
 
   @override
+  String leaveOpenBalance(String amount) {
+    return 'Hai ancora un saldo di $amount';
+  }
+
+  @override
+  String memberOpenBalance(String name, String amount) {
+    return '$name ha ancora un saldo di $amount';
+  }
+
+  @override
   String get leaveTripDone => 'Sei uscito dal viaggio';
 
   @override
