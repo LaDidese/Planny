@@ -185,6 +185,10 @@ Ogni funzionalità ha due sottocartelle:
 - **Regola dei dettagli** (26/12/2026): ciò che si muove si muove intero, e ciò che compare
   sotto o intorno ha la stessa forma (stessi angoli, nessun residuo di colore). Vale anche per
   le schermate già fatte; animazioni tra le pagine in `docs/design/linee-guida.md` §7b.
+- **Revisione di design** (29/12/2026): dopo ogni passo che tocca l'interfaccia (`lib/**/ui/`,
+  il tema, `lib/core/widgets/`), dopo la revisione del codice e prima di chiedere a Davide di
+  provare, far girare l'agente `revisore-design` (`.claude/agents/revisore-design.md`). Gli errori
+  di conformità chiari si correggono subito; le proposte di design si portano a Davide, che sceglie.
 - Esegui `flutter analyze` e `dart format .` prima di dire che un passo è finito.
 - Aggiungi test per la logica: calcolo dei saldi, conversione di valuta, date.
 - **Regole di Firestore** (`firestore.rules`): si provano con `tool/test_rules.sh`, che avvia
