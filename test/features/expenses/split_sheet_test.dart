@@ -1,11 +1,73 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:tplanner/app/theme.dart';
 
 import 'package:tplanner/features/expenses/data/expense_split.dart';
 import 'package:tplanner/features/expenses/ui/split_sheet.dart';
 
+import '../../helpers/localized_app.dart';
+
 void main() {
   SplitPerson person(SplitDraft draft, String id) =>
       draft.people.firstWhere((p) => p.id == id);
+
+  testWidgets('foglio: un solo margine di 20 e la riga "Restano" sempre '
+      'riservata, così "Fatto" non salta', (tester) async {
+    final draft = SplitDraft.everyone(['ua', 'um'])..mode = SplitMode.amounts;
+    addTearDown(draft.dispose);
+    await tester.pumpWidget(
+      localizedApp(
+        Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showSplitSheet(
+                context,
+                draft: draft,
+                nameOf: (id) => id,
+                amountMinor: 1000,
+                currency: 'EUR',
+                baseAmountMinor: 1000,
+                baseCurrency: 'EUR',
+                payerId: 'ua',
+              ),
+              child: const Text('apri'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('apri'));
+    await tester.pumpAndSettle();
+
+    final done = find.widgetWithText(FilledButton, 'Fatto');
+    final unbalanced = tester.getRect(done);
+    final gap = find.textContaining('Restano');
+    final sheet = tester.getRect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(ListView),
+      ),
+    );
+    expect(tester.getRect(gap).left - sheet.left, AppShapes.inset);
+    expect(tester.getRect(find.text('Diviso tra')).left - sheet.left, 20);
+    expect(unbalanced.left - sheet.left, 20);
+    expect(sheet.right - unbalanced.right, 20);
+    for (final tile in tester.widgetList<CheckboxListTile>(
+      find.byType(CheckboxListTile),
+    )) {
+      expect(
+        tile.contentPadding,
+        const EdgeInsets.symmetric(horizontal: AppShapes.inset),
+      );
+    }
+
+    person(draft, 'ua').amount.text = '7';
+    person(draft, 'um').amount.text = '3';
+    await tester.pumpAndSettle();
+    expect(gap, findsNothing);
+    expect(tester.getRect(done), unbalanced);
+  });
 
   test('everyone: tutti spuntati, in parti uguali, una quota a testa', () {
     final draft = SplitDraft.everyone(['ua', 'um']);

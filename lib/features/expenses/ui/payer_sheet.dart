@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme.dart';
 import '../../../core/database/app_database.dart';
 import '../../../l10n/app_localizations.dart';
 
@@ -29,7 +30,12 @@ Future<String?> showPayerSheet(
         padding: const EdgeInsets.only(bottom: 16),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            padding: const EdgeInsets.fromLTRB(
+              AppShapes.inset,
+              0,
+              AppShapes.inset,
+              8,
+            ),
             child: Text(
               title ?? l10n.expensePayer,
               style: theme.textTheme.titleLarge,
@@ -38,7 +44,9 @@ Future<String?> showPayerSheet(
           for (final member in active)
             ListTile(
               minTileHeight: 56,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppShapes.inset,
+              ),
               title: Text(
                 member.id == myId
                     ? l10n.expensePayerYou(member.displayName)

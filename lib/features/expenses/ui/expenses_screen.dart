@@ -86,6 +86,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       settlementTitle: settlementTitle,
       paidBy: paidBy,
       involvement: involvement,
+      needsFixing: people != null && needsFixing(e),
       onTap: () => context.push('$_base/${e.id}'),
       receiptElsewhere: elsewhere.value?.containsKey(e.id) ?? false
           ? fileElsewhereLabel(l10n, elsewhere.value![e.id])
@@ -194,6 +195,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   child: InputChip(
                     label: Text(l10n.expensesFilterNeedsFixing),
                     deleteIcon: const Icon(Icons.close, size: 18),
+                    // Anche il tocco sul chip toglie il filtro, non solo la X.
+                    onPressed: () => setState(() => _onlyNeedsFixing = false),
                     onDeleted: () => setState(() => _onlyNeedsFixing = false),
                   ),
                 ),
@@ -218,6 +221,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                                 color: Theme.of(context)
                                     .colorScheme
                                     .onSurfaceVariant,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                               ),
                         ),
                       ),
@@ -311,14 +317,14 @@ class _EmptyExpenses extends StatelessWidget {
           children: [
             Icon(
               Icons.payments_outlined,
-              size: 48,
-              color: theme.colorScheme.onSurfaceVariant,
+              size: 64,
+              color: theme.colorScheme.primary,
             ),
             const SizedBox(height: 16),
             Text(
               l10n.expensesEmpty,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium,
+              style: theme.textTheme.bodyLarge,
             ),
             const SizedBox(height: 4),
             Text(

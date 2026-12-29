@@ -354,10 +354,12 @@ diversi da §4, vale la variante B (§2–§6 sopra e la specifica del restyling
   (`FilledButton` `error`/`onError`). Serve la rete. Finché il ruolo non si
   conosce, "Elimina viaggio" è disattivato.
 - **Saldo aperto:** se chi esce ha un saldo diverso da zero nelle spese, sotto
-  il testo della conferma (16 di stacco, stesso stile) c'è "Hai ancora un saldo
-  di −30,00 €"; con "Togli", "Marco ha ancora un saldo di +30,00 €". Segno e
-  formato della card Saldi. Avvisa soltanto: i pulsanti restano attivi. Vale
-  per ogni conferma di uscita (anche lo scorrimento in I miei viaggi).
+  il testo della conferma (16 di stacco, stesso stile) c'è il saldo a parole,
+  come nella card Saldi e con l'importo senza segno: "Devi ancora 30,00 € al
+  gruppo" o "Il gruppo ti deve ancora 30,00 €"; con "Togli", "Marco deve ancora
+  30,00 € al gruppo" o "Il gruppo deve ancora 30,00 € a Marco". Avvisa
+  soltanto: i pulsanti restano attivi. Vale per ogni conferma di uscita (anche
+  lo scorrimento in I miei viaggi).
 
 ### Condividere e Membri
 - In Altro, sopra le impostazioni: **"Condividi viaggio"** (`group_add_outlined`);
@@ -536,28 +538,41 @@ basso con i documenti (icona del tipo, titolo, "PDF"/"Immagine") per scegliere.
   scheda Spese). I cambi scritti a mano non sono mai provvisori.
 - **Spese di gruppo** (solo nei viaggi condivisi):
   - sotto il riepilogo la **card Saldi** (`BalancesCard`, `surfaceContainer`):
-    "Saldi" in `labelLarge` `onSurfaceVariant`, una riga per persona (prima
-    chi riceve, poi chi dà, dall'importo più grande) con l'importo con il segno
-    (`+` in `primary`, `−` in `error`; gli ex membri in `onSurfaceVariant`),
-    "La tua parte del viaggio: X" se si ha almeno una quota, la riga "N spese
-    da sistemare: non contano" in `error` (tocco → filtro, tolto dall'`InputChip`
-    "Da sistemare") e "Vedi chi dà a chi ›" in `primary`; le righe che si
-    toccano sono alte almeno 48;
+    "Saldi" in `labelLarge` `onSurfaceVariant`; poi la **propria posizione** a
+    parole in `headlineSmall` ("Devi X" in `error`, "Ti devono X" in `primary`,
+    "Sei pari" in `onSurface`, anche se non si è in nessuna spesa), sotto "La
+    tua parte del viaggio: X" se si ha almeno una quota, un divisore, e una
+    riga per ognuno **degli altri** (prima chi riceve, poi chi dà,
+    dall'importo più grande) con l'importo con il segno (`+` in `primary`, `−`
+    in `error`; gli ex membri in `onSurfaceVariant`); infine la riga "N spese
+    da sistemare: non contano" in `error` (tocco → filtro; l'`InputChip` "Da
+    sistemare" si toglie toccando il chip o la X) e "Vedi chi dà a chi ›" in
+    `primary`; le righe che si toccano sono alte almeno 48. Per VoiceOver ogni
+    saldo è una frase: "Marco riceve X", "Marco dà X", "Marco è pari";
   - nella riga della spesa, sotto il titolo, "Pagato da Marco · Devi X" in
     `bodySmall` (la parte propria in grassetto: `primary` per "Hai prestato",
     `error` per "Devi"); un rimborso ha `swap_horiz` su
-    `surfaceContainerHighest` e il titolo "Marco → Davide · rimborso";
-  - **pagina Saldi**: `RoundBackButton`, titolo "Saldi" nella barra, i saldi in
-    un `ListBlock`, poi "Chi dà a chi": righe con nomi e importo e il
-    `FilledButton.tonal` "Segna come rimborsato", che apre un `AlertDialog`
-    (titolo "Marco → Davide", campo importo con "Al massimo X"; conferma
-    spenta fuori da (0, X]). Tutti a zero: `check_circle_outline` e "Siete
-    pari";
+    `surfaceContainerHighest`, il titolo "Marco → Davide · rimborso" e l'importo
+    a destra in `onSurfaceVariant` (non entra nel totale del giorno). Una spesa
+    da sistemare ha in più, sotto il sottotitolo, `error_outline` (16) e
+    "Divisione da sistemare" in `error`, con o senza filtro;
+  - **pagina Saldi**: `RoundBackButton`, titolo "Saldi" nella barra, i saldi di
+    tutti in un `ListBlock`, poi "Chi dà a chi": in ogni riga le
+    `AccountInitial` di chi dà e di chi riceve con la freccia in mezzo, i nomi
+    sotto ("Davide (tu)" per sé) e l'importo a destra in cifre tabulari (si
+    rimpicciolisce se non ci sta); sotto "Segna come rimborsato",
+    `FilledButton.tonal` se si è chi dà o chi riceve, `TextButton` altrimenti.
+    Apre un `AlertDialog` (titolo "Marco → Davide", campo importo con "Al
+    massimo X"; conferma spenta fuori da (0, X]). Per VoiceOver la riga è
+    "Marco dà a Davide X", con il pulsante a parte. Tutti a zero:
+    `check_circle_outline` (64, `primary`) e "Siete pari" in `bodyLarge`;
   - **modulo del rimborso**: come i moduli, con "Chi dà", "Chi riceve" (righe
     che aprono il foglio dei membri attivi), importo nella valuta del
     viaggio, data, "Salva" ed "Elimina rimborso".
 - FAB **esteso** "Nuova spesa" sempre visibile, anche a elenco vuoto
-  (`AppLayout.fabLocation`); stato vuoto "Nessuna spesa" con una frase di aiuto.
+  (`AppLayout.fabLocation`); stato vuoto (§ Stati vuoti) con "Nessuna spesa" in
+  `bodyLarge` e sotto la frase di aiuto in `bodyMedium` `onSurfaceVariant`.
+- Gli importi delle righe e il totale del giorno hanno le cifre tabulari.
 
 ### Modulo della spesa
 - Come ogni modulo (§ Moduli). In cima il campo **Importo** (tastiera numerica,
@@ -592,6 +607,8 @@ basso con i documenti (icona del tipo, titolo, "PDF"/"Immagine") per scegliere.
   "2 persone · per quote") e, con importi che non tornano, "Restano X" /
   "Troppo di X" come errore del campo: intanto "Salva" è spento. Senza
   pagatore "Diviso tra" è spento.
+  - I due fogli hanno un solo margine laterale, `AppShapes.inset` (20):
+    titolo, gruppo di pulsanti, righe, "Restano X" e "Fatto".
   - Foglio "Pagato da": i membri attivi, `ListTile` alte 56 con il segno su
     quello scelto.
   - Foglio "Diviso tra": titolo `titleLarge`, `ChoiceButtonGroup` Parti
@@ -599,7 +616,8 @@ basso con i documenti (icona del tipo, titolo, "PDF"/"Immagine") per scegliere.
     ex membri in `onSurfaceVariant`; l'ultima spuntata è spenta). Con Quote
     a destra − n + e sotto il nome quanto gli tocca (nella valuta del
     viaggio, come nei saldi); con Importi diversi un campo largo 128 nella
-    valuta pagata. In fondo "Restano X" / "Troppo di X" in `error` e
+    valuta pagata. In fondo "Restano X" / "Troppo di X" in `error` (con
+    Importi diversi la riga è sempre riservata, vuota se i conti tornano) e
     "Fatto" (`FilledButton` a tutta larghezza alto 48).
 - Categorie come `ChoiceChip` con icona, nessuna scelta all'inizio; poi data,
   nota (200 caratteri) e "Allega scontrino" (`OutlinedButton`); con lo

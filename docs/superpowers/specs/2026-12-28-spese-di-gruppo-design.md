@@ -154,7 +154,8 @@ Diviso tra       Tutti (4) · in parti uguali   ›
 
 ### Uscire o togliere un membro con un saldo aperto
 - La conferma di **Esci dal viaggio** e di **Togli** aggiunge una riga, per
-  esempio: "Marco ha ancora un saldo di −30,00 €".
+  esempio: "Marco deve ancora 30,00 € al gruppo" (o "Il gruppo deve ancora
+  30,00 € a Marco"; per sé "Devi ancora … al gruppo" / "Il gruppo ti deve ancora …").
 - **Non blocca:** decide l'utente.
 
 ## Regole dei conti

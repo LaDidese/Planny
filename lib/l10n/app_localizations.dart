@@ -1849,6 +1849,48 @@ abstract class AppLocalizations {
   /// **'La tua parte del viaggio: {amount}'**
   String balancesOwnShare(String amount);
 
+  /// No description provided for @balancesYouOwe.
+  ///
+  /// In it, this message translates to:
+  /// **'Devi {amount}'**
+  String balancesYouOwe(String amount);
+
+  /// No description provided for @balancesYouAreOwed.
+  ///
+  /// In it, this message translates to:
+  /// **'Ti devono {amount}'**
+  String balancesYouAreOwed(String amount);
+
+  /// No description provided for @balancesYouEven.
+  ///
+  /// In it, this message translates to:
+  /// **'Sei pari'**
+  String get balancesYouEven;
+
+  /// No description provided for @balanceSemanticsGets.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} riceve {amount}'**
+  String balanceSemanticsGets(String name, String amount);
+
+  /// No description provided for @balanceSemanticsGives.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} dà {amount}'**
+  String balanceSemanticsGives(String name, String amount);
+
+  /// No description provided for @balanceSemanticsEven.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} è pari'**
+  String balanceSemanticsEven(String name);
+
+  /// No description provided for @transferSemantics.
+  ///
+  /// In it, this message translates to:
+  /// **'{from} dà a {to} {amount}'**
+  String transferSemantics(String from, String to, String amount);
+
   /// No description provided for @balancesTransfers.
   ///
   /// In it, this message translates to:
@@ -2461,17 +2503,29 @@ abstract class AppLocalizations {
   /// **'Esci'**
   String get leaveTripConfirm;
 
-  /// No description provided for @leaveOpenBalance.
+  /// No description provided for @leaveOwesGroup.
   ///
   /// In it, this message translates to:
-  /// **'Hai ancora un saldo di {amount}'**
-  String leaveOpenBalance(String amount);
+  /// **'Devi ancora {amount} al gruppo'**
+  String leaveOwesGroup(String amount);
 
-  /// No description provided for @memberOpenBalance.
+  /// No description provided for @leaveGroupOwesYou.
   ///
   /// In it, this message translates to:
-  /// **'{name} ha ancora un saldo di {amount}'**
-  String memberOpenBalance(String name, String amount);
+  /// **'Il gruppo ti deve ancora {amount}'**
+  String leaveGroupOwesYou(String amount);
+
+  /// No description provided for @memberOwesGroup.
+  ///
+  /// In it, this message translates to:
+  /// **'{name} deve ancora {amount} al gruppo'**
+  String memberOwesGroup(String name, String amount);
+
+  /// No description provided for @groupOwesMember.
+  ///
+  /// In it, this message translates to:
+  /// **'Il gruppo deve ancora {amount} a {name}'**
+  String groupOwesMember(String name, String amount);
 
   /// No description provided for @leaveTripDone.
   ///

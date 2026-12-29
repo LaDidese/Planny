@@ -1137,6 +1137,39 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String balancesYouOwe(String amount) {
+    return 'Devi $amount';
+  }
+
+  @override
+  String balancesYouAreOwed(String amount) {
+    return 'Ti devono $amount';
+  }
+
+  @override
+  String get balancesYouEven => 'Sei pari';
+
+  @override
+  String balanceSemanticsGets(String name, String amount) {
+    return '$name riceve $amount';
+  }
+
+  @override
+  String balanceSemanticsGives(String name, String amount) {
+    return '$name dà $amount';
+  }
+
+  @override
+  String balanceSemanticsEven(String name) {
+    return '$name è pari';
+  }
+
+  @override
+  String transferSemantics(String from, String to, String amount) {
+    return '$from dà a $to $amount';
+  }
+
+  @override
   String get balancesTransfers => 'Chi dà a chi';
 
   @override
@@ -1487,13 +1520,23 @@ class AppLocalizationsIt extends AppLocalizations {
   String get leaveTripConfirm => 'Esci';
 
   @override
-  String leaveOpenBalance(String amount) {
-    return 'Hai ancora un saldo di $amount';
+  String leaveOwesGroup(String amount) {
+    return 'Devi ancora $amount al gruppo';
   }
 
   @override
-  String memberOpenBalance(String name, String amount) {
-    return '$name ha ancora un saldo di $amount';
+  String leaveGroupOwesYou(String amount) {
+    return 'Il gruppo ti deve ancora $amount';
+  }
+
+  @override
+  String memberOwesGroup(String name, String amount) {
+    return '$name deve ancora $amount al gruppo';
+  }
+
+  @override
+  String groupOwesMember(String name, String amount) {
+    return 'Il gruppo deve ancora $amount a $name';
   }
 
   @override

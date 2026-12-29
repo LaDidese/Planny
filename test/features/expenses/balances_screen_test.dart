@@ -9,6 +9,7 @@ import 'package:tplanner/app/router.dart';
 import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/money/money.dart';
 import 'package:tplanner/core/utils/clock.dart';
+import 'package:tplanner/features/account/ui/account_screen.dart';
 import 'package:tplanner/features/expenses/data/expense_repository.dart';
 import 'package:tplanner/features/expenses/data/expenses_table.dart';
 import 'package:tplanner/features/expenses/ui/balances_card.dart';
@@ -102,8 +103,8 @@ void main() {
     await settle(tester);
     expect(find.byType(BalancesScreen), findsOneWidget);
     expect(find.text('Chi dà a chi'), findsOneWidget);
-    expect(find.text('Marco → Davide'), findsOneWidget);
-    expect(find.text('Giulia → Davide'), findsOneWidget);
+    expect(transferRow('um', 'ud'), findsOneWidget);
+    expect(transferRow('ug', 'ud'), findsOneWidget);
     await close(tester);
   });
 
@@ -134,8 +135,8 @@ void main() {
     );
     await settle(tester);
 
-    expect(find.text('Marco → Davide'), findsNothing);
-    expect(find.text('Giulia → Davide'), findsOneWidget);
+    expect(transferRow('um', 'ud'), findsNothing);
+    expect(transferRow('ug', 'ud'), findsOneWidget);
     final rows = await settlements(tester);
     expect(rows, hasLength(1));
     expect(rows.single.payerId, 'um');
@@ -144,6 +145,107 @@ void main() {
     // Oggi, per l'orologio dei test.
     expect(rows.single.date, DateTime.utc(2030, 4, 3));
     expect(rows.single.addedBy, 'ud');
+    await close(tester);
+  });
+
+  testWidgets('pagina Saldi: VoiceOver legge saldi e passaggi a parole', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await prepare(tester, () => addDinnerForOthers(db, tripId));
+    await openBalances(tester);
+
+    expect(find.bySemanticsLabel('Davide riceve ${eur(4210)}'), findsOneWidget);
+    expect(find.bySemanticsLabel('Marco dà ${eur(3000)}'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Marco dà a Davide ${eur(3000)}'),
+      findsOneWidget,
+    );
+    // Il pulsante resta un nodo a sé.
+    expect(find.bySemanticsLabel('Segna come rimborsato'), findsNWidgets(2));
+    semantics.dispose();
+    await close(tester);
+  });
+
+  testWidgets('saldo a zero: VoiceOver dice "è pari"', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await prepare(
+      tester,
+      () => addGroupExpense(
+        db,
+        tripId,
+        amountMinor: 1000,
+        payerId: 'ud',
+        between: ['ud'],
+      ),
+      others: const [],
+    );
+    await openBalances(tester);
+
+    expect(find.bySemanticsLabel('Davide è pari'), findsOneWidget);
+    semantics.dispose();
+    await close(tester);
+  });
+
+  testWidgets('Chi dà a chi: due iniziali con i nomi; tonale se ci sono io, '
+      'di testo altrimenti', (tester) async {
+    // Giulia riceve 20,00 da Davide e 10,00 da Marco.
+    await prepare(
+      tester,
+      () => addGroupExpense(
+        db,
+        tripId,
+        amountMinor: 3000,
+        payerId: 'ug',
+        amounts: {'ud': 2000, 'um': 1000},
+      ),
+    );
+    await openBalances(tester);
+
+    Finder inRow(String from, String to, Finder finder) =>
+        find.descendant(of: transferRow(from, to), matching: finder);
+    final mine = inRow('ud', 'ug', find.byType(FilledButton));
+    expect(mine, findsOneWidget);
+    expect(inRow('ud', 'ug', find.byType(TextButton)), findsNothing);
+    expect(inRow('um', 'ug', find.byType(FilledButton)), findsNothing);
+    expect(inRow('um', 'ug', find.byType(TextButton)), findsOneWidget);
+
+    expect(inRow('ud', 'ug', find.byType(AccountInitial)), findsNWidgets(2));
+    expect(inRow('ud', 'ug', find.text('Davide (tu)')), findsOneWidget);
+    expect(inRow('ud', 'ug', find.text('Giulia')), findsOneWidget);
+    expect(inRow('ud', 'ug', find.byIcon(Icons.arrow_forward)), findsOneWidget);
+
+    // Anche il pulsante di testo segna il rimborso.
+    await tester.tap(inRow('um', 'ug', find.byType(TextButton)));
+    await animate(tester);
+    await tester.tap(
+      inDialog(find.widgetWithText(TextButton, 'Segna come rimborsato')),
+    );
+    await settle(tester);
+    expect(transferRow('um', 'ug'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('Chi dà a chi a 320 px con il testo grande: niente esce', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await prepare(
+      tester,
+      () => addGroupExpense(
+        db,
+        tripId,
+        amountMinor: 24690,
+        payerId: 'ud',
+        between: ['um', 'ug'],
+      ),
+    );
+    await openBalances(tester);
+    tester.view.physicalSize = const Size(320, 2400);
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
     await close(tester);
   });
 
@@ -218,7 +320,12 @@ void main() {
     );
     await openBalances(tester);
 
-    expect(find.text('Siete pari'), findsOneWidget);
+    final even = tester.widget<Text>(find.text('Siete pari'));
+    final theme = Theme.of(tester.element(find.text('Siete pari')));
+    expect(even.style, theme.textTheme.bodyLarge);
+    final icon = tester.widget<Icon>(find.byIcon(Icons.check_circle_outline));
+    expect(icon.size, 64);
+    expect(icon.color, theme.colorScheme.primary);
     expect(find.text('Chi dà a chi'), findsNothing);
     expect(find.text('Segna come rimborsato'), findsNothing);
     await close(tester);

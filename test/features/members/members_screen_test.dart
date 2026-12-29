@@ -430,7 +430,12 @@ void main() {
   });
 
   /// Il secondo membro ha pagato 60,00 € divisi a metà con Anna.
-  Future<void> addExpense(WidgetTester tester, {String name = 'Bruno'}) async {
+  /// Con [payerId] 'ua' paga Anna, e il saldo si rovescia.
+  Future<void> addExpense(
+    WidgetTester tester, {
+    String name = 'Bruno',
+    String payerId = 'ub',
+  }) async {
     await tester.runAsync(
       () => ExpenseRepository(db).createExpense(
         tripId: tripId,
@@ -442,9 +447,9 @@ void main() {
         fxSource: FxSource.identity,
         category: ExpenseCategory.food,
         date: DateTime(2027, 4, 2),
-        payerId: 'ub',
+        payerId: payerId,
         split: ExpenseSplit(
-          payerName: name,
+          payerName: payerId == 'ua' ? 'Anna' : name,
           mode: SplitMode.equal,
           members: [
             const SplitMember(id: 'ua', name: 'Anna'),
@@ -457,10 +462,12 @@ void main() {
   }
 
   /// La riga del saldo aperto, di chiunque sia.
-  final openBalance = find.textContaining('ancora un saldo');
+  final openBalance = find.textContaining(
+    RegExp('(deve|devi) ancora', caseSensitive: false),
+  );
 
-  testWidgets('Esci dal viaggio con saldo −30,00: la conferma dice Hai ancora '
-      'un saldo di −30,00 € e si può uscire', (tester) async {
+  testWidgets('Esci dal viaggio con un debito: la conferma dice Devi ancora '
+      '30,00 € al gruppo e si può uscire', (tester) async {
     await open(tester, currency: 'EUR');
     await share(tester);
     await addBruno(tester);
@@ -471,18 +478,15 @@ void main() {
     await tester.scrollUntilVisible(leave, 100);
     await tap(tester, leave);
 
-    expect(
-      find.text('Hai ancora un saldo di \u221230,00\u00a0€'),
-      findsOneWidget,
-    );
+    expect(find.text('Devi ancora 30,00\u00a0€ al gruppo'), findsOneWidget);
     await tap(tester, find.widgetWithText(FilledButton, 'Esci'));
 
     expect(find.text('Sei uscito dal viaggio'), findsOneWidget);
     await close(tester);
   });
 
-  testWidgets('Togli Marco con saldo: la conferma dice Marco ha ancora un '
-      'saldo di +30,00 € e si può togliere', (tester) async {
+  testWidgets('Togli Marco in credito: la conferma dice Il gruppo deve ancora '
+      '30,00 € a Marco e si può togliere', (tester) async {
     await open(tester, currency: 'EUR');
     await share(tester);
     await addBruno(tester, name: 'Marco');
@@ -491,12 +495,48 @@ void main() {
     await tap(tester, find.byTooltip('Togli Marco'));
 
     expect(
-      find.text('Marco ha ancora un saldo di +30,00\u00a0€'),
+      find.text('Il gruppo deve ancora 30,00\u00a0€ a Marco'),
       findsOneWidget,
     );
     await tap(tester, find.widgetWithText(FilledButton, 'Togli'));
 
     expect(find.byTooltip('Togli Marco'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('Esci dal viaggio in credito: Il gruppo ti deve ancora', (
+    tester,
+  ) async {
+    await open(tester, currency: 'EUR');
+    await share(tester);
+    await addBruno(tester);
+    await addExpense(tester, payerId: 'ua');
+    await becomeParticipant(tester);
+
+    final leave = find.widgetWithText(ListTile, 'Esci dal viaggio');
+    await tester.scrollUntilVisible(leave, 100);
+    await tap(tester, leave);
+
+    expect(find.text('Il gruppo ti deve ancora 30,00\u00a0€'), findsOneWidget);
+    await tap(tester, find.text('Annulla'));
+    await close(tester);
+  });
+
+  testWidgets('Togli Marco in debito: Marco deve ancora al gruppo', (
+    tester,
+  ) async {
+    await open(tester, currency: 'EUR');
+    await share(tester);
+    await addBruno(tester, name: 'Marco');
+    await addExpense(tester, name: 'Marco', payerId: 'ua');
+
+    await tap(tester, find.byTooltip('Togli Marco'));
+
+    expect(
+      find.text('Marco deve ancora 30,00\u00a0€ al gruppo'),
+      findsOneWidget,
+    );
+    await tap(tester, find.text('Annulla'));
     await close(tester);
   });
 

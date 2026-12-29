@@ -315,7 +315,9 @@ class _SplitSheet extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(0, 0, 0, 16),
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppShapes.inset,
+                ),
                 child: Text(
                   l10n.expenseSplit,
                   style: theme.textTheme.titleLarge,
@@ -323,7 +325,9 @@ class _SplitSheet extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppShapes.inset,
+                ),
                 child: ChoiceButtonGroup<SplitMode>(
                   choices: [
                     ButtonGroupChoice(
@@ -359,11 +363,18 @@ class _SplitSheet extends StatelessWidget {
                       : () => draft.toggle(person),
                   onShares: (value) => draft.setShares(person, value),
                 ),
-              if (gap != null)
+              // Con gli importi la riga c'è sempre (vuota se tornano):
+              // "Fatto" non salta.
+              if (draft.mode == SplitMode.amounts)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppShapes.inset,
+                    8,
+                    AppShapes.inset,
+                    0,
+                  ),
                   child: Text(
-                    gap,
+                    gap ?? '',
                     style: theme.textTheme.bodyLarge?.copyWith(
                       color: theme.colorScheme.error,
                       fontFeatures: const [FontFeature.tabularFigures()],
@@ -372,7 +383,9 @@ class _SplitSheet extends StatelessWidget {
                 ),
               const SizedBox(height: AppSpacing.field),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppShapes.inset,
+                ),
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
@@ -477,7 +490,7 @@ class _PersonTile extends StatelessWidget {
       value: person.checked,
       onChanged: onToggle == null ? null : (_) => onToggle!(),
       controlAffinity: ListTileControlAffinity.leading,
-      contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 16),
+      contentPadding: const EdgeInsets.symmetric(horizontal: AppShapes.inset),
       title: Text(
         name,
         style: person.ex

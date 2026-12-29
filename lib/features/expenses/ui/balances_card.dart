@@ -84,6 +84,19 @@ bool hasOwnShare(List<Expense> expenses, String uid) => expenses.any(
       ExpenseSplit.tryDecode(e.split)!.members.any((m) => m.id == uid),
 );
 
+/// Il saldo a parole per VoiceOver: "Marco riceve 42,10 €".
+String balanceSemantics(
+  AppLocalizations l10n,
+  String name,
+  int amountMinor,
+  String currency,
+) {
+  final amount = formatMoney(amountMinor.abs(), currency);
+  if (amountMinor > 0) return l10n.balanceSemanticsGets(name, amount);
+  if (amountMinor < 0) return l10n.balanceSemanticsGives(name, amount);
+  return l10n.balanceSemanticsEven(name);
+}
+
 /// Una riga di saldo: nome (in grigio per chi è uscito) e importo con il
 /// segno, `primary` se riceve, `error` se dà (il segno lo dice comunque).
 class BalanceRow extends StatelessWidget {
@@ -109,7 +122,7 @@ class BalanceRow extends StatelessWidget {
         : amountMinor < 0
         ? colors.error
         : colors.onSurfaceVariant;
-    return Row(
+    final row = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
@@ -132,12 +145,52 @@ class BalanceRow extends StatelessWidget {
         ),
       ],
     );
+    return Semantics(
+      container: true,
+      label: balanceSemantics(
+        AppLocalizations.of(context),
+        name,
+        amountMinor,
+        currency,
+      ),
+      excludeSemantics: true,
+      child: row,
+    );
   }
 }
 
-/// Scheda "Saldi" sotto il riepilogo, solo nei viaggi condivisi: il saldo
-/// di ognuno, la propria parte del viaggio, le spese da sistemare e il link
-/// a "Chi dà a chi".
+/// La propria posizione, a parole e in grande: "Devi …", "Ti devono …" o
+/// "Sei pari".
+class _OwnPosition extends StatelessWidget {
+  const _OwnPosition({required this.amountMinor, required this.currency});
+
+  final int amountMinor;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final amount = formatMoney(amountMinor.abs(), currency);
+    final (text, color) = amountMinor < 0
+        ? (l10n.balancesYouOwe(amount), colors.error)
+        : amountMinor > 0
+        ? (l10n.balancesYouAreOwed(amount), colors.primary)
+        : (l10n.balancesYouEven, colors.onSurface);
+    return Text(
+      text,
+      style: theme.textTheme.headlineSmall?.copyWith(
+        color: color,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+  }
+}
+
+/// Scheda "Saldi" sotto il riepilogo, solo nei viaggi condivisi: la propria
+/// posizione e la propria parte del viaggio, il saldo degli altri, le spese
+/// da sistemare e il link a "Chi dà a chi".
 class BalancesCard extends StatelessWidget {
   const BalancesCard({
     super.key,
@@ -160,9 +213,10 @@ class BalancesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final balances = sortedBalances(balancesOf(expenses), people.nameOf);
-    final fixing = expenses.where(needsFixing).length;
     final myId = people.myId;
+    final all = balancesOf(expenses);
+    final others = sortedBalances({...all}..remove(myId), people.nameOf);
+    final fixing = expenses.where(needsFixing).length;
     final showOwnShare = myId != null && hasOwnShare(expenses, myId);
 
     final grey = theme.colorScheme.onSurfaceVariant;
@@ -186,7 +240,26 @@ class BalancesCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            for (final MapEntry(key: id, value: amount) in balances)
+            Padding(
+              padding: inset,
+              child: _OwnPosition(
+                amountMinor: all[myId] ?? 0,
+                currency: baseCurrency,
+              ),
+            ),
+            if (showOwnShare)
+              Padding(
+                padding: inset.add(const EdgeInsets.only(top: 4)),
+                child: Text(
+                  l10n.balancesOwnShare(
+                    formatMoney(ownShareTotal(expenses, myId), baseCurrency),
+                  ),
+                  style: theme.textTheme.bodyMedium?.copyWith(color: grey),
+                ),
+              ),
+            if (others.isNotEmpty)
+              const Padding(padding: inset, child: Divider(height: 24)),
+            for (final MapEntry(key: id, value: amount) in others)
               Padding(
                 padding: inset.add(const EdgeInsets.symmetric(vertical: 4)),
                 child: BalanceRow(
@@ -194,16 +267,6 @@ class BalancesCard extends StatelessWidget {
                   grey: !people.isActive(id),
                   amountMinor: amount,
                   currency: baseCurrency,
-                ),
-              ),
-            if (showOwnShare)
-              Padding(
-                padding: inset.add(const EdgeInsets.only(top: 8)),
-                child: Text(
-                  l10n.balancesOwnShare(
-                    formatMoney(ownShareTotal(expenses, myId), baseCurrency),
-                  ),
-                  style: theme.textTheme.bodyMedium?.copyWith(color: grey),
                 ),
               ),
             const SizedBox(height: 8),

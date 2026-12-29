@@ -8,9 +8,9 @@ import '../../../core/database/app_database.dart';
 import '../../../core/sync/remote_store.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../account/ui/account_screen.dart';
+import '../../../core/money/money.dart';
 import '../../expenses/data/balances.dart';
 import '../../expenses/data/expense_providers.dart';
-import '../../expenses/ui/balances_card.dart';
 import '../data/member_providers.dart';
 import '../data/sharing_service.dart';
 
@@ -166,7 +166,7 @@ class _YourNameDialogState extends State<YourNameDialog> {
 }
 
 /// La riga in più delle conferme di "Esci dal viaggio" e "Togli": il saldo
-/// ancora aperto di [uid] nelle spese di [trip], con il segno. A saldo zero
+/// ancora aperto di [uid] nelle spese di [trip], a parole. A saldo zero
 /// non occupa posto. Avvisa soltanto: si può uscire o togliere lo stesso.
 class OpenBalanceNotice extends ConsumerWidget {
   const OpenBalanceNotice({
@@ -190,14 +190,19 @@ class OpenBalanceNotice extends ConsumerWidget {
     final expenses = ref.watch(expensesProvider(trip.id)).value ?? const [];
     final balance = balancesOf(expenses)[uid] ?? 0;
     if (balance == 0) return const SizedBox.shrink();
-    final amount = formatBalance(balance, trip.baseCurrency);
+    final amount = formatMoney(balance.abs(), trip.baseCurrency);
     final name = this.name;
+    final owes = balance < 0;
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: Text(
         name == null
-            ? l10n.leaveOpenBalance(amount)
-            : l10n.memberOpenBalance(name, amount),
+            ? (owes
+                  ? l10n.leaveOwesGroup(amount)
+                  : l10n.leaveGroupOwesYou(amount))
+            : (owes
+                  ? l10n.memberOwesGroup(name, amount)
+                  : l10n.groupOwesMember(name, amount)),
       ),
     );
   }

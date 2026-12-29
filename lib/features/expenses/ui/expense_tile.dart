@@ -25,6 +25,7 @@ class ExpenseTile extends StatelessWidget {
     this.settlementTitle,
     this.paidBy,
     this.involvement,
+    this.needsFixing = false,
   });
 
   final Expense expense;
@@ -46,6 +47,9 @@ class ExpenseTile extends StatelessWidget {
   /// Che cosa significa la riga per chi usa il telefono; niente con
   /// [InvolvementKind.none].
   final Involvement? involvement;
+
+  /// Non conta nei saldi: sotto il titolo "Divisione da sistemare".
+  final bool needsFixing;
 
   /// Il testo di [involvement] e il suo colore: `primary` per ciò che si
   /// deve ricevere, `error` per ciò che si deve.
@@ -102,6 +106,19 @@ class ExpenseTile extends StatelessWidget {
       if (expense.fxProvisional)
         Text(AppLocalizations.of(context).expenseRateProvisional, style: small),
       if (receiptElsewhere case final label?) Text(label, style: small),
+      if (needsFixing)
+        Row(
+          children: [
+            Icon(Icons.error_outline, size: 16, color: theme.colorScheme.error),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                AppLocalizations.of(context).splitNeedsFixing,
+                style: small?.copyWith(color: theme.colorScheme.error),
+              ),
+            ),
+          ],
+        ),
     ];
 
     return ListTile(
@@ -144,7 +161,13 @@ class ExpenseTile extends StatelessWidget {
             children: [
               Text(
                 formatMoney(expense.baseAmountMinor, baseCurrency),
-                style: theme.textTheme.titleMedium,
+                // Un rimborso non conta nel totale del giorno: in grigio.
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: settlementTitle != null
+                      ? theme.colorScheme.onSurfaceVariant
+                      : null,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
               if (expense.currency != baseCurrency)
                 Text(

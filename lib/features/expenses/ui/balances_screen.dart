@@ -13,6 +13,7 @@ import '../../../core/widgets/page_title.dart';
 import '../../../core/widgets/round_back_button.dart';
 import '../../../core/widgets/text_validation.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../account/ui/account_screen.dart';
 import '../../members/data/files_elsewhere.dart';
 import '../../members/data/member_providers.dart';
 import '../../trips/data/trip_providers.dart';
@@ -137,6 +138,16 @@ class _BalancesList extends ConsumerWidget {
     }
   }
 
+  /// Chi compare in una riga di "Chi dà a chi".
+  _Person _person(AppLocalizations l10n, String id) {
+    final name = people.nameOf(id);
+    return (
+      name: name,
+      label: id == people.myId ? l10n.expensePayerYou(name) : name,
+      grey: !people.isActive(id),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -179,14 +190,14 @@ class _BalancesList extends ConsumerWidget {
                 children: [
                   Icon(
                     Icons.check_circle_outline,
-                    size: 48,
+                    size: 64,
                     color: theme.colorScheme.primary,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   Text(
                     l10n.balancesEven,
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium,
+                    style: theme.textTheme.bodyLarge,
                   ),
                 ],
               ),
@@ -201,14 +212,17 @@ class _BalancesList extends ConsumerWidget {
                     key: ValueKey(
                       'transfer-${transfer.fromId}-${transfer.toId}',
                     ),
-                    names: l10n.balancesTransfer(
+                    from: _person(l10n, transfer.fromId),
+                    to: _person(l10n, transfer.toId),
+                    semanticsLabel: l10n.transferSemantics(
                       people.nameOf(transfer.fromId),
                       people.nameOf(transfer.toId),
+                      formatMoney(transfer.amountMinor, _currency),
                     ),
-                    grey:
-                        !people.isActive(transfer.fromId) ||
-                        !people.isActive(transfer.toId),
                     amount: formatMoney(transfer.amountMinor, _currency),
+                    mine:
+                        transfer.fromId == people.myId ||
+                        transfer.toId == people.myId,
                     onMarkSettled: () => _markSettled(context, ref, transfer),
                   ),
               ],
@@ -220,61 +234,118 @@ class _BalancesList extends ConsumerWidget {
   }
 }
 
-/// "Marco → Davide   30,00 €" con sotto "Segna come rimborsato".
+/// Una persona di una riga di "Chi dà a chi": il nome (per l'iniziale), la
+/// scritta sotto ("Davide (tu)") e se non è più nel viaggio.
+typedef _Person = ({String name, String label, bool grey});
+
+/// Chi dà → chi riceve, con le iniziali e l'importo a destra; sotto "Segna
+/// come rimborsato", tonale solo se riguarda chi usa il telefono.
 class _TransferRow extends StatelessWidget {
   const _TransferRow({
     super.key,
-    required this.names,
-    required this.grey,
+    required this.from,
+    required this.to,
+    required this.semanticsLabel,
     required this.amount,
+    required this.mine,
     required this.onMarkSettled,
   });
 
-  final String names;
+  final _Person from;
+  final _Person to;
 
-  /// Una delle due persone non è più nel viaggio.
-  final bool grey;
+  /// "Marco dà a Davide 30,00 €".
+  final String semanticsLabel;
   final String amount;
+
+  /// Chi usa il telefono dà o riceve.
+  final bool mine;
   final VoidCallback onMarkSettled;
+
+  /// L'altezza di `AccountInitial`: freccia e importo stanno al suo centro.
+  static const double _avatar = 40;
+
+  Widget _column(BuildContext context, _Person person) {
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        AccountInitial(name: person.name, radius: _avatar / 2),
+        const SizedBox(height: 4),
+        Text(
+          person.label,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: person.grey ? theme.colorScheme.onSurfaceVariant : null,
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final label = Text(AppLocalizations.of(context).balancesMarkSettled);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  names,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: grey ? theme.colorScheme.onSurfaceVariant : null,
+          Semantics(
+            container: true,
+            label: semanticsLabel,
+            excludeSemantics: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: _column(context, from)),
+                      SizedBox(
+                        height: _avatar,
+                        child: Icon(
+                          Icons.arrow_forward,
+                          size: 20,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Expanded(child: _column(context, to)),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 4),
-                child: Text(
-                  amount,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                const SizedBox(width: 12),
+                // Un importo lungo si rimpicciolisce invece di uscire.
+                Expanded(
+                  flex: 2,
+                  child: Container(
+                    height: _avatar,
+                    padding: const EdgeInsetsDirectional.only(end: 4),
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        amount,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: FilledButton.tonal(
-              onPressed: onMarkSettled,
-              child: Text(AppLocalizations.of(context).balancesMarkSettled),
-            ),
+            child: mine
+                ? FilledButton.tonal(onPressed: onMarkSettled, child: label)
+                : TextButton(onPressed: onMarkSettled, child: label),
           ),
         ],
       ),
