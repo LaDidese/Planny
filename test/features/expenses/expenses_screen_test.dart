@@ -10,6 +10,7 @@ import 'package:tplanner/core/database/app_database.dart';
 import 'package:tplanner/core/money/money.dart';
 import 'package:tplanner/core/utils/clock.dart';
 import 'package:tplanner/features/expenses/data/expense_repository.dart';
+import 'package:tplanner/features/expenses/data/expense_split.dart';
 import 'package:tplanner/features/expenses/data/expenses_table.dart';
 import 'package:tplanner/features/expenses/data/fx_rate_source.dart';
 import 'package:tplanner/core/widgets/app_navigation_bar.dart';
@@ -547,6 +548,86 @@ void main() {
           tester.getSize(find.byWidget(element.widget)).width,
       ];
       expect(widths.first, closeTo(widths.last, 1));
+      await close(tester);
+    });
+
+    testWidgets('La tua parte non si mostra a chi ha solo pagato (100,01 € '
+        'tra due altri)', (tester) async {
+      await prepareGroup(
+        tester,
+        () => addGroupExpense(
+          db,
+          tripId,
+          amountMinor: 10001,
+          payerId: 'ud',
+          between: ['um', 'ug'],
+        ),
+      );
+      await openTall(tester);
+
+      // Davide ha il centesimo avanzato, ma non è nella divisione.
+      expect(find.textContaining('La tua parte del viaggio'), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('sistemate tutte, il filtro si spegne e non torna da solo', (
+      tester,
+    ) async {
+      late String first;
+      late String second;
+      await prepareGroup(tester, () async {
+        await addDinnerForOthers(db, tripId);
+        first = await addGroupExpense(
+          db,
+          tripId,
+          amountMinor: 500,
+          payerId: null,
+        );
+        second = await addGroupExpense(
+          db,
+          tripId,
+          amountMinor: 700,
+          payerId: null,
+        );
+      });
+      await openTall(tester);
+      await tester.tap(find.text('2 spese da sistemare: non contano'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(ExpenseTile), findsNWidgets(2));
+
+      // Le due spese ricevono chi ha pagato (per esempio da un altro telefono).
+      Future<void> fix(String id) => ExpenseRepository(db).updateExpense(
+        id,
+        amountMinor: 500,
+        currency: 'EUR',
+        baseAmountMinor: 500,
+        fxRateToBase: 1,
+        fxRateDate: DateTime(2030, 4, 2),
+        fxSource: FxSource.identity,
+        category: ExpenseCategory.food,
+        date: DateTime(2030, 4, 2),
+        payerId: 'ud',
+        split: const ExpenseSplit(
+          payerName: 'Davide',
+          mode: SplitMode.equal,
+          members: [SplitMember(id: 'ud', name: 'Davide')],
+        ),
+      );
+      // Una scrittura alla volta, lasciando ridisegnare in mezzo.
+      await tester.runAsync(() => fix(first));
+      await _settle(tester);
+      await tester.runAsync(() => fix(second));
+      await _settle(tester);
+      expect(find.byType(ExpenseTile), findsNWidgets(3));
+      expect(find.byType(InputChip), findsNothing);
+
+      // Una nuova spesa da sistemare non riaccende il filtro.
+      await tester.runAsync(
+        () => addGroupExpense(db, tripId, amountMinor: 900, payerId: null),
+      );
+      await _settle(tester);
+      expect(find.byType(ExpenseTile), findsNWidgets(4));
+      expect(find.byType(InputChip), findsNothing);
       await close(tester);
     });
 

@@ -66,11 +66,9 @@ void main() {
 
   Future<void> close(WidgetTester tester) => closeDatabase(tester, db.close);
 
-  /// La riga di "Chi dà a chi" con [names].
-  Finder transferRow(String names) => find.ancestor(
-    of: find.text(names),
-    matching: find.byKey(const ValueKey('transfer-row'), skipOffstage: false),
-  );
+  /// La riga di "Chi dà a chi" in cui [fromId] dà a [toId].
+  Finder transferRow(String fromId, String toId) =>
+      find.byKey(ValueKey('transfer-$fromId-$toId'));
 
   /// "Salva" in fondo al modulo.
   final saveButton = find.ancestor(
@@ -114,14 +112,14 @@ void main() {
 
     expect(
       find.descendant(
-        of: transferRow('Marco → Davide'),
+        of: transferRow('um', 'ud'),
         matching: find.text(eur(3000)),
       ),
       findsOneWidget,
     );
     await tester.tap(
       find.descendant(
-        of: transferRow('Marco → Davide'),
+        of: transferRow('um', 'ud'),
         matching: find.text('Segna come rimborsato'),
       ),
     );
@@ -153,7 +151,7 @@ void main() {
 
     await tester.tap(
       find.descendant(
-        of: transferRow('Marco → Davide'),
+        of: transferRow('um', 'ud'),
         matching: find.text('Segna come rimborsato'),
       ),
     );
@@ -177,11 +175,30 @@ void main() {
 
     expect(
       find.descendant(
-        of: transferRow('Marco → Davide'),
+        of: transferRow('um', 'ud'),
         matching: find.text(eur(2000)),
       ),
       findsOneWidget,
     );
+    await close(tester);
+  });
+
+  testWidgets('viaggio non condiviso, da un link diretto: pagina vuota', (
+    tester,
+  ) async {
+    await prepare(tester, () async {
+      await addDinnerForOthers(db, tripId);
+      await (db.update(db.trips)..where((t) => t.id.equals(tripId))).write(
+        const TripsCompanion(sharedAt: Value(null)),
+      );
+    });
+    await openBalances(tester);
+
+    expect(find.byType(BalancesScreen), findsOneWidget);
+    expect(find.text('Siete pari'), findsNothing);
+    expect(find.text('Chi dà a chi'), findsNothing);
+    expect(find.text('Davide'), findsNothing);
+    expect(find.text('Segna come rimborsato'), findsNothing);
     await close(tester);
   });
 
@@ -233,7 +250,7 @@ void main() {
     await settle(tester);
     expect(
       find.descendant(
-        of: transferRow('Marco → Davide'),
+        of: transferRow('um', 'ud'),
         matching: find.text(eur(3000)),
       ),
       findsOneWidget,
@@ -327,7 +344,20 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('settlement-from')));
     await animate(tester);
     // Nel foglio solo i membri attivi: Marco non si rimette.
-    expect(find.text('Marco'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Marco'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Giulia'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Giulia'));
     await animate(tester);
     await tester.tap(saveButton);

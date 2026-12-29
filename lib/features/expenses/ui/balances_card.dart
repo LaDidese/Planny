@@ -5,6 +5,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/money/money.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/balances.dart';
+import '../data/expense_split.dart';
 import '../data/expenses_table.dart';
 
 /// Le persone di un viaggio condiviso per le schermate delle spese: i nomi
@@ -68,12 +69,14 @@ List<MapEntry<String, int>> sortedBalances(
   });
 }
 
-/// true se [uid] ha almeno una quota in una spesa che conta (non i
-/// rimborsi): solo allora "La tua parte del viaggio" ha senso.
+/// true se [uid] è tra le persone della divisione di almeno una spesa che
+/// conta (non i rimborsi): solo allora "La tua parte del viaggio" ha senso.
+/// Chi ha solo pagato non conta, anche se gli restano i centesimi avanzati.
 bool hasOwnShare(List<Expense> expenses, String uid) => expenses.any(
   (e) =>
       e.kind == ExpenseKind.expense &&
-      (sharesFor(e)?.containsKey(uid) ?? false),
+      sharesFor(e) != null &&
+      ExpenseSplit.tryDecode(e.split)!.members.any((m) => m.id == uid),
 );
 
 /// Una riga di saldo: nome (in grigio per chi è uscito) e importo con il

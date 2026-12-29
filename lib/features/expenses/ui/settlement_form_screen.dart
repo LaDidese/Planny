@@ -43,23 +43,69 @@ class ExpenseEditScreen extends ConsumerStatefulWidget {
 
 class _ExpenseEditScreenState extends ConsumerState<ExpenseEditScreen> {
   ExpenseKind? _kind;
+  bool _built = false;
+  ProviderSubscription<AsyncValue<Expense?>>? _subscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+  }
+
+  /// Se la stessa pagina passa a un'altra riga (il router riusa lo stato),
+  /// si decide di nuovo.
+  @override
+  void didUpdateWidget(ExpenseEditScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.expenseId != widget.expenseId) {
+      _subscription?.close();
+      _kind = null;
+      _listen();
+    }
+  }
+
+  @override
+  void dispose() {
+    _subscription?.close();
+    super.dispose();
+  }
+
+  void _listen() {
+    _subscription = ref.listenManual(expenseProvider(widget.expenseId), (
+      _,
+      expense,
+    ) {
+      if (_kind != null) return;
+      // Una riga che non c'è (o un errore) va al modulo della spesa, che
+      // dice "Questa spesa non esiste più".
+      final kind = switch (expense) {
+        AsyncData(:final value) => value?.kind ?? ExpenseKind.expense,
+        AsyncError() => ExpenseKind.expense,
+        _ => null,
+      };
+      if (kind == null) return;
+      // Dentro initState o didUpdateWidget (fireImmediately) basta il
+      // campo: il build arriva subito dopo. Altrimenti serve setState.
+      if (_built && mounted) {
+        setState(() => _kind = kind);
+      } else {
+        _kind = kind;
+      }
+    }, fireImmediately: true);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final expense = ref.watch(expenseProvider(widget.expenseId));
-    // Una riga che non c'è (o un errore) va al modulo della spesa, che
-    // dice "Questa spesa non esiste più".
-    _kind ??= switch (expense) {
-      AsyncData(:final value) => value?.kind ?? ExpenseKind.expense,
-      AsyncError() => ExpenseKind.expense,
-      _ => null,
-    };
+    _built = true;
     return switch (_kind) {
+      // La chiave: un'altra riga vuol dire un modulo nuovo, mai riusato.
       ExpenseKind.settlement => SettlementFormScreen(
+        key: ValueKey(widget.expenseId),
         tripId: widget.tripId,
         expenseId: widget.expenseId,
       ),
       ExpenseKind.expense => ExpenseFormScreen(
+        key: ValueKey(widget.expenseId),
         tripId: widget.tripId,
         expenseId: widget.expenseId,
       ),
@@ -301,10 +347,8 @@ class _SettlementFormScreenState extends ConsumerState<SettlementFormScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final missing =
-        !_filled &&
-        ref.watch(expenseProvider(widget.expenseId)) is AsyncData<Expense?> &&
-        ref.watch(expenseProvider(widget.expenseId)).value == null;
+    final row = ref.watch(expenseProvider(widget.expenseId));
+    final missing = !_filled && row is AsyncData<Expense?> && row.value == null;
 
     final Widget body;
     if (missing) {

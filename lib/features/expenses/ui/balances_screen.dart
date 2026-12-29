@@ -42,7 +42,9 @@ class BalancesScreen extends ConsumerWidget {
       body = Center(child: Text(failed.error.toString()));
     } else if (values.any((v) => !v.hasValue)) {
       body = const Center(child: CircularProgressIndicator());
-    } else if (trip.requireValue == null) {
+    } else if (trip.requireValue?.sharedAt == null) {
+      // Un viaggio che non c'è o non è condiviso (da un link diretto): non
+      // ha saldi da mostrare.
       body = const SizedBox.shrink();
     } else {
       final tripRow = trip.requireValue!;
@@ -196,7 +198,9 @@ class _BalancesList extends ConsumerWidget {
               children: [
                 for (final transfer in transfers)
                   _TransferRow(
-                    key: const ValueKey('transfer-row'),
+                    key: ValueKey(
+                      'transfer-${transfer.fromId}-${transfer.toId}',
+                    ),
                     names: l10n.balancesTransfer(
                       people.nameOf(transfer.fromId),
                       people.nameOf(transfer.toId),

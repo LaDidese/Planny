@@ -138,9 +138,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               exMember: l10n.exMember,
             )
           : null;
-      // Il filtro vale finché c'è qualcosa da sistemare.
-      final filtering =
-          people != null && _onlyNeedsFixing && all.any(needsFixing);
+      // Il filtro vale finché c'è qualcosa da sistemare; poi si spegne, così
+      // una spesa da sistemare arrivata più tardi non lo riaccende da sola.
+      // (Solo un campo, senza setState: questo build lo usa già spento.)
+      if (_onlyNeedsFixing && !all.any(needsFixing)) _onlyNeedsFixing = false;
+      final filtering = people != null && _onlyNeedsFixing;
       final list = filtering ? all.where(needsFixing).toList() : all;
       body = ContentInsets(
         // Su iPad nella colonna da 840 ([side] ai lati).
