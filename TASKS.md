@@ -20,7 +20,7 @@ Piano: `docs/superpowers/plans/2026-12-26-condivisione.md`, eseguito con un revi
 
 ## 2. Dopo la condivisione
 - [x] Spese di gruppo: chi ha pagato, divisione (parti uguali, quote, importi diversi), saldi, rimborsi e avviso del saldo aperto (`payerId`, `split`)
-  - [ ] **Davide:** OK a pubblicare le regole di Firestore, poi prova con due account (tutti i telefoni del gruppo vanno aggiornati)
+  - [x] Regole di Firestore pubblicate e prova con due account fatta (0.13.0, 29/12/2026); tutti i telefoni del gruppo vanno aggiornati
 - [ ] Proposte e voti (`lib/features/proposals` è vuota)
 - [ ] Notifiche (Cloud Messaging)
 - [ ] Lingua inglese (oggi c'è solo l'italiano)
