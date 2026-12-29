@@ -557,10 +557,12 @@ basso con i documenti (icona del tipo, titolo, "PDF"/"Immagine") per scegliere.
     da sistemare ha in più, sotto il sottotitolo, `error_outline` (16) e
     "Divisione da sistemare" in `error`, con o senza filtro;
   - **pagina Saldi**: `RoundBackButton`, titolo "Saldi" nella barra, i saldi di
-    tutti in un `ListBlock`, poi "Chi dà a chi": in ogni riga le
+    tutti in un `ListBlock` (la propria riga dice "Davide (tu)"), poi "Chi dà a chi": in ogni riga le
     `AccountInitial` di chi dà e di chi riceve con la freccia in mezzo, i nomi
-    sotto ("Davide (tu)" per sé) e l'importo a destra in cifre tabulari (si
-    rimpicciolisce se non ci sta); sotto "Segna come rimborsato",
+    sotto ("Davide (tu)" per sé; per un ex membro nome in grigio e iniziale su
+    `surfaceContainerHighest` con la lettera `onSurfaceVariant`) e l'importo a
+    destra in cifre tabulari, largo quanto serve (oltre metà riga si
+    rimpicciolisce; nella lista dei saldi oltre il 60%); sotto "Segna come rimborsato",
     `FilledButton.tonal` se si è chi dà o chi riceve, `TextButton` altrimenti.
     Apre un `AlertDialog` (titolo "Marco → Davide", campo importo con "Al
     massimo X"; conferma spenta fuori da (0, X]). Per VoiceOver la riga è

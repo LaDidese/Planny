@@ -323,12 +323,19 @@ class _TextDialogState extends State<_TextDialog> {
   }
 }
 
-/// Cerchio con l'iniziale del nome (`primaryContainer`).
+/// Cerchio con l'iniziale del nome (`primaryContainer`); con [grey], per chi
+/// non è più nel viaggio, `surfaceContainerHighest`.
 class AccountInitial extends StatelessWidget {
-  const AccountInitial({super.key, required this.name, this.radius = 20});
+  const AccountInitial({
+    super.key,
+    required this.name,
+    this.radius = 20,
+    this.grey = false,
+  });
 
   final String name;
   final double radius;
+  final bool grey;
 
   @override
   Widget build(BuildContext context) {
@@ -336,8 +343,12 @@ class AccountInitial extends StatelessWidget {
     final trimmed = name.trim();
     return CircleAvatar(
       radius: radius,
-      backgroundColor: colors.primaryContainer,
-      foregroundColor: colors.onPrimaryContainer,
+      backgroundColor: grey
+          ? colors.surfaceContainerHighest
+          : colors.primaryContainer,
+      foregroundColor: grey
+          ? colors.onSurfaceVariant
+          : colors.onPrimaryContainer,
       child: trimmed.isEmpty
           ? Icon(Icons.person_outline, size: radius)
           : Text(

@@ -155,7 +155,10 @@ void main() {
     await prepare(tester, () => addDinnerForOthers(db, tripId));
     await openBalances(tester);
 
-    expect(find.bySemanticsLabel('Davide riceve ${eur(4210)}'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Davide (tu) riceve ${eur(4210)}'),
+      findsOneWidget,
+    );
     expect(find.bySemanticsLabel('Marco dà ${eur(3000)}'), findsOneWidget);
     expect(
       find.bySemanticsLabel('Marco dà a Davide ${eur(3000)}'),
@@ -182,7 +185,7 @@ void main() {
     );
     await openBalances(tester);
 
-    expect(find.bySemanticsLabel('Davide è pari'), findsOneWidget);
+    expect(find.bySemanticsLabel('Davide (tu) è pari'), findsOneWidget);
     semantics.dispose();
     await close(tester);
   });
@@ -226,17 +229,87 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('Chi dà a chi a 320 px con il testo grande: niente esce', (
+  testWidgets('nell’elenco dei saldi la mia riga dice "Davide (tu)"', (
     tester,
   ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    await prepare(tester, () => addDinnerForOthers(db, tripId));
+    await openBalances(tester);
+
+    Finder inBalanceRow(String text) =>
+        find.descendant(of: find.byType(BalanceRow), matching: find.text(text));
+    expect(inBalanceRow('Davide (tu)'), findsOneWidget);
+    expect(inBalanceRow('Davide'), findsNothing);
+    expect(inBalanceRow('Marco'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('Chi dà a chi: l’iniziale di un ex membro è grigia', (
+    tester,
+  ) async {
+    await prepare(tester, () async {
+      await addDinnerForOthers(db, tripId);
+      await (db.update(db.members)..where((m) => m.id.equals('um'))).write(
+        MembersCompanion(deletedAt: Value(DateTime.utc(2030, 4, 2))),
+      );
+    });
+    await openBalances(tester);
+
+    CircleAvatar avatar(String initial) => tester.widget<CircleAvatar>(
+      find.descendant(
+        of: transferRow('um', 'ud'),
+        matching: find.widgetWithText(CircleAvatar, initial),
+      ),
+    );
+    final colors = Theme.of(tester.element(transferRow('um', 'ud')))
+        .colorScheme;
+    expect(avatar('M').backgroundColor, colors.surfaceContainerHighest);
+    expect(avatar('M').foregroundColor, colors.onSurfaceVariant);
+    expect(avatar('D').backgroundColor, colors.primaryContainer);
+    expect(avatar('D').foregroundColor, colors.onPrimaryContainer);
+    await close(tester);
+  });
+
+  testWidgets('Chi dà a chi: l’importo prende solo la sua larghezza, allineato '
+      'alla freccia', (tester) async {
+    await prepare(tester, () => addDinnerForOthers(db, tripId));
+    await openBalances(tester);
+
+    final row = transferRow('um', 'ud');
+    final amount = find.descendant(of: row, matching: find.text(eur(3000)));
+    final box = find.ancestor(of: amount, matching: find.byType(FittedBox));
+    expect(tester.getSize(box).width, tester.getSize(amount).width);
+    // Il resto va alle due persone: la seconda colonna finisce 12 prima.
+    final to = find
+        .ancestor(
+          of: find.descendant(of: row, matching: find.text('Davide (tu)')),
+          matching: find.byType(Column),
+        )
+        .first;
+    expect(
+      tester.getTopRight(to).dx + 12,
+      closeTo(tester.getTopLeft(amount).dx, 0.5),
+    );
+    final arrow = find.descendant(
+      of: row,
+      matching: find.byIcon(Icons.arrow_forward),
+    );
+    expect(
+      tester.getCenter(amount).dy,
+      closeTo(tester.getCenter(arrow).dy, 0.5),
+    );
+    await close(tester);
+  });
+
+  testWidgets('Chi dà a chi a 320 px, testo 2× e importo a sette cifre: la '
+      'riga non esce', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await prepare(
       tester,
       () => addGroupExpense(
         db,
         tripId,
-        amountMinor: 24690,
+        amountMinor: 246913578,
         payerId: 'ud',
         between: ['um', 'ug'],
       ),
@@ -245,6 +318,7 @@ void main() {
     tester.view.physicalSize = const Size(320, 2400);
     await settle(tester);
 
+    expect(transferRow('um', 'ud'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await close(tester);
   });

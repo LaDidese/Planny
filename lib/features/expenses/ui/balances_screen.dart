@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -174,7 +176,7 @@ class _BalancesList extends ConsumerWidget {
                         vertical: 16,
                       ),
                       child: BalanceRow(
-                        name: people.nameOf(id),
+                        name: _person(l10n, id).label,
                         grey: !people.isActive(id),
                         amountMinor: amount,
                         currency: _currency,
@@ -262,14 +264,24 @@ class _TransferRow extends StatelessWidget {
   final bool mine;
   final VoidCallback onMarkSettled;
 
-  /// L'altezza di `AccountInitial`: freccia e importo stanno al suo centro.
+  /// Il diametro di `AccountInitial`.
   static const double _avatar = 40;
 
-  Widget _column(BuildContext context, _Person person) {
+  /// Iniziali, freccia e importo stanno al centro di una fascia alta [band].
+  Widget _column(BuildContext context, _Person person, double band) {
     final theme = Theme.of(context);
     return Column(
       children: [
-        AccountInitial(name: person.name, radius: _avatar / 2),
+        SizedBox(
+          height: band,
+          child: Center(
+            child: AccountInitial(
+              name: person.name,
+              radius: _avatar / 2,
+              grey: person.grey,
+            ),
+          ),
+        ),
         const SizedBox(height: 4),
         Text(
           person.label,
@@ -288,6 +300,10 @@ class _TransferRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final label = Text(AppLocalizations.of(context).balancesMarkSettled);
+    final amountStyle = theme.textTheme.titleMedium!;
+    // Alta almeno come l'iniziale, di più se il testo grande lo chiede.
+    final line = MediaQuery.textScalerOf(context).scale(amountStyle.fontSize!);
+    final band = math.max(_avatar, line * (amountStyle.height ?? 1.5));
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
       child: Column(
@@ -297,47 +313,49 @@ class _TransferRow extends StatelessWidget {
             container: true,
             label: semanticsLabel,
             excludeSemantics: true,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: _column(context, from)),
-                      SizedBox(
-                        height: _avatar,
-                        child: Icon(
-                          Icons.arrow_forward,
-                          size: 20,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      Expanded(child: _column(context, to)),
-                    ],
+            child: LayoutBuilder(
+              builder: (context, constraints) => Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _column(context, from, band)),
+                  SizedBox(
+                    height: band,
+                    child: Icon(
+                      Icons.arrow_forward,
+                      size: 20,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                // Un importo lungo si rimpicciolisce invece di uscire.
-                Expanded(
-                  flex: 2,
-                  child: Container(
-                    height: _avatar,
+                  Expanded(child: _column(context, to, band)),
+                  const SizedBox(width: 12),
+                  // Largo quanto serve, al massimo metà riga: oltre si
+                  // rimpicciolisce.
+                  Padding(
                     padding: const EdgeInsetsDirectional.only(end: 4),
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        amount,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: band,
+                        maxWidth: constraints.maxWidth / 2,
+                      ),
+                      child: Align(
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            amount,
+                            style: amountStyle.copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 8),

@@ -122,7 +122,7 @@ class BalanceRow extends StatelessWidget {
         : amountMinor < 0
         ? colors.error
         : colors.onSurfaceVariant;
-    final row = Row(
+    Widget row(double maxWidth) => Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
@@ -136,11 +136,19 @@ class BalanceRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        Text(
-          formatBalance(amountMinor, currency),
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: amountColor,
-            fontFeatures: const [FontFeature.tabularFigures()],
+        // Un importo lungo con il testo grande si rimpicciolisce, e al
+        // nome resta posto.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth * 0.6),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              formatBalance(amountMinor, currency),
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: amountColor,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
         ),
       ],
@@ -154,7 +162,9 @@ class BalanceRow extends StatelessWidget {
         currency,
       ),
       excludeSemantics: true,
-      child: row,
+      child: LayoutBuilder(
+        builder: (context, constraints) => row(constraints.maxWidth),
+      ),
     );
   }
 }
