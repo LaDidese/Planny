@@ -528,6 +528,28 @@ basso con i documenti (icona del tipo, titolo, "PDF"/"Immagine") per scegliere.
   `onSurfaceVariant`. Sparisce da solo quando l'app riesce a scaricare il
   cambio BCE di quel giorno (all'avvio, tornando in primo piano, aprendo la
   scheda Spese). I cambi scritti a mano non sono mai provvisori.
+- **Spese di gruppo** (solo nei viaggi condivisi):
+  - sotto il riepilogo la **card Saldi** (`BalancesCard`, `surfaceContainer`):
+    "Saldi" in `labelLarge` `onSurfaceVariant`, una riga per persona (prima
+    chi riceve, poi chi dà, dall'importo più grande) con l'importo con il segno
+    (`+` in `primary`, `−` in `error`; gli ex membri in `onSurfaceVariant`),
+    "La tua parte del viaggio: X" se si ha almeno una quota, la riga "N spese
+    da sistemare: non contano" in `error` (tocco → filtro, tolto dall'`InputChip`
+    "Da sistemare") e "Vedi chi dà a chi ›" in `primary`; le righe che si
+    toccano sono alte almeno 48;
+  - nella riga della spesa, sotto il titolo, "Pagato da Marco · Devi X" in
+    `bodySmall` (la parte propria in grassetto: `primary` per "Hai prestato",
+    `error` per "Devi"); un rimborso ha `swap_horiz` su
+    `surfaceContainerHighest` e il titolo "Marco → Davide · rimborso";
+  - **pagina Saldi**: `RoundBackButton`, titolo "Saldi" nella barra, i saldi in
+    un `ListBlock`, poi "Chi dà a chi": righe con nomi e importo e il
+    `FilledButton.tonal` "Segna come rimborsato", che apre un `AlertDialog`
+    (titolo "Marco → Davide", campo importo con "Al massimo X"; conferma
+    spenta fuori da (0, X]). Tutti a zero: `check_circle_outline` e "Siete
+    pari";
+  - **modulo del rimborso**: come i moduli, con "Chi dà", "Chi riceve" (righe
+    che aprono il foglio dei membri attivi), importo nella valuta del
+    viaggio, data, "Salva" ed "Elimina rimborso".
 - FAB **esteso** "Nuova spesa" sempre visibile, anche a elenco vuoto
   (`AppLayout.fabLocation`); stato vuoto "Nessuna spesa" con una frase di aiuto.
 

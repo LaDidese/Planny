@@ -479,6 +479,28 @@ void main() {
     expect(e.updatedAt.isAfter(before.updatedAt), isTrue);
   });
 
+  test(
+    'updateSettlement con l’id di una spesa normale non cambia niente',
+    () async {
+      final id = await add(date: DateTime(2027, 4, 1));
+      final before = (await repo.watchExpense(id).first)!;
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+
+      await repo.updateSettlement(
+        id,
+        fromId: 'uidC',
+        fromName: 'Luca',
+        toId: 'uidB',
+        toName: 'Anna',
+        amountMinor: 1000,
+        date: DateTime(2027, 4, 3),
+      );
+
+      final after = (await repo.watchExpense(id).first)!;
+      expect(after, before);
+    },
+  );
+
   test('provisionalExpenses ignora i rimborsi', () async {
     final id = await settle();
     await (db.update(db.expenses)..where((e) => e.id.equals(id))).write(

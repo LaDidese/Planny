@@ -19,6 +19,9 @@ import 'package:tplanner/features/expenses/ui/expense_summary_card.dart';
 import 'package:tplanner/features/expenses/ui/expense_tile.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/features/trips/data/trip_repository.dart';
+import 'package:tplanner/features/expenses/ui/balances_card.dart';
+
+import '../../helpers/group_expenses.dart';
 
 /// Fonte dei cambi finta: [rate] null = offline.
 class _FakeSource implements FxRateSource {
@@ -360,5 +363,222 @@ void main() {
     final fab = tester.getRect(find.byType(FloatingActionButton).hitTestable());
     expect(fab.right, lessThanOrEqualTo(center + 420 + 0.5));
     await close(tester);
+  });
+
+  group('spese di gruppo', () {
+    String eur(int minor) => formatMoney(minor, 'EUR');
+
+    Future<void> prepareGroup(
+      WidgetTester tester,
+      Future<void> Function() fill,
+    ) async {
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      db = AppDatabase(NativeDatabase.memory());
+      await tester.runAsync(() async {
+        tripId = await createGroupTrip(db);
+        await fill();
+      });
+    }
+
+    /// Alta, così l'elenco intero è costruito.
+    Future<void> openTall(WidgetTester tester) =>
+        open(tester, size: const Size(500, 2400));
+
+    Finder inCard(Finder finder) =>
+        find.descendant(of: find.byType(BalancesCard), matching: finder);
+
+    testWidgets('viaggio non condiviso: nessuna scheda Saldi', (tester) async {
+      await prepare(tester);
+      await open(tester);
+
+      expect(find.byType(BalancesCard), findsNothing);
+      expect(find.text('Saldi'), findsNothing);
+      expect(
+        find.textContaining('Pagato da', findRichText: true),
+        findsNothing,
+      );
+      await close(tester);
+    });
+
+    testWidgets('scheda Saldi con +42,10 / −30,00 / −12,10 nell’ordine', (
+      tester,
+    ) async {
+      await prepareGroup(tester, () => addDinnerForOthers(db, tripId));
+      await openTall(tester);
+
+      expect(inCard(find.text('Saldi')), findsOneWidget);
+      final davide = tester.getTopLeft(inCard(find.text('Davide')));
+      final marco = tester.getTopLeft(inCard(find.text('Marco')));
+      final giulia = tester.getTopLeft(inCard(find.text('Giulia')));
+      expect(davide.dy, lessThan(marco.dy));
+      expect(marco.dy, lessThan(giulia.dy));
+      expect(inCard(find.text('+${eur(4210)}')), findsOneWidget);
+      expect(inCard(find.text('−${eur(3000)}')), findsOneWidget);
+      expect(inCard(find.text('−${eur(1210)}')), findsOneWidget);
+      expect(inCard(find.text('Vedi chi dà a chi')), findsOneWidget);
+      // Davide non ha quote: la sua parte non si mostra.
+      expect(find.textContaining('La tua parte del viaggio'), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets(
+      'La tua parte del viaggio: 33,33 € dopo una spesa di 100,00 € tra 3 '
+      'pagata da un altro',
+      (tester) async {
+        await prepareGroup(
+          tester,
+          () => addGroupExpense(
+            db,
+            tripId,
+            amountMinor: 10000,
+            payerId: 'um',
+            between: ['ud', 'um', 'ug'],
+          ),
+        );
+        await openTall(tester);
+
+        expect(
+          inCard(find.text('La tua parte del viaggio: ${eur(3333)}')),
+          findsOneWidget,
+        );
+        await close(tester);
+      },
+    );
+
+    testWidgets(
+      'elenco: Hai prestato 66,66 € sulla propria spesa, Devi 33,33 € su '
+      'quella di un altro',
+      (tester) async {
+        await prepareGroup(tester, () async {
+          await addGroupExpense(
+            db,
+            tripId,
+            amountMinor: 10000,
+            payerId: 'ud',
+            between: ['ud', 'um', 'ug'],
+            note: 'Museo',
+          );
+          await addGroupExpense(
+            db,
+            tripId,
+            amountMinor: 10000,
+            payerId: 'um',
+            between: ['ud', 'um', 'ug'],
+            note: 'Taxi',
+          );
+        });
+        await openTall(tester);
+
+        expect(
+          find.text(
+            'Pagato da Davide (tu) · Hai prestato ${eur(6666)}',
+            findRichText: true,
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Pagato da Marco · Devi ${eur(3333)}', findRichText: true),
+          findsOneWidget,
+        );
+        await close(tester);
+      },
+    );
+
+    testWidgets('riga da sistemare: 2 spese, il tocco filtra l’elenco, il '
+        'chip lo toglie', (tester) async {
+      await prepareGroup(tester, () async {
+        await addDinnerForOthers(db, tripId);
+        await addGroupExpense(db, tripId, amountMinor: 500, payerId: null);
+        await addGroupExpense(db, tripId, amountMinor: 700, payerId: null);
+      });
+      await openTall(tester);
+      expect(find.byType(ExpenseTile), findsNWidgets(3));
+      expect(find.byType(InputChip), findsNothing);
+
+      await tester.tap(find.text('2 spese da sistemare: non contano'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(ExpenseTile), findsNWidgets(2));
+      expect(find.text('Cena'), findsNothing);
+      final chip = find.widgetWithText(InputChip, 'Da sistemare');
+      expect(chip, findsOneWidget);
+
+      await tester.tap(
+        find.descendant(of: chip, matching: find.byIcon(Icons.close)),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(ExpenseTile), findsNWidgets(3));
+      expect(find.byType(InputChip), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('un rimborso non allarga il segmento «Altro» della barra', (
+      tester,
+    ) async {
+      await prepareGroup(tester, () async {
+        await addDinnerForOthers(db, tripId);
+        await ExpenseRepository(db).createExpense(
+          tripId: tripId,
+          amountMinor: 4210,
+          currency: 'EUR',
+          baseAmountMinor: 4210,
+          fxRateToBase: 1,
+          fxRateDate: DateTime(2030, 4, 2),
+          fxSource: FxSource.identity,
+          category: ExpenseCategory.other,
+          date: DateTime(2030, 4, 2),
+        );
+        await addGroupSettlement(
+          db,
+          tripId,
+          fromId: 'um',
+          toId: 'ud',
+          amountMinor: 3000,
+        );
+      });
+      await openTall(tester);
+
+      final segments = find.descendant(
+        of: find.byType(ExpenseSummaryCard),
+        matching: find.byType(ColoredBox),
+      );
+      expect(segments, findsNWidgets(2));
+      final widths = [
+        for (final element in segments.evaluate())
+          tester.getSize(find.byWidget(element.widget)).width,
+      ];
+      expect(widths.first, closeTo(widths.last, 1));
+      await close(tester);
+    });
+
+    testWidgets('il rimborso nell’elenco: Marco → Davide · rimborso, fuori '
+        'dal totale del giorno', (tester) async {
+      await prepareGroup(tester, () async {
+        await addDinnerForOthers(db, tripId);
+        await addGroupSettlement(
+          db,
+          tripId,
+          fromId: 'um',
+          toId: 'ud',
+          amountMinor: 3000,
+        );
+      });
+      await openTall(tester);
+
+      expect(find.text('Marco → Davide · rimborso'), findsOneWidget);
+      expect(
+        find.text('Hai ricevuto ${eur(3000)}', findRichText: true),
+        findsOneWidget,
+      );
+      // Il giorno conta solo la cena.
+      expect(
+        find.descendant(
+          of: find.byType(SectionHeader),
+          matching: find.text(eur(4210)),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(eur(7210)), findsNothing);
+      await close(tester);
+    });
   });
 }

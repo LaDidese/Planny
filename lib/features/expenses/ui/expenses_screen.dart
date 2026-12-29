@@ -10,32 +10,109 @@ import 'package:tplanner/core/utils/dates.dart';
 import 'package:tplanner/core/widgets/content_width.dart';
 import 'package:tplanner/core/widgets/list_block.dart';
 import 'package:tplanner/core/widgets/page_title.dart';
+import 'package:tplanner/core/database/app_database.dart';
+import 'package:tplanner/features/expenses/data/balances.dart';
 import 'package:tplanner/features/expenses/data/expense_providers.dart';
+import 'package:tplanner/features/expenses/data/expense_split.dart';
 import 'package:tplanner/features/expenses/data/expense_summary.dart';
+import 'package:tplanner/features/expenses/data/expenses_table.dart';
+import 'package:tplanner/features/expenses/ui/balances_card.dart';
 import 'package:tplanner/features/expenses/ui/expense_summary_card.dart';
 import 'package:tplanner/features/expenses/ui/expense_tile.dart';
 import 'package:tplanner/features/members/data/files_elsewhere.dart';
+import 'package:tplanner/features/members/data/member_providers.dart';
 import 'package:tplanner/features/trips/data/trip_providers.dart';
 import 'package:tplanner/l10n/app_localizations.dart';
 
 /// Scheda Spese: totale del viaggio con la ripartizione per categoria e,
 /// sotto, le spese raggruppate per giorno (il più recente prima).
-class ExpensesScreen extends ConsumerWidget {
+///
+/// Nei viaggi condivisi, tra le due, la scheda Saldi; toccando "N spese da
+/// sistemare" l'elenco mostra solo quelle, finché non si toglie il chip.
+class ExpensesScreen extends ConsumerStatefulWidget {
   const ExpensesScreen({super.key, required this.tripId});
 
   final String tripId;
 
+  @override
+  ConsumerState<ExpensesScreen> createState() => _ExpensesScreenState();
+}
+
+class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
+  /// L'elenco mostra solo le spese da sistemare. Non si ricorda: riaprendo
+  /// l'app si vede tutto.
+  bool _onlyNeedsFixing = false;
+
+  String get tripId => widget.tripId;
+
   String get _base => '/trips/$tripId/expenses';
 
+  /// Ciò che la riga dice nei viaggi condivisi: il titolo di un rimborso,
+  /// "Pagato da …" e la parte di chi usa il telefono.
+  ExpenseTile _tile(
+    BuildContext context,
+    Expense e, {
+    required String baseCurrency,
+    required GroupPeople? people,
+    required AsyncValue<FilesElsewhere> elsewhere,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    String? settlementTitle;
+    String? paidBy;
+    Involvement? involvement;
+    if (people != null) {
+      final payerId = e.payerId;
+      final myId = people.myId;
+      if (e.kind == ExpenseKind.settlement && payerId != null) {
+        final toId = ExpenseSplit.tryDecode(e.split)?.members.firstOrNull?.id;
+        settlementTitle = l10n.settlementTitle(
+          people.nameOf(payerId),
+          toId == null ? people.exMember : people.nameOf(toId),
+        );
+      } else if (payerId != null) {
+        final name = people.nameOf(payerId);
+        paidBy = l10n.expensePaidBy(
+          payerId == myId ? l10n.expensePayerYou(name) : name,
+        );
+      }
+      if (myId != null) {
+        final mine = involvementFor(e, myId);
+        if (mine.kind != InvolvementKind.none) involvement = mine;
+      }
+    }
+    return ExpenseTile(
+      expense: e,
+      baseCurrency: baseCurrency,
+      settlementTitle: settlementTitle,
+      paidBy: paidBy,
+      involvement: involvement,
+      onTap: () => context.push('$_base/${e.id}'),
+      receiptElsewhere: elsewhere.value?.containsKey(e.id) ?? false
+          ? fileElsewhereLabel(l10n, elsewhere.value![e.id])
+          : null,
+      onReceipt: e.receiptFileName == null
+          ? null
+          : () => context.push('$_base/${e.id}/receipt'),
+    );
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final expenses = ref.watch(expensesProvider(tripId));
     final trip = ref.watch(tripProvider(tripId));
     final elsewhere = ref.watch(expensesElsewhereProvider(tripId));
-    // Si aspetta anche di sapere quali scontrini mancano: le righe non
-    // crescono dopo essere comparse.
-    final checking = !elsewhere.hasValue && !elsewhere.hasError;
+    final shared = trip.value?.sharedAt != null;
+    final members = ref.watch(membersProvider(tripId));
+    final removed = ref.watch(removedMembersProvider(tripId));
+    // Si aspetta anche di sapere quali scontrini mancano (e, nei viaggi
+    // condivisi, chi sono i membri): le righe non crescono dopo essere
+    // comparse.
+    bool waiting(AsyncValue<Object?> value) =>
+        !value.hasValue && !value.hasError;
+    final checking =
+        waiting(elsewhere) ||
+        (shared && (waiting(members) || waiting(removed)));
 
     final Widget body;
     if (expenses.hasError || trip.hasError) {
@@ -48,9 +125,23 @@ class ExpensesScreen extends ConsumerWidget {
     } else if (expenses.requireValue.isEmpty || trip.requireValue == null) {
       body = const _UnderTitle(child: _EmptyExpenses());
     } else {
-      final list = expenses.requireValue;
-      final baseCurrency = trip.requireValue!.baseCurrency;
+      final all = expenses.requireValue;
+      final tripRow = trip.requireValue!;
+      final baseCurrency = tripRow.baseCurrency;
       final today = calendarDateUtc(ref.watch(clockProvider)());
+      final people = shared
+          ? GroupPeople(
+              active: members.value ?? const [],
+              removed: removed.value ?? const [],
+              expenses: all,
+              myId: tripRow.accountUid,
+              exMember: l10n.exMember,
+            )
+          : null;
+      // Il filtro vale finché c'è qualcosa da sistemare.
+      final filtering =
+          people != null && _onlyNeedsFixing && all.any(needsFixing);
+      final list = filtering ? all.where(needsFixing).toList() : all;
       body = ContentInsets(
         // Su iPad nella colonna da 840 ([side] ai lati).
         builder: (context, side) => ListView(
@@ -61,10 +152,44 @@ class ExpensesScreen extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.block),
               child: ExpenseSummaryCard(
-                expenses: list,
+                expenses: all,
                 baseCurrency: baseCurrency,
               ),
             ),
+            if (people != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.block,
+                  AppSpacing.block,
+                  AppSpacing.block,
+                  0,
+                ),
+                child: BalancesCard(
+                  expenses: all,
+                  people: people,
+                  baseCurrency: baseCurrency,
+                  onSeeTransfers: () => context.push('$_base/balances'),
+                  onShowNeedsFixing: () =>
+                      setState(() => _onlyNeedsFixing = true),
+                ),
+              ),
+            if (filtering)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.page,
+                  AppSpacing.block,
+                  AppSpacing.page,
+                  0,
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: InputChip(
+                    label: Text(l10n.expensesFilterNeedsFixing),
+                    deleteIcon: const Icon(Icons.close, size: 18),
+                    onDeleted: () => setState(() => _onlyNeedsFixing = false),
+                  ),
+                ),
+              ),
             for (final group in groupByDay(list))
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -92,20 +217,12 @@ class ExpensesScreen extends ConsumerWidget {
                     ListBlock(
                       children: [
                         for (final e in group.expenses)
-                          ExpenseTile(
-                            expense: e,
+                          _tile(
+                            context,
+                            e,
                             baseCurrency: baseCurrency,
-                            onTap: () => context.push('$_base/${e.id}'),
-                            receiptElsewhere:
-                                elsewhere.value?.containsKey(e.id) ?? false
-                                ? fileElsewhereLabel(
-                                    l10n,
-                                    elsewhere.value![e.id],
-                                  )
-                                : null,
-                            onReceipt: e.receiptFileName == null
-                                ? null
-                                : () => context.push('$_base/${e.id}/receipt'),
+                            people: people,
+                            elsewhere: elsewhere,
                           ),
                       ],
                     ),

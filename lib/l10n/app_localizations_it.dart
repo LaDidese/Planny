@@ -1115,6 +1115,99 @@ class AppLocalizationsIt extends AppLocalizations {
   String get exMember => 'Ex membro';
 
   @override
+  String get balancesTitle => 'Saldi';
+
+  @override
+  String get balancesSeeTransfers => 'Vedi chi dà a chi';
+
+  @override
+  String balancesNeedsFixing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count spese da sistemare: non contano',
+      one: '1 spesa da sistemare: non conta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String balancesOwnShare(String amount) {
+    return 'La tua parte del viaggio: $amount';
+  }
+
+  @override
+  String get balancesTransfers => 'Chi dà a chi';
+
+  @override
+  String get balancesMarkSettled => 'Segna come rimborsato';
+
+  @override
+  String get balancesEven => 'Siete pari';
+
+  @override
+  String balancesTransfer(String from, String to) {
+    return '$from → $to';
+  }
+
+  @override
+  String balancesSettleMax(String amount) {
+    return 'Al massimo $amount';
+  }
+
+  @override
+  String get expensesFilterNeedsFixing => 'Da sistemare';
+
+  @override
+  String expensePaidBy(String name) {
+    return 'Pagato da $name';
+  }
+
+  @override
+  String involvementLent(String amount) {
+    return 'Hai prestato $amount';
+  }
+
+  @override
+  String involvementOwes(String amount) {
+    return 'Devi $amount';
+  }
+
+  @override
+  String involvementGave(String amount) {
+    return 'Hai dato $amount';
+  }
+
+  @override
+  String involvementReceived(String amount) {
+    return 'Hai ricevuto $amount';
+  }
+
+  @override
+  String settlementTitle(String from, String to) {
+    return '$from → $to · rimborso';
+  }
+
+  @override
+  String get settlementEdit => 'Rimborso';
+
+  @override
+  String get settlementFrom => 'Chi dà';
+
+  @override
+  String get settlementTo => 'Chi riceve';
+
+  @override
+  String get settlementSamePerson =>
+      'Chi dà e chi riceve devono essere diversi';
+
+  @override
+  String get settlementDelete => 'Elimina rimborso';
+
+  @override
+  String get settlementDeleteConfirm => 'Eliminare questo rimborso?';
+
+  @override
   String get currencyPickerSearch => 'Cerca per nome o codice';
 
   @override

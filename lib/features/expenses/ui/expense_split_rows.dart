@@ -41,7 +41,7 @@ class ExpenseSplitRows extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Row(
+        PickerFieldRow(
           key: const ValueKey('expense-payer'),
           label: l10n.expensePayer,
           value: payer,
@@ -49,7 +49,7 @@ class ExpenseSplitRows extends StatelessWidget {
           onTap: onPayer,
         ),
         const SizedBox(height: AppSpacing.field),
-        _Row(
+        PickerFieldRow(
           key: const ValueKey('expense-split'),
           label: l10n.expenseSplit,
           value: split,
@@ -62,8 +62,10 @@ class ExpenseSplitRows extends StatelessWidget {
   }
 }
 
-class _Row extends StatelessWidget {
-  const _Row({
+/// Un campo del modulo che apre un foglio dal basso: etichetta, valore e
+/// `chevron_right`, come il campo della data. Spento senza [onTap].
+class PickerFieldRow extends StatelessWidget {
+  const PickerFieldRow({
     super.key,
     required this.label,
     required this.value,

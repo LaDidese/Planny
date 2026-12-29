@@ -164,7 +164,7 @@ class ExpenseRepository {
   }
 
   /// Cambia persone, importo (nella valuta del viaggio) e giorno di un
-  /// rimborso.
+  /// rimborso. Con l'id di una spesa normale non scrive niente.
   Future<void> updateSettlement(
     String id, {
     required String fromId,
@@ -175,17 +175,20 @@ class ExpenseRepository {
     required DateTime date,
   }) async {
     final day = calendarDateUtc(date);
-    await (_db.update(_db.expenses)..where((e) => e.id.equals(id))).write(
-      ExpensesCompanion(
-        amountMinor: Value(amountMinor),
-        baseAmountMinor: Value(amountMinor),
-        fxRateDate: Value(day),
-        date: Value(day),
-        payerId: Value(fromId),
-        split: Value(_settlementSplit(fromName, toId, toName)),
-        updatedAt: Value(nowUtc()),
-      ),
-    );
+    await (_db.update(_db.expenses)..where(
+          (e) => e.id.equals(id) & e.kind.equalsValue(ExpenseKind.settlement),
+        ))
+        .write(
+          ExpensesCompanion(
+            amountMinor: Value(amountMinor),
+            baseAmountMinor: Value(amountMinor),
+            fxRateDate: Value(day),
+            date: Value(day),
+            payerId: Value(fromId),
+            split: Value(_settlementSplit(fromName, toId, toName)),
+            updatedAt: Value(nowUtc()),
+          ),
+        );
   }
 
   /// Spese non cancellate (di tutti i viaggi) con il cambio provvisorio. I

@@ -14,9 +14,11 @@ import 'package:tplanner/features/documents/ui/document_form_screen.dart';
 import 'package:tplanner/features/documents/ui/document_viewer_screen.dart';
 import 'package:tplanner/features/documents/ui/documents_screen.dart';
 import 'package:tplanner/features/documents/ui/item_documents_section.dart';
+import 'package:tplanner/features/expenses/ui/balances_screen.dart';
 import 'package:tplanner/features/expenses/ui/expense_form_screen.dart';
 import 'package:tplanner/features/expenses/ui/expenses_screen.dart';
 import 'package:tplanner/features/expenses/ui/receipt_viewer_screen.dart';
+import 'package:tplanner/features/expenses/ui/settlement_form_screen.dart';
 import 'package:tplanner/features/itinerary/ui/item_form_screen.dart';
 import 'package:tplanner/features/itinerary/ui/itinerary_day_screen.dart';
 import 'package:tplanner/features/itinerary/ui/stop_form_screen.dart';
@@ -66,7 +68,8 @@ import 'package:tplanner/features/trips/ui/trips_list_screen.dart';
 ///   /trips/:tripId/itinerary/documents/:documentId       visualizzatore  │ aperti
 ///   /trips/:tripId/itinerary/documents/:documentId/edit  modifica        ┘ dall'Itinerario
 ///   /trips/:tripId/expenses/new                          nuova spesa
-///   /trips/:tripId/expenses/:expenseId                   modifica spesa
+///   /trips/:tripId/expenses/balances                     saldi, chi dà a chi
+///   /trips/:tripId/expenses/:expenseId                   modifica spesa (o rimborso)
 ///   /trips/:tripId/expenses/:expenseId/receipt           scontrino della spesa
 ///
 /// I documenti hanno indirizzi anche sotto l'Itinerario e la Checklist:
@@ -327,7 +330,9 @@ final _itineraryRoutes = <RouteBase>[
   ),
 ];
 
-/// Sottopagine della scheda Spese ("new" prima di ":expenseId").
+/// Sottopagine della scheda Spese ("new" e "balances" prima di
+/// ":expenseId"). Una riga salvata apre il modulo della spesa o, se è un
+/// rimborso, quello del rimborso.
 final _expensesRoutes = <RouteBase>[
   GoRoute(
     path: 'new',
@@ -338,11 +343,17 @@ final _expensesRoutes = <RouteBase>[
     ),
   ),
   GoRoute(
+    path: 'balances',
+    parentNavigatorKey: rootNavigatorKey,
+    builder: (context, state) =>
+        BalancesScreen(tripId: state.pathParameters['tripId']!),
+  ),
+  GoRoute(
     path: ':expenseId',
     parentNavigatorKey: rootNavigatorKey,
-    builder: (context, state) => ExpenseFormScreen(
+    builder: (context, state) => ExpenseEditScreen(
       tripId: state.pathParameters['tripId']!,
-      expenseId: state.pathParameters['expenseId'],
+      expenseId: state.pathParameters['expenseId']!,
     ),
     routes: [
       GoRoute(

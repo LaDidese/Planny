@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 
 /// Foglio dal basso "Pagato da": i membri attivi ([active]), con il segno su
 /// quello scelto ([selected]). Restituisce l'id scelto, o null se si chiude.
+/// [title] cambia il titolo (nel rimborso: "Chi dà", "Chi riceve").
 ///
 /// Gli ex membri non ci sono: un ex pagatore resta nella spesa finché non se
 /// ne sceglie un altro, ma non si rimette.
@@ -13,6 +14,7 @@ Future<String?> showPayerSheet(
   required List<Member> active,
   required String? selected,
   required String? myId,
+  String? title,
 }) {
   return showModalBottomSheet<String>(
     context: context,
@@ -28,7 +30,10 @@ Future<String?> showPayerSheet(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: Text(l10n.expensePayer, style: theme.textTheme.titleLarge),
+            child: Text(
+              title ?? l10n.expensePayer,
+              style: theme.textTheme.titleLarge,
+            ),
           ),
           for (final member in active)
             ListTile(

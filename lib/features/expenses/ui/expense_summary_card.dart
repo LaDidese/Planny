@@ -27,9 +27,11 @@ class ExpenseSummaryCard extends StatelessWidget {
     final total = totalBaseMinor(expenses);
     final percent = percentByCategory(expenses);
 
-    // Importo per categoria, dalla più grande (a parità, ordine fisso).
+    // Importo per categoria, dalla più grande (a parità, ordine fisso). I
+    // rimborsi non sono spese: come nel totale, restano fuori.
     final amounts = <ExpenseCategory, int>{};
     for (final e in expenses) {
+      if (e.kind == ExpenseKind.settlement) continue;
       amounts[e.category] = (amounts[e.category] ?? 0) + e.baseAmountMinor;
     }
     final order = percent.keys.toList()

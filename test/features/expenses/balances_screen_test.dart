@@ -1,0 +1,342 @@
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:tplanner/app/app.dart';
+import 'package:tplanner/app/router.dart';
+import 'package:tplanner/core/database/app_database.dart';
+import 'package:tplanner/core/money/money.dart';
+import 'package:tplanner/core/utils/clock.dart';
+import 'package:tplanner/features/expenses/data/expense_repository.dart';
+import 'package:tplanner/features/expenses/data/expenses_table.dart';
+import 'package:tplanner/features/expenses/ui/balances_screen.dart';
+import 'package:tplanner/features/expenses/ui/settlement_form_screen.dart';
+import 'package:tplanner/features/trips/data/trip_providers.dart';
+
+import '../../helpers/group_expenses.dart';
+import '../../helpers/settle.dart';
+
+void main() {
+  late AppDatabase db;
+  late String tripId;
+
+  String eur(int minor) => formatMoney(minor, 'EUR');
+
+  Future<void> prepare(
+    WidgetTester tester,
+    Future<void> Function() fill, {
+    List<String> others = const ['um', 'ug'],
+  }) async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    db = AppDatabase(NativeDatabase.memory());
+    await tester.runAsync(() async {
+      tripId = await createGroupTrip(db, others: others);
+      await fill();
+    });
+  }
+
+  Future<void> open(WidgetTester tester, String path) async {
+    tester.view.physicalSize = const Size(500, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          clockProvider.overrideWithValue(() => DateTime(2030, 4, 3, 9)),
+        ],
+        child: const TPlannerApp(),
+      ),
+    );
+    appRouter.go(path);
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Future<void> openBalances(WidgetTester tester) =>
+      open(tester, '/trips/$tripId/expenses/balances');
+
+  /// Lascia aprire o chiudere un foglio o un dialogo.
+  Future<void> animate(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Future<void> close(WidgetTester tester) => closeDatabase(tester, db.close);
+
+  /// La riga di "Chi dà a chi" con [names].
+  Finder transferRow(String names) => find.ancestor(
+    of: find.text(names),
+    matching: find.byKey(const ValueKey('transfer-row'), skipOffstage: false),
+  );
+
+  /// "Salva" in fondo al modulo.
+  final saveButton = find.ancestor(
+    of: find.text('Salva'),
+    matching: find.byWidgetPredicate((w) => w is FilledButton),
+  );
+
+  Finder inDialog(Finder finder) =>
+      find.descendant(of: find.byType(AlertDialog), matching: finder);
+
+  /// I rimborsi salvati nel viaggio.
+  Future<List<Expense>> settlements(WidgetTester tester) async {
+    final rows = await tester.runAsync(
+      () => ExpenseRepository(db).watchExpenses(tripId).first,
+    );
+    return [
+      for (final e in rows!)
+        if (e.kind == ExpenseKind.settlement) e,
+    ];
+  }
+
+  testWidgets('dalla scheda Spese "Vedi chi dà a chi" apre la pagina Saldi', (
+    tester,
+  ) async {
+    await prepare(tester, () => addDinnerForOthers(db, tripId));
+    await open(tester, '/trips/$tripId/expenses');
+
+    await tester.tap(find.text('Vedi chi dà a chi'));
+    await settle(tester);
+    expect(find.byType(BalancesScreen), findsOneWidget);
+    expect(find.text('Chi dà a chi'), findsOneWidget);
+    expect(find.text('Marco → Davide'), findsOneWidget);
+    expect(find.text('Giulia → Davide'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('pagina Saldi: Segna come rimborsato con 30,00 → la riga '
+      'sparisce', (tester) async {
+    await prepare(tester, () => addDinnerForOthers(db, tripId));
+    await openBalances(tester);
+
+    expect(
+      find.descendant(
+        of: transferRow('Marco → Davide'),
+        matching: find.text(eur(3000)),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.descendant(
+        of: transferRow('Marco → Davide'),
+        matching: find.text('Segna come rimborsato'),
+      ),
+    );
+    await animate(tester);
+    // L'importo parte da quello della riga.
+    expect(inDialog(find.text('30,00')), findsOneWidget);
+
+    await tester.tap(
+      inDialog(find.widgetWithText(TextButton, 'Segna come rimborsato')),
+    );
+    await settle(tester);
+
+    expect(find.text('Marco → Davide'), findsNothing);
+    expect(find.text('Giulia → Davide'), findsOneWidget);
+    final rows = await settlements(tester);
+    expect(rows, hasLength(1));
+    expect(rows.single.payerId, 'um');
+    expect(rows.single.amountMinor, 3000);
+    expect(rows.single.currency, 'EUR');
+    // Oggi, per l'orologio dei test.
+    expect(rows.single.date, DateTime.utc(2030, 4, 3));
+    expect(rows.single.addedBy, 'ud');
+    await close(tester);
+  });
+
+  testWidgets('parziale 10,00 → resta Marco → Davide 20,00', (tester) async {
+    await prepare(tester, () => addDinnerForOthers(db, tripId));
+    await openBalances(tester);
+
+    await tester.tap(
+      find.descendant(
+        of: transferRow('Marco → Davide'),
+        matching: find.text('Segna come rimborsato'),
+      ),
+    );
+    await animate(tester);
+    final confirm = inDialog(
+      find.widgetWithText(TextButton, 'Segna come rimborsato'),
+    );
+
+    // Più dell'importo della riga o zero: non si conferma.
+    await tester.enterText(inDialog(find.byType(TextField)), '30,01');
+    await tester.pump();
+    expect(tester.widget<TextButton>(confirm).onPressed, isNull);
+    await tester.enterText(inDialog(find.byType(TextField)), '0');
+    await tester.pump();
+    expect(tester.widget<TextButton>(confirm).onPressed, isNull);
+
+    await tester.enterText(inDialog(find.byType(TextField)), '10,00');
+    await tester.pump();
+    await tester.tap(confirm);
+    await settle(tester);
+
+    expect(
+      find.descendant(
+        of: transferRow('Marco → Davide'),
+        matching: find.text(eur(2000)),
+      ),
+      findsOneWidget,
+    );
+    await close(tester);
+  });
+
+  testWidgets('un solo membro: Siete pari', (tester) async {
+    await prepare(
+      tester,
+      () => addGroupExpense(
+        db,
+        tripId,
+        amountMinor: 1000,
+        payerId: 'ud',
+        between: ['ud'],
+      ),
+      others: const [],
+    );
+    await openBalances(tester);
+
+    expect(find.text('Siete pari'), findsOneWidget);
+    expect(find.text('Chi dà a chi'), findsNothing);
+    expect(find.text('Segna come rimborsato'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('eliminare il rimborso dal suo modulo riapre il debito', (
+    tester,
+  ) async {
+    await prepare(tester, () async {
+      await addDinnerForOthers(db, tripId);
+      await addGroupSettlement(
+        db,
+        tripId,
+        fromId: 'um',
+        toId: 'ud',
+        amountMinor: 3000,
+      );
+    });
+    await open(tester, '/trips/$tripId/expenses');
+
+    await tester.tap(find.text('Marco → Davide · rimborso'));
+    await settle(tester);
+    expect(find.byType(SettlementFormScreen), findsOneWidget);
+    await tester.tap(find.text('Elimina rimborso'));
+    await animate(tester);
+    await tester.tap(inDialog(find.text('Elimina')));
+    await settle(tester);
+    expect(find.byType(SettlementFormScreen), findsNothing);
+
+    await tester.tap(find.text('Vedi chi dà a chi'));
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: transferRow('Marco → Davide'),
+        matching: find.text(eur(3000)),
+      ),
+      findsOneWidget,
+    );
+    await close(tester);
+  });
+
+  testWidgets('modulo del rimborso: importo cambiato, resta la differenza', (
+    tester,
+  ) async {
+    late String id;
+    await prepare(tester, () async {
+      await addDinnerForOthers(db, tripId);
+      id = await addGroupSettlement(
+        db,
+        tripId,
+        fromId: 'um',
+        toId: 'ud',
+        amountMinor: 3000,
+      );
+    });
+    await open(tester, '/trips/$tripId/expenses/$id');
+
+    expect(find.byType(SettlementFormScreen), findsOneWidget);
+    expect(find.text('Marco'), findsOneWidget);
+    expect(find.text('Davide (tu)'), findsOneWidget);
+    expect(find.text('30,00'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), '10,00');
+    await tester.pump();
+    await tester.tap(saveButton);
+    await settle(tester);
+
+    final row = await tester.runAsync(
+      () => ExpenseRepository(db).watchExpense(id).first,
+    );
+    expect(row!.amountMinor, 1000);
+    expect(row.kind, ExpenseKind.settlement);
+    await close(tester);
+  });
+
+  testWidgets('modulo del rimborso: la stessa persona da entrambi i lati '
+      'non si salva', (tester) async {
+    late String id;
+    await prepare(tester, () async {
+      await addDinnerForOthers(db, tripId);
+      id = await addGroupSettlement(
+        db,
+        tripId,
+        fromId: 'um',
+        toId: 'ud',
+        amountMinor: 3000,
+      );
+    });
+    await open(tester, '/trips/$tripId/expenses/$id');
+
+    await tester.tap(find.byKey(const ValueKey('settlement-from')));
+    await animate(tester);
+    await tester.tap(find.text('Davide (tu)').last);
+    await animate(tester);
+
+    expect(
+      find.text('Chi dà e chi riceve devono essere diversi'),
+      findsOneWidget,
+    );
+    expect(tester.widget<FilledButton>(saveButton).onPressed, isNull);
+    await close(tester);
+  });
+
+  testWidgets('modulo del rimborso con un ex membro: in grigio, si cambia '
+      'con un membro attivo', (tester) async {
+    late String id;
+    await prepare(tester, () async {
+      await addDinnerForOthers(db, tripId);
+      id = await addGroupSettlement(
+        db,
+        tripId,
+        fromId: 'um',
+        toId: 'ud',
+        amountMinor: 1000,
+      );
+      await (db.update(db.members)..where((m) => m.id.equals('um'))).write(
+        MembersCompanion(deletedAt: Value(DateTime.utc(2030, 4, 2))),
+      );
+    });
+    await open(tester, '/trips/$tripId/expenses/$id');
+
+    final marco = tester.widget<Text>(find.text('Marco'));
+    final theme = Theme.of(tester.element(find.text('Marco')));
+    expect(marco.style?.color, theme.colorScheme.onSurfaceVariant);
+
+    await tester.tap(find.byKey(const ValueKey('settlement-from')));
+    await animate(tester);
+    // Nel foglio solo i membri attivi: Marco non si rimette.
+    expect(find.text('Marco'), findsOneWidget);
+    await tester.tap(find.text('Giulia'));
+    await animate(tester);
+    await tester.tap(saveButton);
+    await settle(tester);
+
+    final row = await tester.runAsync(
+      () => ExpenseRepository(db).watchExpense(id).first,
+    );
+    expect(row!.payerId, 'ug');
+    await close(tester);
+  });
+}
