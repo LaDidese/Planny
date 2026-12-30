@@ -16,7 +16,7 @@ Piano: `docs/superpowers/plans/2026-12-26-condivisione.md`, eseguito con un revi
 - [x] Passo 10: regole online, prova su due simulatori, documentazione
   - [x] Database Firestore creato (Milano), `firebase login` fatto, regole e indice pubblicati
 - [x] Dopo la revisione: "Esci dal viaggio" anche in Membri, codice d'invito leggibile dall'organizzatore su ogni telefono, nuovo codice dopo "Togli", viaggi che tornano da soli con lo stesso account
-- [ ] **Davide:** limitare la chiave iOS di Firebase nella console (il repository è pubblico)
+- [x] Chiave iOS di Firebase limitata all'app `it.didone.planny` (29/12/2026) e a 4 servizi (Firestore, Identity Toolkit, Token Service, Installations); chiave del browser limitata ai siti `*.firebaseapp.com` e `*.web.app` del progetto e a 2 servizi (serve alla pagina "reimposta la password")
 
 ## 2. Dopo la condivisione
 - [x] Spese di gruppo: chi ha pagato, divisione (parti uguali, quote, importi diversi), saldi, rimborsi e avviso del saldo aperto (`payerId`, `split`)
